@@ -1,6 +1,22 @@
 # PulseCheck - Uptime Monitoring and SSL Management System
 
-🚧 **UNDER DEVELOPMENT** 🚧
+> **Status, 28 December 2026: being revamped.** The API, login and the check tasks are built.
+> Six known bugs stop the checks from working end to end (uptime checks are never scheduled, and
+> SSL results are not saved correctly). Each one has a test that is marked as an expected failure,
+> so CI shows exactly what is broken. Fixes come next, then alerts, then a dashboard. The plan is in
+> [docs/build-log/00-revamp-plan.md](docs/build-log/00-revamp-plan.md).
+
+## Contents
+
+- [Objective](#objective)
+- [Features](#features)
+- [Technology Stack](#technology-stack)
+- [Architecture & Flow](#architecture--flow)
+- [Current Status](#current-status)
+- [Getting Started](#getting-started)
+- [Testing](#testing)
+- [Documentation](#documentation)
+- [License](#license)
 
 PulseCheck is a modern, all-in-one tool for monitoring website uptime and SSL certificate health. It provides real-time notifications via email, SMS, and Slack, ensuring you’re always aware of downtime, SSL expirations, or critical issues—so you can respond quickly and keep your services running smoothly.
 
@@ -24,13 +40,13 @@ PulseCheck aims to help businesses and individuals maintain their online presenc
    - View status history, SSL expiry dates, and alerts.
 
 ## Technology Stack
-- **Backend**: FastAPI (Python 3.12+)
+- **Backend**: FastAPI (Python 3.10, as in the Dockerfile)
 - **Database**: PostgreSQL (SQLite for testing)
 - **Task Queue**: Celery with RabbitMQ
 - **SSL Checking**: Python `socket` and `ssl` libraries
 - **Notifications**: Twilio (SMS), Amazon SES (email), Slack SDK
-- **Frontend**: TBD (likely React or HTMX)
-- **Testing**: Pytest with Docker Compose
+- **Frontend**: planned: a dashboard in plain HTML and JavaScript, served by the API
+- **Testing**: Pytest on SQLite, no Docker needed; GitHub Actions on every pull request
 
 ## Architecture & Flow
 PulseCheck uses a modular architecture to ensure scalability and reliability:
@@ -86,7 +102,16 @@ graph TD
 4. API retrieves logs with pagination and filtering.
 
 ## Current Status
-The project is under active development. Core SSL checking and logging are implemented, with uptime monitoring and notifications in progress.
+Built: registration and login with refresh tokens, websites (create, list, search, update,
+delete), API keys, rate limiting, SSL and uptime check tasks, and log endpoints with pagination.
+
+Known bugs, each with an expected-failure test in `tests/test_tasks.py`:
+- Uptime checks are never scheduled: the schedule names a task that does not exist.
+- Every HTTP uptime check is recorded as down: the request goes to a host name without a scheme.
+- A non-200 answer crashes the uptime check instead of recording it as down.
+- SSL checks of saved websites are recorded as invalid, and one-off SSL checks are never saved.
+
+Not built yet: alerts (email, Slack, SMS), incidents, and the dashboard.
 
 ## Getting Started
 ### Prerequisites
@@ -101,45 +126,47 @@ The project is under active development. Core SSL checking and logging are imple
    git clone https://github.com/MoigeMatino/pulse-check.git
    cd pulse-check
    ```
-2. Set up environment (e.g., `.env` file):
-   ```
-   DATABASE_URL=postgresql://user:password@localhost:5432/pulsecheck
-   RABBITMQ_URL=amqp://guest:guest@localhost:5672//
+2. Create your settings from the example, then fill in the values:
+   ```bash
+   cp .env.example .env
    ```
 3. Run with Docker Compose:
    ```bash
-   docker-compose up --build
+   docker compose up --build
    ```
 4. Enable the `uuid-ossp` extension in PostgreSQL:
    ```bash
-   docker-compose exec app psql -U user -d db_name -c "CREATE EXTENSION IF NOT EXISTS \"uuid-ossp\";"
+   docker compose exec db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "CREATE EXTENSION IF NOT EXISTS \"uuid-ossp\";"
    ```
 5. Apply database migrations:
    ```bash
-   docker-compose exec app alembic upgrade head
+   docker compose exec app alembic upgrade head
    ```
 
 ### Usage
-- **Check SSL Status**:
+Every route is under `/api/v1`. Interactive docs are at http://localhost:8000/docs.
+
+- **Check SSL Status** (needs an API key from `POST /api/v1/auth/api-keys`):
   ```bash
-  curl -X GET "http://localhost:8000/check-ssl?url=https://example.com"
+  curl "http://localhost:8000/api/v1/ssl-checks?url=https://example.com" -H "X-API-Key: $API_KEY"
   ```
   Response:
   ```json
-  {"valid": true, "expiry_date":"2026-01-15T23:59:59","days_remaining":288,"issuer": "DigiCert Global G3 TLS ECC SHA384 2020 CA1", "needs_renewal":False,"error":None}
+  {"valid": true, "expiry_date": "2026-01-15T23:59:59", "days_remaining": 288, "issuer": "DigiCert Global G3 TLS ECC SHA384 2020 CA1", "needs_renewal": false, "error": null}
   ```
 
-- **Get SSL Logs**:
+- **Get SSL Logs** (needs a login token; website ids are UUIDs):
   ```bash
-  curl -X GET "http://localhost:8000/websites/3/ssl-logs?limit=2"
+  curl "http://localhost:8000/api/v1/websites/$WEBSITE_ID/ssl-logs?limit=2" -H "Authorization: Bearer $TOKEN"
   ```
   Response:
   ```json
   {
     "data": [
-      {"id": 1, "website_id": "3", "timestamp": "2025-04-02T00:00:00Z", "valid_until": "2025-06-01T12:00:00Z", "issuer": "Let's Encrypt", "is_valid": true, "error": null}
+      {"id": 1, "website_id": "6f1c…", "timestamp": "2025-04-02T00:00:00Z", "valid_until": "2025-06-01T12:00:00Z", "issuer": "Let's Encrypt", "is_valid": true, "error": null}
     ],
-    "next_cursor": null
+    "next_cursor": null,
+    "has_next": false
   }
   ```
 ### Troubleshooting
@@ -147,16 +174,23 @@ The project is under active development. Core SSL checking and logging are imple
 - Migration Errors: If alembic upgrade head fails:
      - Ensure the `uuid-ossp` extension is installed (see step 4 above).
      - Reset the database with `docker-compose down -v` and retry the installation steps.
-- Database Connection: Verify `DATABASE_URL` matches your PostgreSQL setup.
+- Database Connection: check `POSTGRES_*`, `DB_HOST` and `DB_PORT` in `.env`.
 
 ## Testing
-Run tests in Docker:
+Tests need no Docker, Postgres or Redis: they run on an in-memory SQLite database with the
+network replaced.
 ```bash
-docker-compose exec app pytest -s
+make install   # once, in a Python 3.10 virtual environment
+make check     # pre-commit (black, flake8, isort), then pytest
 ```
+Tests marked `xfail(strict=True)` describe known bugs. When a bug is fixed its test passes, strict
+mode fails the run, and the marker has to come off, so the list of known bugs cannot go stale.
 
 ## Documentation
-For more details, check out the [wiki](https://github.com/MoigeMatino/pulse-check/wiki).
+- [Build log](docs/build-log/README.md): the plan before each milestone, then what was done and why.
+- [Decisions](DECISIONS.md): the choices that shape the project, with their reasons.
+- [Explainer](docs/explainer.md): how PulseCheck works, in plain words.
+- [Wiki](https://github.com/MoigeMatino/pulse-check/wiki).
 
 ## License
 Licensed under the [MIT License](LICENSE).
