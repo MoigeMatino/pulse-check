@@ -3,6 +3,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import sessionmaker
 from sqlmodel import Session, SQLModel, create_engine
 from sqlmodel.pool import StaticPool
 
@@ -19,9 +20,16 @@ engine = create_engine(
 )
 
 
+# The Celery tasks open their own sessions with SessionLocal, which points at
+# Postgres. Tests point them at the same in-memory database as everything else.
+TestSessionLocal = sessionmaker(bind=engine, class_=Session, expire_on_commit=False)
+
+
 @pytest.fixture(scope="function")
-def test_db():
+def test_db(monkeypatch):
     SQLModel.metadata.create_all(engine)
+    monkeypatch.setattr("app.tasks.ssl_checker.SessionLocal", TestSessionLocal)
+    monkeypatch.setattr("app.tasks.uptime_monitor.SessionLocal", TestSessionLocal)
     session = Session(engine)
     try:
         yield session
@@ -49,7 +57,8 @@ def client(test_db, monkeypatch):
     # monkeypatch.setattr("app.utils.ssl.all_logs_query", mock_all_logs_query)
     # monkeypatch.setattr("app.utils.ssl.valid_logs_query", mock_valid_logs_query)
 
-    with TestClient(app) as client:
+    # Every route lives under /api/v1; tests write paths relative to it.
+    with TestClient(app, base_url="http://testserver/api/v1/") as client:
         yield client
 
     app.dependency_overrides.clear()
