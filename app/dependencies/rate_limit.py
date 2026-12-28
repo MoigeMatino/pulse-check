@@ -3,6 +3,7 @@
 from math import ceil
 
 from fastapi import HTTPException, Request, Response, status
+from fastapi_limiter import FastAPILimiter
 from fastapi_limiter.depends import RateLimiter
 
 
@@ -36,9 +37,17 @@ def get_api_key_rate_limiter():
             return f"ip:{request.client.host}" if request.client else "anonymous"
         return f"api_key:{api_key}"
 
-    return RateLimiter(
+    limiter = RateLimiter(
         times=60,
         seconds=60,
         identifier=api_key_identifier,
         callback=rate_limit_callback,
     )
+
+    async def limit_if_configured(request: Request, response: Response):
+        # Without Redis (REDIS_URL unset) the limiter was never started.
+        if FastAPILimiter.redis is None:
+            return
+        await limiter(request, response)
+
+    return limit_if_configured
