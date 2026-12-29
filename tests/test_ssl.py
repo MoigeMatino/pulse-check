@@ -29,7 +29,7 @@ def test_check_website_ssl(client, test_db: Session, logged_in_user):
             "message": "SSL check initiated. Results will be available in logs."
         }
         # Assert the Celery task was called
-        mock_task.assert_called_once_with(website.url, website.id)
+        mock_task.assert_called_once_with(website.url, str(website.id))
 
 
 # Test the /ssl-checks endpoint

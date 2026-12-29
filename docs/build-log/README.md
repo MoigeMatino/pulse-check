@@ -6,4 +6,5 @@ learned.
 | # | Entry | Status |
 |---|---|---|
 | 00 | [Revamp plan](00-revamp-plan.md) | planned |
-| 01 | [An honest baseline](01-honest-baseline.md) | in review |
+| 01 | [An honest baseline](01-honest-baseline.md) | merged (#121) |
+| 02 | [Make the checks work](02-make-the-checks-work.md) | in review |

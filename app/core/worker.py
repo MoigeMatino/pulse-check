@@ -10,7 +10,9 @@ celery_app = Celery(
     "worker",
     broker=BROKER_URL,
     backend=RESULT_BACKEND,
-    include=["app.tasks"],
+    # The modules that define tasks. Listing the package alone (app.tasks)
+    # registers nothing, because its __init__ imports none of them.
+    include=["app.tasks.ssl_checker", "app.tasks.uptime_monitor"],
 )
 
 celery_app.conf.update(
@@ -28,8 +30,8 @@ celery_app.conf.beat_schedule = {
         "schedule": crontab(hour=0, minute=0),  # Run daily at midnight
     },
     # Uptime check task (runs every 5 minutes)
-    "schedule-uptime-checks-every-minute": {
-        "task": "app.tasks.uptime_checker.schedule_uptime_checks",
+    "schedule-uptime-checks-every-5-minutes": {
+        "task": "app.tasks.uptime_monitor.schedule_uptime_checks",
         "schedule": crontab(minute="*/5"),
     },
 }
