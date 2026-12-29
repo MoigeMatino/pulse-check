@@ -101,7 +101,7 @@ def record_check(
     return incident
 
 
-def resolve_quiet_incidents(db: Session, now: datetime) -> int:
+def resolve_quiet_incidents(db: Session, now: datetime) -> list[Incident]:
     """Resolve incidents that recovered more than a window ago.
 
     A recovering incident is normally resolved by the next good check. This
@@ -114,10 +114,10 @@ def resolve_quiet_incidents(db: Session, now: datetime) -> int:
             Incident.resolved_at.is_(None), Incident.recovered_at.is_not(None)
         )
     ).all()
-    resolved = 0
+    resolved = []
     for incident in recovering:
         if as_utc(now) - as_utc(incident.recovered_at) >= window_for(incident.kind):
             incident.resolved_at = now
             db.add(incident)
-            resolved += 1
+            resolved.append(incident)
     return resolved
