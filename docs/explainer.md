@@ -36,6 +36,19 @@ in the same step as the check that caused it, and sent just after. If something 
 the scheduler finds it and sends it a few minutes later. In development, Mailpit catches the emails
 so you can read them in a browser.
 
+## The dashboard's numbers
+
+For a day, a week or a month, the dashboard shows:
+- **Uptime %:** the share of checks that succeeded. With no checks, it shows no number rather
+  than a guess.
+- **Typical response time:** the median, so half the answers were faster.
+- **Slow response time:** the 95th percentile, so 95% of answers were at least this fast. It shows
+  what people feel on a bad moment, without one freak answer taking over.
+- **Chart points:** about 50 per range. A stretch with no checks is left as a gap.
+
+The database does the counting. Fetching a month of checks to count them in Python took 9 seconds
+for 10 sites; counting where the data lives takes under half a second, with identical answers.
+
 ## The parts
 
 - **The API (FastAPI).** Where you sign up, log in, add websites and read their history. Every route
@@ -93,6 +106,10 @@ test passes and the marker must come off. That keeps the list of what's broken h
 - **Webhook:** a private address an app gives you to post messages into it, here a Slack channel.
 - **Outbox pattern:** saving "this must be sent" in the database with the change that caused it,
   then sending, and re-sending anything left unsent. Nothing is lost if a process dies in between.
+- **Percentile:** the value below which a share of measurements fall. The 95th percentile response
+  time means 95% of answers were at least that fast.
+- **Index:** a sorted lookup the database keeps, like a book's index, so it can find one site's
+  checks for a week without reading every check ever made.
 - **Multitenancy:** many customers (tenants) sharing one system without seeing each other's data.
 - **SSRF (server-side request forgery):** tricking a server into fetching something for you,
   usually inside its own network.

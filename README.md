@@ -4,7 +4,7 @@
 > run every 5 minutes and certificates are checked daily, with every result saved. Each user's
 > websites are kept apart, and checks refuse private addresses. Redis is the only queue, and the
 > whole stack has been run end to end. Failed checks are grouped into incidents, which alert by
-> email and Slack. Next: a dashboard. The plan is in
+> email and Slack. The dashboard's API is built; the page is next. The plan is in
 > [docs/build-log/00-revamp-plan.md](docs/build-log/00-revamp-plan.md).
 
 ## Contents
@@ -43,8 +43,10 @@ PulseCheck aims to help businesses and individuals maintain their online presenc
 5. **Alert preferences**:
    - Switch email or Slack on or off and set how long to wait (0 alerts on the first failed check), with
      `/notification-preferences`.
-6. **Dashboard** (Planned):
-   - View status history, SSL expiry dates, and alerts.
+6. **Dashboard** (In Progress):
+   - `GET /dashboard?range=24h|7d|30d` gives every panel in one call: each site's status, uptime %,
+     typical and slow response times, days of certificate left, open incidents and chart points.
+     The page itself comes next.
 
 ## Technology Stack
 - **Backend**: FastAPI (Python 3.10, as in the Dockerfile)
