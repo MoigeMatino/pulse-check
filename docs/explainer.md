@@ -15,6 +15,15 @@ You give PulseCheck a website. It keeps asking two questions on a schedule:
 Everything it learns is stored, so you can look back: when did the site go down, for how long, is
 it getting slower, when does the certificate need renewing.
 
+## Incidents: one per problem
+
+One outage means many failed checks (one every 5 minutes), so PulseCheck groups them into an
+**incident**: a period when something was wrong, from the first failure until the site has stayed
+up for 30 minutes. If the site goes down again within those 30 minutes (it's "flapping"), the same
+incident carries on and counts the bounces. Alerts, the dashboard and explanations all work on
+incidents, so an hour's outage is one story, not twelve messages. An invalid certificate is an
+incident too, resolved by the next valid one.
+
 ## The parts
 
 - **The API (FastAPI).** Where you sign up, log in, add websites and read their history. Every route
@@ -66,6 +75,8 @@ test passes and the marker must come off. That keeps the list of what's broken h
 - **Redirect:** a site saying "this page is over there" (HTTP 301 or 302); browsers follow it.
 - **Backoff with jitter:** waiting longer after each failed try, by a random amount, so retries
   don't all arrive at once.
+- **Incident:** a period when something was wrong with a site, from start to confirmed recovery.
+- **Flapping window:** how long a site must stay up before an outage counts as over (30 minutes).
 - **Multitenancy:** many customers (tenants) sharing one system without seeing each other's data.
 - **SSRF (server-side request forgery):** tricking a server into fetching something for you,
   usually inside its own network.
