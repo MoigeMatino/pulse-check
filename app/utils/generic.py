@@ -1,5 +1,5 @@
 import re
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlsplit, urlunsplit
 
 import validators
 
@@ -39,3 +39,19 @@ def validate_url(url: str) -> str:
         raise InvalidURLException("URL must use http or https scheme")
 
     return domain
+
+
+def normalize_url(url: str) -> str:
+    """One spelling per site, so duplicates are caught however they are typed.
+
+    Lowercase scheme and host, no default port, no trailing slash, no
+    fragment, and no user name or password (they must never be stored).
+    The path and query keep their case: servers may treat them as distinct.
+    """
+    parts = urlsplit(str(url).strip())
+    scheme = parts.scheme.lower()
+    host = (parts.hostname or "").lower()
+    port = parts.port
+    default_port = {"http": 80, "https": 443}.get(scheme)
+    netloc = host if port in (None, default_port) else f"{host}:{port}"
+    return urlunsplit((scheme, netloc, parts.path.rstrip("/"), parts.query, ""))

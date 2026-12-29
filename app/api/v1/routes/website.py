@@ -3,6 +3,7 @@ from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
 
 from app.api.v1.models import User
@@ -26,8 +27,21 @@ from app.utils.crud import (
     search_websites,
     update_website,
 )
+from app.utils.generic import normalize_url
+from app.utils.network import BlockedAddressError, refuse_private_url
 
 router = APIRouter(prefix="/websites", tags=["websites"])
+
+ALREADY_EXISTS = "A website with this URL already exists in your account"
+
+
+def ensure_checkable(url: str) -> None:
+    try:
+        refuse_private_url(url)
+    except BlockedAddressError as e:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)
+        )
 
 
 @router.post("/", response_model=WebsiteRead, status_code=status.HTTP_201_CREATED)
@@ -39,17 +53,21 @@ def create_website_endpoint(
     """
     Register a new website for uptime monitoring
     """
-    # Check if the website already exists
-    existing_website = get_website_by_url(db, website.url)
-    if existing_website:
+    ensure_checkable(website.url)
+    # Only this user's websites count: others may watch the same site.
+    if get_website_by_url(db, website.url, current_user.id):
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Website with URL {website.url} already exists",
+            status_code=status.HTTP_400_BAD_REQUEST, detail=ALREADY_EXISTS
         )
     website.user_id = current_user.id  # Associate the website with the current user
-    # Create the website
-    new_website = create_website(db, website)
-    return new_website
+    try:
+        return create_website(db, website)
+    except IntegrityError:
+        # Two requests raced past the check; the database constraint caught it.
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=ALREADY_EXISTS
+        )
 
 
 @router.get("/", response_model=PaginatedWebsiteReadResponse)
@@ -130,8 +148,20 @@ def update_website_endpoint(
     """
     update_data = website_update.model_dump(exclude_unset=True)
     if "url" in update_data:
-        update_data["url"] = str(update_data["url"])  # Convert HttpUrl to str
-    updated_website = update_website(db, website_id, update_data, current_user.id)
+        update_data["url"] = normalize_url(update_data["url"])
+        ensure_checkable(update_data["url"])
+        same_url = get_website_by_url(db, update_data["url"], current_user.id)
+        if same_url and same_url.id != website_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST, detail=ALREADY_EXISTS
+            )
+    try:
+        updated_website = update_website(db, website_id, update_data, current_user.id)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=ALREADY_EXISTS
+        )
     if not updated_website:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
