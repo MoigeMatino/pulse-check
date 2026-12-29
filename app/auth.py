@@ -1,6 +1,8 @@
+import hashlib
+import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Optional
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from fastapi import Depends, Header, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
@@ -21,7 +23,7 @@ SECRET_KEY = settings.secret_key
 ALGORITHM = settings.encryption_algo
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
@@ -45,14 +47,24 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     return encoded_jwt
 
 
+def hash_refresh_token(raw_token: str) -> str:
+    """SHA-256 of the token, which is what the database stores.
+
+    A refresh token is 32 random bytes, not a password a person chose, so a
+    fast hash is safe, and unlike bcrypt (salted, different every time) the
+    same token always gives the same hash: the database can look it up by
+    its index instead of checking tokens one by one.
+    """
+    return hashlib.sha256(raw_token.encode()).hexdigest()
+
+
 def create_refresh_token(db: Session, user_id: UUID) -> str:
-    raw_token = str(uuid4())  # Generate random token
-    token_hash = pwd_context.hash(raw_token)
+    raw_token = secrets.token_urlsafe(32)
     expires_at = datetime.now(timezone.utc) + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
 
     refresh_token = RefreshToken(
         user_id=user_id,
-        token_hash=token_hash,
+        token_hash=hash_refresh_token(raw_token),
         expires_at=expires_at,
     )
     db.add(refresh_token)
@@ -75,12 +87,17 @@ def verify_token(token: str) -> dict | None:
         return None
 
 
-def verify_refresh_token(db: Session, token: str) -> UUID:
+def _find_refresh_token(db: Session, raw_token: str) -> RefreshToken | None:
     statement = select(RefreshToken).where(
+        RefreshToken.token_hash == hash_refresh_token(raw_token),
         RefreshToken.expires_at > datetime.now(timezone.utc),
     )
-    refresh_token = db.exec(statement).first()
-    if not refresh_token or not pwd_context.verify(token, refresh_token.token_hash):
+    return db.exec(statement).first()
+
+
+def verify_refresh_token(db: Session, token: str) -> UUID:
+    refresh_token = _find_refresh_token(db, token)
+    if not refresh_token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired refresh token",
@@ -89,13 +106,15 @@ def verify_refresh_token(db: Session, token: str) -> UUID:
 
 
 def revoke_refresh_token(db: Session, token: str) -> None:
-    statement = select(RefreshToken).where(
-        RefreshToken.expires_at > datetime.now(timezone.utc)
-    )
-    refresh_token = db.exec(statement).first()
-    if refresh_token and pwd_context.verify(token, refresh_token.token_hash):
+    refresh_token = _find_refresh_token(db, token)
+    if refresh_token:
         db.delete(refresh_token)
         db.commit()
+
+
+def as_utc(moment: datetime) -> datetime:
+    """Times without a timezone come from the database and are in UTC."""
+    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
 
 
 def get_current_user(
@@ -121,7 +140,8 @@ async def validate_api_key(
         select(APIKey).where(APIKey.key == api_key, APIKey.is_active)
     ).first()
     if not key_record or (
-        key_record.expires_at and key_record.expires_at < datetime.now(timezone.utc)
+        key_record.expires_at
+        and as_utc(key_record.expires_at) < datetime.now(timezone.utc)
     ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
