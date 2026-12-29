@@ -25,6 +25,21 @@ it getting slower, when does the certificate need renewing.
   (Celery beat) decides when; a message broker (RabbitMQ today, Redis after M1) carries the jobs.
 - **Redis.** Counts requests for rate limiting on the public one-off SSL check.
 
+## Keeping users apart
+
+Everyone's websites live in the same tables, and each row says whose it is. Every request that
+touches a website asks for "this website *of this user*", so someone else's website looks exactly
+like one that doesn't exist (404). You can't add the same site twice, but two people can watch the
+same site. A URL is stored in one spelling, so `https://Example.com/` and `https://example.com`
+count as the same. A dedicated set of tests plays the wrong user on every route.
+
+## Refusing private addresses
+
+PulseCheck visits whatever address you give it, so it must not visit its own private network: its
+database, or the cloud's metadata service that hands out passwords. Before saving a site, and again
+before every check and every redirect, it looks up the host name and refuses it if it points
+anywhere that isn't the public internet.
+
 ## Logging in
 
 You log in with email and password and get two things: a short-lived **access token** (30 minutes)
@@ -50,4 +65,7 @@ test passes and the marker must come off. That keeps the list of what's broken h
 - **Redirect:** a site saying "this page is over there" (HTTP 301 or 302); browsers follow it.
 - **Backoff with jitter:** waiting longer after each failed try, by a random amount, so retries
   don't all arrive at once.
+- **Multitenancy:** many customers (tenants) sharing one system without seeing each other's data.
+- **SSRF (server-side request forgery):** tricking a server into fetching something for you,
+  usually inside its own network.
 - **Expected failure (xfail):** a test we know fails today, kept on purpose to describe a bug.

@@ -63,3 +63,41 @@ check them one by one. The old code checked only the first, so refresh worked fo
 A random 32-byte token can't be guessed, so a fast, unsalted hash is safe and can be looked up.
 **Cost.** Refresh tokens issued before this change no longer match: those users log in again, once.
 No migration is needed (the column and index stay).
+
+## 008. Multitenancy: one shared database, every row owned (29 December 2026)
+
+**Decision.** Each user is a tenant. All users share one database and one set of tables, and every
+website carries its owner's `user_id` (the "pool" model). Every website lookup takes the user. A
+website you don't own answers 404, exactly like one that doesn't exist. URLs are unique per user,
+enforced by the database (`uq_website_user_url`). `tests/test_isolation.py` tries every website
+route as another user, and fails if a new route isn't on its list.
+**Why.** The pool model is the cheapest to run and the usual start for software like this. A schema
+or database per tenant ("silo") is for customers who need physical separation, which nobody here
+does. 404 rather than 403, because 403 would confirm the website exists.
+**Not now: Postgres row-level security,** where the database itself filters rows by tenant. It is
+real defence in depth, but the workers must read across all tenants and the tests run on SQLite,
+so it costs more than it protects at this size. It is the next step if PulseCheck gets teams or
+paying customers; then the tenant becomes the team, and the same pattern applies.
+**Cost.** Isolation rests on the application code and on the test suite staying complete.
+
+## 009. Checks refuse private addresses (29 December 2026)
+
+**Decision.** Before saving a website, before every check, and before every redirect a check
+follows, the host name is resolved. If any of its addresses is private, loopback, link-local,
+reserved or multicast, it is refused. The SSL check connects to the address it vetted.
+**Why.** Otherwise a user could point PulseCheck at our own network (the database, Redis, or a cloud
+metadata service that hands out credentials). This is server-side request forgery (SSRF). Checking
+at save time gives a clear error; checking at each run catches DNS that changed since.
+**Cost.** Sites on a private network can't be monitored (issue #85 asks about that; a self-hosted
+mode could allow it later). One gap is left on purpose: the HTTP check resolves the name to vet it,
+then httpx resolves it again to connect, so a server that answers DNS differently twice in a row
+(DNS rebinding) could slip through. The risk is limited because an uptime check returns only a
+status code and a time, never the page. Closing it means a custom httpx transport that connects to
+the vetted address; worth doing before any feature that returns page content.
+
+## 010. Migrations never delete user data (29 December 2026)
+
+**Decision.** The migration that makes URLs unique stops and lists the duplicates if a user has the
+same site twice in different spellings, instead of choosing one to delete.
+**Why.** Which copy to keep, with its history, is the owner's call, not a migration's.
+**Cost.** Someone has to fix the data by hand before upgrading, if this ever happens.
