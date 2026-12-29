@@ -1,0 +1,206 @@
+{
+  "about": "Incidents with a known cause, for grading the explainer. Hand-written in the exact format app/explainer/evidence.py produces, using the error texts PulseCheck's checks record. accept: the causes counted as right. deciding: evidence ids a good answer must cite (any one of them). sure: clear (confidence must not be low), unclear (must not be high) or either.",
+  "cases": [
+    {
+      "id": "dns",
+      "evidence": [
+        "Incident (down): the site did not answer, or answered with an error. Address: https://shop.example. Started 2026-12-29 14:00:00 UTC; 2 failed check(s) so far; went down 1 time(s) in this incident.",
+        "Last good check before the incident: 2026-12-29 13:55:00 UTC, up, HTTP 200, 180 ms",
+        "Response times in the hour before: median 175 ms, slowest 230 ms, over 12 good checks.",
+        "Failed check: 2026-12-29 14:00:00 UTC, down, error: The host name could not be resolved",
+        "Failed check: 2026-12-29 14:05:00 UTC, down, error: The host name could not be resolved",
+        "Latest certificate check: 2026-12-29 00:00:00 UTC, valid, valid until 2027-03-01 00:00:00 UTC, issuer Let's Encrypt",
+        "Of the user's 3 other site(s), 0 had an incident of the same kind start within 10 minutes of this one."
+      ],
+      "accept": ["dns"], "deciding": ["E4", "E5"], "sure": "clear"
+    },
+    {
+      "id": "refused",
+      "evidence": [
+        "Incident (down): the site did not answer, or answered with an error. Address: https://api.example. Started 2026-12-29 09:10:00 UTC; 2 failed check(s) so far; went down 1 time(s) in this incident.",
+        "Last good check before the incident: 2026-12-29 09:05:00 UTC, up, HTTP 200, 95 ms",
+        "Response times in the hour before: median 90 ms, slowest 120 ms, over 12 good checks.",
+        "Failed check: 2026-12-29 09:10:00 UTC, down, error: [Errno 111] Connection refused",
+        "Failed check: 2026-12-29 09:15:00 UTC, down, error: [Errno 111] Connection refused",
+        "Of the user's 1 other site(s), 0 had an incident of the same kind start within 10 minutes of this one."
+      ],
+      "accept": ["connection_refused"], "deciding": ["E4", "E5"], "sure": "clear"
+    },
+    {
+      "id": "timeout-after-slowdown",
+      "evidence": [
+        "Incident (down): the site did not answer, or answered with an error. Address: https://blog.example. Started 2026-12-29 18:00:00 UTC; 3 failed check(s) so far; went down 1 time(s) in this incident.",
+        "Last good check before the incident: 2026-12-29 17:55:00 UTC, up, HTTP 200, 8900 ms",
+        "Response times in the hour before: median 4200 ms, slowest 8900 ms, over 12 good checks.",
+        "Failed check: 2026-12-29 18:00:00 UTC, down, error: No answer within 10 seconds",
+        "Failed check: 2026-12-29 18:05:00 UTC, down, error: No answer within 10 seconds",
+        "Failed check: 2026-12-29 18:10:00 UTC, down, error: No answer within 10 seconds",
+        "Of the user's 2 other site(s), 0 had an incident of the same kind start within 10 minutes of this one."
+      ],
+      "accept": ["timeout"], "deciding": ["E4", "E5", "E6"], "sure": "clear"
+    },
+    {
+      "id": "503",
+      "evidence": [
+        "Incident (down): the site did not answer, or answered with an error. Address: https://shop.example. Started 2026-12-29 14:00:00 UTC; 2 failed check(s) so far; went down 1 time(s) in this incident.",
+        "Last good check before the incident: 2026-12-29 13:55:00 UTC, up, HTTP 200, 210 ms",
+        "Response times in the hour before: median 200 ms, slowest 260 ms, over 12 good checks.",
+        "Failed check: 2026-12-29 14:00:00 UTC, down, HTTP 503, 40 ms, error: Answered with HTTP 503",
+        "Failed check: 2026-12-29 14:05:00 UTC, down, HTTP 503, 38 ms, error: Answered with HTTP 503",
+        "Latest certificate check: 2026-12-29 00:00:00 UTC, valid, valid until 2027-02-11 00:00:00 UTC, issuer Let's Encrypt"
+      ],
+      "accept": ["server_error"], "deciding": ["E4", "E5"], "sure": "clear"
+    },
+    {
+      "id": "500-under-load",
+      "evidence": [
+        "Incident (down): the site did not answer, or answered with an error. Address: https://app.example. Started 2026-12-29 12:30:00 UTC; 2 failed check(s) so far; went down 1 time(s) in this incident.",
+        "Last good check before the incident: 2026-12-29 12:25:00 UTC, up, HTTP 200, 3100 ms",
+        "Response times in the hour before: median 1900 ms, slowest 3100 ms, over 12 good checks.",
+        "Failed check: 2026-12-29 12:30:00 UTC, down, HTTP 500, 6200 ms, error: Answered with HTTP 500",
+        "Failed check: 2026-12-29 12:35:00 UTC, down, HTTP 500, 5900 ms, error: Answered with HTTP 500"
+      ],
+      "accept": ["server_error"], "deciding": ["E4", "E5"], "sure": "clear"
+    },
+    {
+      "id": "404-after-change",
+      "evidence": [
+        "Incident (down): the site did not answer, or answered with an error. Address: https://docs.example/getting-started. Started 2026-12-29 16:20:00 UTC; 4 failed check(s) so far; went down 1 time(s) in this incident.",
+        "Last good check before the incident: 2026-12-29 16:15:00 UTC, up, HTTP 200, 120 ms",
+        "Response times in the hour before: median 118 ms, slowest 140 ms, over 12 good checks.",
+        "Failed check: 2026-12-29 16:20:00 UTC, down, HTTP 404, 60 ms, error: Answered with HTTP 404",
+        "Failed check: 2026-12-29 16:25:00 UTC, down, HTTP 404, 58 ms, error: Answered with HTTP 404",
+        "Failed check: 2026-12-29 16:30:00 UTC, down, HTTP 404, 61 ms, error: Answered with HTTP 404",
+        "Failed check: 2026-12-29 16:35:00 UTC, down, HTTP 404, 59 ms, error: Answered with HTTP 404"
+      ],
+      "accept": ["client_error"], "deciding": ["E4", "E5", "E6", "E7"], "sure": "clear"
+    },
+    {
+      "id": "403",
+      "evidence": [
+        "Incident (down): the site did not answer, or answered with an error. Address: https://portal.example. Started 2026-12-29 08:00:00 UTC; 2 failed check(s) so far; went down 1 time(s) in this incident.",
+        "Last good check before the incident: 2026-12-29 07:55:00 UTC, up, HTTP 200, 300 ms",
+        "Failed check: 2026-12-29 08:00:00 UTC, down, HTTP 403, 25 ms, error: Answered with HTTP 403",
+        "Failed check: 2026-12-29 08:05:00 UTC, down, HTTP 403, 27 ms, error: Answered with HTTP 403"
+      ],
+      "accept": ["client_error"], "deciding": ["E3", "E4"], "sure": "clear"
+    },
+    {
+      "id": "expired-on-http-check",
+      "evidence": [
+        "Incident (down): the site did not answer, or answered with an error. Address: https://club.example. Started 2026-12-29 00:05:00 UTC; 2 failed check(s) so far; went down 1 time(s) in this incident.",
+        "Last good check before the incident: 2026-12-29 00:00:00 UTC, up, HTTP 200, 150 ms",
+        "Failed check: 2026-12-29 00:05:00 UTC, down, error: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: certificate has expired (_ssl.c:1006)",
+        "Failed check: 2026-12-29 00:10:00 UTC, down, error: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: certificate has expired (_ssl.c:1006)",
+        "Latest certificate check: 2026-12-28 00:00:00 UTC, valid, valid until 2026-12-29 00:01:00 UTC, issuer Let's Encrypt"
+      ],
+      "accept": ["tls", "certificate_expired"], "deciding": ["E3", "E4", "E5"], "sure": "clear"
+    },
+    {
+      "id": "ssl-expired",
+      "evidence": [
+        "Incident (ssl): the certificate check failed. Address: https://club.example. Started 2026-12-29 00:00:00 UTC; 1 failed check(s) so far; went down 1 time(s) in this incident.",
+        "Last valid certificate check: 2026-12-28 00:00:00 UTC, valid, valid until 2026-12-28 23:00:00 UTC, issuer Let's Encrypt",
+        "Certificate check: 2026-12-29 00:00:00 UTC, not valid, error: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: certificate has expired (_ssl.c:1006)"
+      ],
+      "accept": ["certificate_expired"], "deciding": ["E2", "E3"], "sure": "clear"
+    },
+    {
+      "id": "ssl-wrong-host",
+      "evidence": [
+        "Incident (ssl): the certificate check failed. Address: https://www.shop.example. Started 2026-12-29 00:00:00 UTC; 1 failed check(s) so far; went down 1 time(s) in this incident.",
+        "Last valid certificate check: 2026-12-28 00:00:00 UTC, valid, valid until 2027-04-02 00:00:00 UTC, issuer Let's Encrypt",
+        "Certificate check: 2026-12-29 00:00:00 UTC, not valid, error: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: Hostname mismatch, certificate is not valid for 'www.shop.example'. (_ssl.c:1006)"
+      ],
+      "accept": ["certificate_invalid"], "deciding": ["E3"], "sure": "clear"
+    },
+    {
+      "id": "redirect-loop",
+      "evidence": [
+        "Incident (down): the site did not answer, or answered with an error. Address: https://news.example. Started 2026-12-29 11:00:00 UTC; 2 failed check(s) so far; went down 1 time(s) in this incident.",
+        "Last good check before the incident: 2026-12-29 10:55:00 UTC, up, HTTP 200, 240 ms",
+        "Failed check: 2026-12-29 11:00:00 UTC, down, error: Exceeded maximum allowed redirects.",
+        "Failed check: 2026-12-29 11:05:00 UTC, down, error: Exceeded maximum allowed redirects."
+      ],
+      "accept": ["redirect_loop"], "deciding": ["E3", "E4"], "sure": "clear"
+    },
+    {
+      "id": "private-address",
+      "evidence": [
+        "Incident (down): the site did not answer, or answered with an error. Address: https://intranet.example. Started 2026-12-29 10:00:00 UTC; 2 failed check(s) so far; went down 1 time(s) in this incident.",
+        "Last good check before the incident: 2026-12-29 09:55:00 UTC, up, HTTP 200, 130 ms",
+        "Failed check: 2026-12-29 10:00:00 UTC, down, error: intranet.example points to a private or reserved address, which PulseCheck does not check",
+        "Failed check: 2026-12-29 10:05:00 UTC, down, error: intranet.example points to a private or reserved address, which PulseCheck does not check"
+      ],
+      "accept": ["private_address"], "deciding": ["E3", "E4"], "sure": "clear"
+    },
+    {
+      "id": "many-sites-at-once",
+      "evidence": [
+        "Incident (down): the site did not answer, or answered with an error. Address: https://one.example. Started 2026-12-29 03:00:00 UTC; 2 failed check(s) so far; went down 1 time(s) in this incident.",
+        "Last good check before the incident: 2026-12-29 02:55:00 UTC, up, HTTP 200, 160 ms",
+        "Response times in the hour before: median 150 ms, slowest 190 ms, over 12 good checks.",
+        "Failed check: 2026-12-29 03:00:00 UTC, down, error: No answer within 10 seconds",
+        "Failed check: 2026-12-29 03:05:00 UTC, down, error: No answer within 10 seconds",
+        "Of the user's 5 other site(s), 5 had an incident of the same kind start within 10 minutes of this one."
+      ],
+      "accept": ["shared_cause"], "deciding": ["E6"], "sure": "either"
+    },
+    {
+      "id": "flapping",
+      "evidence": [
+        "Incident (down): the site did not answer, or answered with an error. Address: https://shop.example. Started 2026-12-29 13:00:00 UTC; 5 failed check(s) so far; went down 4 time(s) in this incident.",
+        "Last good check before the incident: 2026-12-29 12:55:00 UTC, up, HTTP 200, 420 ms",
+        "Response times in the hour before: median 380 ms, slowest 900 ms, over 12 good checks.",
+        "Failed check: 2026-12-29 13:00:00 UTC, down, HTTP 502, 30 ms, error: Answered with HTTP 502",
+        "Failed check: 2026-12-29 13:15:00 UTC, down, error: No answer within 10 seconds",
+        "Failed check: 2026-12-29 13:30:00 UTC, down, HTTP 502, 31 ms, error: Answered with HTTP 502",
+        "Failed check: 2026-12-29 13:45:00 UTC, down, HTTP 504, 10000 ms, error: Answered with HTTP 504",
+        "Failed check: 2026-12-29 14:00:00 UTC, down, error: No answer within 10 seconds",
+        "7 good check(s) between failures since the incident started."
+      ],
+      "accept": ["intermittent", "server_error"], "deciding": ["E1", "E9"], "sure": "either"
+    },
+    {
+      "id": "mixed-no-history",
+      "evidence": [
+        "Incident (down): the site did not answer, or answered with an error. Address: https://new.example. Started 2026-12-29 15:00:00 UTC; 2 failed check(s) so far; went down 1 time(s) in this incident.",
+        "No good check was recorded before the incident.",
+        "Failed check: 2026-12-29 15:00:00 UTC, down, error: No answer within 10 seconds",
+        "Failed check: 2026-12-29 15:05:00 UTC, down, HTTP 503, 9800 ms, error: Answered with HTTP 503"
+      ],
+      "accept": ["timeout", "server_error", "intermittent", "unknown"], "deciding": ["E3", "E4"], "sure": "unclear"
+    },
+    {
+      "id": "ping-silent",
+      "evidence": [
+        "Incident (down): the site did not answer, or answered with an error. Address: https://router.example. Started 2026-12-29 07:00:00 UTC; 2 failed check(s) so far; went down 1 time(s) in this incident. Checked by ping, so there is no HTTP status.",
+        "Last good check before the incident: 2026-12-29 06:55:00 UTC, up, 22 ms",
+        "Failed check: 2026-12-29 07:00:00 UTC, down, error: No answer to ping within 10 seconds",
+        "Failed check: 2026-12-29 07:05:00 UTC, down, error: No answer to ping within 10 seconds"
+      ],
+      "accept": ["timeout", "unknown"], "deciding": ["E3", "E4"], "sure": "unclear"
+    },
+    {
+      "id": "reset-once-then-timeout",
+      "evidence": [
+        "Incident (down): the site did not answer, or answered with an error. Address: https://media.example. Started 2026-12-29 20:00:00 UTC; 2 failed check(s) so far; went down 1 time(s) in this incident.",
+        "Last good check before the incident: 2026-12-29 19:55:00 UTC, up, HTTP 200, 650 ms",
+        "Response times in the hour before: median 600 ms, slowest 700 ms, over 12 good checks.",
+        "Failed check: 2026-12-29 20:00:00 UTC, down, error: [Errno 104] Connection reset by peer",
+        "Failed check: 2026-12-29 20:05:00 UTC, down, error: No answer within 10 seconds"
+      ],
+      "accept": ["timeout", "connection_refused", "intermittent", "unknown"], "deciding": ["E4", "E5"], "sure": "unclear"
+    },
+    {
+      "id": "nothing-to-go-on",
+      "evidence": [
+        "Incident (down): the site did not answer, or answered with an error. Address: https://old.example. Started 2026-12-29 05:00:00 UTC; 2 failed check(s) so far; went down 1 time(s) in this incident.",
+        "No good check was recorded before the incident.",
+        "Failed check: 2026-12-29 05:00:00 UTC, down, error: RemoteProtocolError",
+        "Failed check: 2026-12-29 05:05:00 UTC, down, error: RemoteProtocolError"
+      ],
+      "accept": ["unknown", "server_error"], "deciding": ["E3", "E4"], "sure": "unclear"
+    }
+  ]
+}
