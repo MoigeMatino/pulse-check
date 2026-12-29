@@ -303,3 +303,15 @@ def test_search_website_paginated(client, test_db: Session, logged_in_user):
     assert response.status_code == 200
     data = response.json()
     assert len(data["data"]) == 1
+
+
+def test_a_website_can_be_added_without_a_user_id(client, logged_in_user):
+    """The owner is always the signed-in user, so clients needn't send one."""
+    response = client.post(
+        "/websites/",
+        json={"name": "Shop", "url": "https://shop.example"},
+        headers=logged_in_user["headers"],
+    )
+
+    assert response.status_code == 201
+    assert response.json()["user_id"] == str(logged_in_user["user"].id)

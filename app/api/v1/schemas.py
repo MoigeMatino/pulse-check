@@ -15,8 +15,8 @@ class NotificationType(str, Enum):
 
 class UserBase(BaseModel):
     email: EmailStr
-    slack_webhook: str | None
-    phone_number: str | None
+    slack_webhook: str | None = None  # optional settings: sign up without them
+    phone_number: str | None = None
 
 
 # Request and Response Schemas
@@ -113,6 +113,8 @@ class WebsiteBase(BaseModel):
 
 class WebsiteCreate(WebsiteBase):
     url: HttpUrl
+    # Always the signed-in user; accepted and ignored for older clients.
+    user_id: Optional[UUID] = None
 
 
 class WebsiteRead(WebsiteBase):
