@@ -12,4 +12,4 @@ learned.
 | 04 | [Keep users apart](04-keep-users-apart.md) | merged (#128) |
 | 05 | [Redis as the only queue](05-redis-broker.md) | merged (#129) |
 | 06 | [Incidents](06-incidents.md) | merged (#132) |
-| 07 | [Alerts by email and Slack](07-alerts.md) | in review |
+| 07 | [Alerts by email and Slack](07-alerts.md) | merged (#133) |
