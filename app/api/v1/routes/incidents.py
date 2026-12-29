@@ -5,8 +5,8 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlmodel import Session, select
 
-from app.api.v1.models import Incident, User, Website
-from app.api.v1.schemas import IncidentList, IncidentRead
+from app.api.v1.models import Incident, Notification, User, Website
+from app.api.v1.schemas import AlertRead, IncidentList, IncidentRead
 from app.auth import get_current_user
 from app.dependencies.db import get_db
 from app.incidents import state_of
@@ -16,10 +16,16 @@ from app.utils.generic import as_utc
 router = APIRouter(tags=["incidents"])
 
 
-def to_read(incident: Incident, website: Website) -> IncidentRead:
+def to_read(incident: Incident, website: Website, db: Session) -> IncidentRead:
     until = incident.recovered_at or datetime.now(timezone.utc)
+    alerts = db.exec(
+        select(Notification)
+        .where(Notification.incident_id == incident.id)
+        .order_by(Notification.created_at)
+    ).all()
     return IncidentRead(
         **incident.model_dump(),
+        alerts=[AlertRead(**a.model_dump()) for a in alerts],
         website_name=website.name,
         website_url=website.url,
         state=state_of(incident),
@@ -52,7 +58,7 @@ def list_incidents(
         .where(Website.user_id == current_user.id)
     )
     rows = db.exec(newest_first(statement, active_only, limit)).all()
-    return IncidentList(data=[to_read(incident, site) for incident, site in rows])
+    return IncidentList(data=[to_read(incident, site, db) for incident, site in rows])
 
 
 @router.get("/websites/{website_id}/incidents", response_model=IncidentList)
@@ -71,4 +77,4 @@ def list_website_incidents(
         )
     statement = select(Incident).where(Incident.website_id == website_id)
     incidents = db.exec(newest_first(statement, active_only, limit)).all()
-    return IncidentList(data=[to_read(incident, website) for incident in incidents])
+    return IncidentList(data=[to_read(incident, website, db) for incident in incidents])

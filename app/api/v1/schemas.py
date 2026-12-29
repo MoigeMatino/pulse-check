@@ -4,7 +4,7 @@ from re import fullmatch
 from typing import List, Optional, Union
 from uuid import UUID
 
-from pydantic import BaseModel, EmailStr, HttpUrl, field_validator
+from pydantic import BaseModel, EmailStr, Field, HttpUrl, field_validator
 
 
 class NotificationType(str, Enum):
@@ -20,8 +20,21 @@ class UserBase(BaseModel):
 
 
 # Request and Response Schemas
+def check_slack_webhook(value: Optional[str]) -> Optional[str]:
+    from app.notify.channels import is_slack_webhook
+
+    if value and not is_slack_webhook(value):
+        raise ValueError(
+            "Slack webhook must start with https://hooks.slack.com/ "
+            "(Slack's incoming webhook address)"
+        )
+    return value or None
+
+
 class UserCreate(UserBase):
     password: str
+
+    _slack = field_validator("slack_webhook")(check_slack_webhook)
 
     @field_validator("password")
     def validate_password(cls, value: Optional[str]) -> Optional[str]:
@@ -56,6 +69,8 @@ class UserUpdate(BaseModel):
     slack_webhook: Optional[str] = None
     phone_number: Optional[str] = None
     is_active: Optional[bool] = None
+
+    _slack = field_validator("slack_webhook")(check_slack_webhook)
 
     @field_validator("is_active", mode="before")
     def normalize_bool(cls, v):
@@ -216,7 +231,39 @@ class IncidentRead(BaseModel):
     failed_checks: int
     last_error: Optional[str]
     last_status_code: Optional[int]
+    alerts: List["AlertRead"] = []
+
+
+class AlertRead(BaseModel):
+    """A message sent (or tried) about an incident, e.g. email at 14:06."""
+
+    channel: str
+    kind: str
+    status: str  # pending, sent or failed
+    sent_at: Optional[datetime]
+    error: Optional[str]
 
 
 class IncidentList(BaseModel):
     data: List[IncidentRead]
+
+
+class ChannelPreference(BaseModel):
+    enabled: bool
+    threshold_minutes: int
+
+
+class NotificationPreferencesRead(BaseModel):
+    email: ChannelPreference
+    slack: ChannelPreference
+    slack_webhook_set: bool  # Slack only sends once a webhook is set
+
+
+class ChannelPreferenceUpdate(BaseModel):
+    enabled: Optional[bool] = None
+    threshold_minutes: Optional[int] = Field(default=None, ge=1, le=24 * 60)
+
+
+class NotificationPreferencesUpdate(BaseModel):
+    email: Optional[ChannelPreferenceUpdate] = None
+    slack: Optional[ChannelPreferenceUpdate] = None
