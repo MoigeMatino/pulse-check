@@ -315,3 +315,22 @@ def test_a_website_can_be_added_without_a_user_id(client, logged_in_user):
 
     assert response.status_code == 201
     assert response.json()["user_id"] == str(logged_in_user["user"].id)
+
+
+def test_a_site_with_no_matching_checks_has_an_empty_list(
+    client, test_db, logged_in_user
+):
+    """No failed checks is good news, not "not found"."""
+    site = Website(
+        user_id=logged_in_user["user"].id, name="Calm", url="https://calm.example"
+    )
+    test_db.add(site)
+    test_db.commit()
+
+    for path in ("uptime-logs?is_up=false", "ssl-logs"):
+        response = client.get(
+            f"/websites/{site.id}/{path}", headers=logged_in_user["headers"]
+        )
+        assert response.status_code == 200, path
+        assert response.json()["data"] == [], path
+        assert response.json()["has_next"] is False, path
