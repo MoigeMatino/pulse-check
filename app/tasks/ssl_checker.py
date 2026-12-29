@@ -13,6 +13,7 @@ from app.api.v1.models import AdHocSSLLog, SSLLog, Website
 from app.core.worker import celery_app
 from app.dependencies.db import SessionLocal
 from app.utils.generic import validate_url
+from app.utils.network import public_addresses
 
 logger = logging.getLogger(__name__)
 
@@ -31,8 +32,11 @@ def read_certificate(url: str) -> tuple[datetime, str]:
     validate_url(url)
     parsed = urlparse(url)
     host, port = parsed.hostname, parsed.port or 443
+    # Connect to the address that passed the check, not to the name, so DNS
+    # can't answer differently between the check and the connection.
+    address = public_addresses(host)[0]
     context = ssl.create_default_context()
-    with socket.create_connection((host, port), timeout=SSL_TIMEOUT_SECONDS) as sock:
+    with socket.create_connection((address, port), timeout=SSL_TIMEOUT_SECONDS) as sock:
         with context.wrap_socket(sock, server_hostname=host) as tls:
             der = tls.getpeercert(binary_form=True)
     cert = x509.load_der_x509_certificate(der)

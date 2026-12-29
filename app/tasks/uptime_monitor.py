@@ -16,6 +16,7 @@ from app.core.worker import celery_app
 from app.dependencies.db import SessionLocal
 from app.exceptions.ssl import InvalidURLException
 from app.utils.generic import validate_url
+from app.utils.network import BlockedAddressError, public_addresses
 
 logging.basicConfig(level=logging.INFO)
 logger = get_task_logger(__name__)
@@ -71,10 +72,20 @@ def schedule_uptime_checks(self):
         raise self.retry(exc=e, countdown=delay)
 
 
+def refuse_private_host(request: httpx.Request) -> None:
+    public_addresses(request.url.host)
+
+
 def check_http(url: str) -> dict:
     """Request the page, following redirects. Up means the final answer is
     below 400: a site that redirects to its login page is still up."""
-    with httpx.Client(timeout=CHECK_TIMEOUT_SECONDS, follow_redirects=True) as client:
+    with httpx.Client(
+        timeout=CHECK_TIMEOUT_SECONDS,
+        follow_redirects=True,
+        # Runs before every request, redirects included: a public site must
+        # not be able to redirect the check into a private network.
+        event_hooks={"request": [refuse_private_host]},
+    ) as client:
         response = client.get(url)
     is_up = response.status_code < 400
     return {
@@ -89,7 +100,8 @@ def check_http(url: str) -> dict:
 
 def check_ping(url: str) -> dict:
     """Ping the URL's host. ping3 returns seconds, None on timeout, False on error."""
-    seconds = ping(urlparse(url).hostname, timeout=CHECK_TIMEOUT_SECONDS)
+    address = public_addresses(urlparse(url).hostname)[0]
+    seconds = ping(address, timeout=CHECK_TIMEOUT_SECONDS)
     if seconds is None:
         error = f"No answer to ping within {CHECK_TIMEOUT_SECONDS} seconds"
     elif seconds is False:
@@ -137,7 +149,7 @@ def check_website_uptime(self, url: str, website_id: str, check_type: str = "htt
         result = down(str(exc) or type(exc).__name__)
     except socket.gaierror:
         result = down("The host name could not be resolved")
-    except InvalidURLException as exc:
+    except (InvalidURLException, BlockedAddressError) as exc:
         result = down(str(exc))
     except OSError as exc:
         # The server itself cannot send pings (no permission for ICMP sockets).

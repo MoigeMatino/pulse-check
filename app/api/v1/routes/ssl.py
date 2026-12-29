@@ -11,6 +11,7 @@ from app.dependencies.db import get_db
 from app.dependencies.rate_limit import get_api_key_rate_limiter
 from app.tasks.ssl_checker import check_ssl_status_task
 from app.utils.crud import fetch_ssl_logs, get_website_by_id
+from app.utils.network import BlockedAddressError, refuse_private_url
 
 router = APIRouter()
 
@@ -67,6 +68,12 @@ def check_ssl(
     It is a plain def, not async: the check blocks on the network for up to
     10 seconds, so FastAPI runs it in a worker thread, not on the event loop.
     """
+    try:
+        refuse_private_url(url)
+    except BlockedAddressError as e:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)
+        )
     return check_ssl_status_task(url, api_key_id=str(api_key.id))
 
 
