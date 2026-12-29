@@ -237,3 +237,16 @@ gives screenshots and a public demo with no server running.
 needs you) is kept in `web/lib.js` as plain functions, tested with Node's built-in runner. The
 font loads from Google Fonts, which sees the visitor's IP address; self-hosting it would remove
 that. A reload costs one refresh request.
+
+## 020. Stopping a failing site's checks ends its incident, quietly (29 December 2026)
+
+**Decision.** Pausing a site, or switching off its certificate checks, ends its still-failing
+incidents of that kind at that moment, with no alert. The API reports them as
+`ended_by: "checks_stopped"`, and the page says "ended without seeing it come back". Settling
+incidents (back up, inside the 30-minute window) are left for the usual sweep, which resolves
+them and sends "back up" as normal.
+**Why.** Without checks, nothing would ever close the incident: it stayed "ongoing" for ever and
+kept counting in the badge. A "back up" alert would be a guess, so none is sent, and the alert
+code refuses one for any incident that never recovered.
+**Cost.** The end reason is read from the times (resolved without recovering) rather than
+stored. If another way of ending without recovery is ever added, it will need its own column.

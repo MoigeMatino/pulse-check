@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 from uuid import UUID
 
@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
 
-from app.api.v1.models import User
+from app.api.v1.models import IncidentKind, User
 from app.api.v1.schemas import (
     PaginatedUptimeLogResponse,
     PaginatedWebsiteReadResponse,
@@ -17,6 +17,7 @@ from app.api.v1.schemas import (
 )
 from app.auth import get_current_user
 from app.dependencies.db import get_db
+from app.incidents import end_unwatched
 from app.utils.crud import (
     create_website,
     delete_website,
@@ -167,6 +168,15 @@ def update_website_endpoint(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Website with id {website_id} not found",
         )
+    # Checks that stop would leave a failing incident open for ever (#142).
+    stopped = []
+    if update_data.get("is_active") is False:
+        stopped = [IncidentKind.DOWN, IncidentKind.SSL]
+    elif update_data.get("ssl_check_enabled") is False:
+        stopped = [IncidentKind.SSL]
+    if stopped and end_unwatched(db, website_id, stopped, datetime.now(timezone.utc)):
+        db.commit()
+        db.refresh(updated_website)
     return updated_website
 
 

@@ -265,7 +265,10 @@ export function incidentTimeline(incident, now) {
     steps.push({ at: incident.last_failed_at, text: `Failed again (down ${incident.times_down} times in all)` });
   }
   if (incident.recovered_at) steps.push({ at: incident.recovered_at, text: down ? "Answering again" : "Certificate valid again" });
-  if (incident.resolved_at) {
+  if (incident.ended_by === "checks_stopped") {
+    const what = down ? "Checks paused: ended without seeing it come back" : "Certificate checks stopped: ended without seeing it fixed";
+    steps.push({ at: incident.resolved_at, text: what });
+  } else if (incident.resolved_at) {
     steps.push({ at: incident.resolved_at, text: down ? "Stayed up for 30 minutes: resolved" : "Resolved" });
   } else if (incident.state === "recovering") {
     steps.push({ at: null, text: "Watching for 30 minutes before calling it resolved" });
