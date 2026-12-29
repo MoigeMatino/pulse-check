@@ -9,5 +9,10 @@ class Settings(BaseSettings):
     db_port: str
     secret_key: str
     encryption_algo: str
+    # Optional: without it the app starts and rate limiting is switched off,
+    # which is what the tests and local runs without Docker want.
+    redis_url: str | None = None
 
-    model_config = SettingsConfigDict(env_file="../.env")
+    # Read from the repository root; Docker Compose passes the same values as
+    # environment variables, which take precedence.
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")

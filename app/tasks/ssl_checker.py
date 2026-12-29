@@ -3,6 +3,7 @@ import socket
 import ssl
 from datetime import datetime
 from typing import Optional
+from uuid import UUID
 
 from cryptography import x509
 from cryptography.hazmat.backends import default_backend
@@ -24,6 +25,9 @@ def check_ssl_status_task(
     """
     Celery task to check SSL certificate status for a given website or URL
     """
+    # Celery sends arguments as JSON, so ids arrive as strings.
+    website_id = UUID(str(website_id)) if website_id else None
+    api_key_id = UUID(str(api_key_id)) if api_key_id else None
     try:
         # Validate and extract domain from URL
         domain = validate_url(url)

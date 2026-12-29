@@ -6,6 +6,8 @@ import redis.asyncio as redis
 from fastapi import APIRouter, FastAPI
 from fastapi_limiter import FastAPILimiter
 
+from app.dependencies.settings import get_settings
+
 from .api.v1.routes.auth import router as auth_router
 from .api.v1.routes.ssl import router as ssl_router
 from .api.v1.routes.website import router as website_router
@@ -24,9 +26,13 @@ def log_error_with_context(error: Exception, context: str = ""):
 
 
 async def init_limiter():
-    """Initialize the FastAPI rate limiter with Redis"""
+    """Initialize the FastAPI rate limiter with Redis, if Redis is configured"""
+    redis_url = get_settings().redis_url
+    if not redis_url:
+        logger.warning("REDIS_URL is not set: rate limiting is switched off")
+        return
     try:
-        redis_instance = redis.from_url("redis://redis:6379/0")
+        redis_instance = redis.from_url(redis_url)
         await FastAPILimiter.init(redis_instance)
         logger.info("Redis connection established for rate limiting")
     except Exception as e:
@@ -56,7 +62,8 @@ async def lifespan(app: FastAPI):
     try:
         logger.info("Closing FastAPI rate limiter...")
         # Shutdown tasks
-        await FastAPILimiter.close()
+        if FastAPILimiter.redis:
+            await FastAPILimiter.close()
         # Add the cleanup tasks here when needed
         # await close_database()
         # await cleanup_background_tasks()

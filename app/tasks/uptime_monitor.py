@@ -71,7 +71,8 @@ def check_website_uptime(self, url: str, website_id: str, check_type: str = "htt
     Periodically checks the uptime of a website.
     """
     try:
-        UUID(website_id)  # Validate UUID
+        # Celery sends arguments as JSON, so the id arrives as a string.
+        website_uuid = UUID(website_id)
     except ValueError:
         logger.error(f"Invalid website_id: {website_id}")
         return {"website_id": website_id, "error": "Invalid website_id"}
@@ -113,7 +114,7 @@ def check_website_uptime(self, url: str, website_id: str, check_type: str = "htt
         with SessionLocal() as db:
             # Save the result to the database
             uptime_log = UptimeLog(
-                website_id=website_id,
+                website_id=website_uuid,
                 timestamp=datetime.now(timezone.utc),
                 is_up=is_up,
                 status_code=status_code,

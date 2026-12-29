@@ -3,13 +3,13 @@ from uuid import uuid4
 from sqlmodel import Session, select
 
 from app.api.v1.models import User
-from app.auth import get_password_hash
+from app.auth import get_password_hash, verify_token
 
 
 def test_register_user(client, test_db: Session):
     new_user = {
         "email": "newuser@example.com",
-        "password": "newuserpassword",
+        "password": "NewUserPass1",  # meets the password rule in UserCreate
         "slack_webhook": "https://hooks.slack.com/services/T00000000/B00000000/",
         "phone_number": "+1234567890",
     }
@@ -89,8 +89,11 @@ def test_refresh_token_with_cookie(client, test_db: Session):
 
     assert response.status_code == 200
     assert "access_token" in response.json()
-    new_access_token = response.json()["access_token"]
-    assert new_access_token != access_token
+    # Issued within the same second, the new token can equal the old one, so
+    # check what it says rather than that it differs.
+    new_claims = verify_token(response.json()["access_token"])
+    assert new_claims["status"] == "valid"
+    assert new_claims["data"]["sub"] == verify_token(access_token)["data"]["sub"]
 
     # Test missing refresh token
     client.cookies.clear()
