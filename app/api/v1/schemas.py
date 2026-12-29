@@ -289,6 +289,7 @@ class DashboardCertificate(BaseModel):
     days_left: Optional[int]
     warning_days: int
     error: Optional[str]
+    check_enabled: bool  # off: the owner stopped certificate checks for this site
 
 
 class DashboardIncident(BaseModel):

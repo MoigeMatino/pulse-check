@@ -114,12 +114,17 @@ def status_of(website: Website, open_down: Incident | None, last: Check | None):
 
 
 def certificate(website: Website, open_ssl: Incident | None, now: datetime):
+    checking = {"check_enabled": bool(website.ssl_check_enabled)}
     if open_ssl is not None:
-        return {"valid": False, "days_left": None, "error": open_ssl.last_error}
-    if website.ssl_expiry_date is None:
-        return {"valid": None, "days_left": None, "error": None}  # not checked yet
+        return {
+            "valid": False,
+            "days_left": None,
+            "error": open_ssl.last_error,
+        } | checking
+    if website.ssl_expiry_date is None:  # not checked yet
+        return {"valid": None, "days_left": None, "error": None} | checking
     days = (as_utc(website.ssl_expiry_date) - as_utc(now)).days
-    return {"valid": days >= 0, "days_left": days, "error": None}
+    return {"valid": days >= 0, "days_left": days, "error": None} | checking
 
 
 def build(
@@ -231,10 +236,14 @@ def build(
     needing_attention = sum(
         1
         for s in sites
-        if s["certificate"]["valid"] is False
-        or (
-            s["certificate"]["days_left"] is not None
-            and s["certificate"]["days_left"] <= s["certificate"]["warning_days"]
+        # With checks off, what we know about the certificate is stale.
+        if s["certificate"]["check_enabled"]
+        and (
+            s["certificate"]["valid"] is False
+            or (
+                s["certificate"]["days_left"] is not None
+                and s["certificate"]["days_left"] <= s["certificate"]["warning_days"]
+            )
         )
     )
     return {
