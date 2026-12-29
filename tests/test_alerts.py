@@ -121,6 +121,16 @@ def test_a_higher_threshold_waits_longer(test_db, website, user):
     assert run_checks(test_db, website, [DOWN] * 4) == [("email", "down")]  # 14:15
 
 
+def test_a_one_minute_threshold_still_waits_for_the_next_check(test_db, website, user):
+    prefer(test_db, user, NotificationType.EMAIL, threshold_minutes=1)
+    assert run_checks(test_db, website, [DOWN]) == []
+
+
+def test_a_zero_threshold_alerts_on_the_first_failed_check(test_db, website, user):
+    prefer(test_db, user, NotificationType.EMAIL, threshold_minutes=0)
+    assert run_checks(test_db, website, [DOWN]) == [("email", "down")]
+
+
 def test_email_switched_off_sends_nothing(test_db, website, user):
     prefer(test_db, user, NotificationType.EMAIL, is_enabled=False)
     assert run_checks(test_db, website, [DOWN] * 3) == []
@@ -415,7 +425,7 @@ def test_preferences_can_be_changed(client, logged_in_user):
 def test_a_threshold_must_be_sensible(client, logged_in_user):
     response = client.put(
         "/notification-preferences",
-        json={"email": {"threshold_minutes": 0}},
+        json={"email": {"threshold_minutes": -1}},
         headers=logged_in_user["headers"],
     )
     assert response.status_code == 422

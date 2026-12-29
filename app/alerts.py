@@ -2,7 +2,8 @@
 
 Rules (decision 015):
 - A downtime incident alerts once it has lasted the user's threshold
-  (default 5 minutes): a single failed check never alerts.
+  (default 5 minutes), judged at each check, so it takes effect at the first
+  check after it. A threshold of 0 alerts on the first failed check.
 - "Back up" goes out when the incident is resolved (the site stayed up for
   the flapping window), and only if the "down" alert went out.
 - An invalid certificate alerts at once (it is checked daily); "valid again"

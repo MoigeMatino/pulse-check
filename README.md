@@ -41,7 +41,8 @@ PulseCheck aims to help businesses and individuals maintain their online presenc
      by default), one "back up" when it has recovered for good, and certificate reminders 30, 7
      and 1 day before expiry. Never the same message twice. SMS is planned.
 5. **Alert preferences**:
-   - Switch email or Slack on or off and set how long to wait, with `/notification-preferences`.
+   - Switch email or Slack on or off and set how long to wait (0 alerts on the first failed check), with
+     `/notification-preferences`.
 6. **Dashboard** (Planned):
    - View status history, SSL expiry dates, and alerts.
 
