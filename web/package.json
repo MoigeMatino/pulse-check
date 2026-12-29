@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "The dashboard page: plain modules, no dependencies. Tests: node --test web/tests"
+}

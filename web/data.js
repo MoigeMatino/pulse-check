@@ -1,0 +1,104 @@
+// Where the dashboard's data comes from: the live API, or a recorded file
+// (`?demo`) for screenshots and the public demo. Everything else in the page
+// asks this module and doesn't know which.
+
+const API = "/api/v1";
+export const isDemo = new URLSearchParams(location.search).has("demo");
+
+// The access token lives in this variable only: never in localStorage, where
+// any injected script could read it. Coming back later signs in again through
+// the refresh cookie, which scripts can't read at all (HttpOnly).
+let accessToken = null;
+
+export class SignedOut extends Error {}
+
+async function call(path, options = {}, retry = true) {
+  const response = await fetch(API + path, {
+    ...options,
+    headers: { ...(options.headers ?? {}), ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
+    credentials: "same-origin",
+  });
+  if (response.status === 401 && retry && (await refresh())) return call(path, options, false);
+  if (response.status === 401) throw new SignedOut();
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    const detail = Array.isArray(body.detail) ? body.detail.map((d) => d.msg).join("; ") : body.detail;
+    throw new Error(detail || `The server answered ${response.status}`);
+  }
+  return response.status === 204 ? null : response.json();
+}
+
+/** Sign in again from the refresh cookie, if there is one. */
+export async function refresh() {
+  if (isDemo) return true;
+  const response = await fetch(`${API}/auth/refresh`, { method: "POST", credentials: "same-origin" });
+  if (!response.ok) return false;
+  accessToken = (await response.json()).access_token;
+  return true;
+}
+
+export async function signIn(email, password) {
+  const response = await fetch(`${API}/auth/login`, {
+    method: "POST",
+    credentials: "same-origin",
+    body: new URLSearchParams({ username: email, password }),
+  });
+  if (!response.ok) throw new Error("That email and password don't match an account.");
+  accessToken = (await response.json()).access_token;
+}
+
+export async function signUp(email, password) {
+  const response = await fetch(`${API}/auth/register`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    const detail = Array.isArray(body.detail) ? body.detail.map((d) => d.msg).join("; ") : body.detail;
+    throw new Error(detail || "Couldn't create the account.");
+  }
+  await signIn(email, password);
+}
+
+export async function signOut() {
+  if (!isDemo) await call("/auth/logout", { method: "POST" }, false).catch(() => {});
+  accessToken = null;
+}
+
+async function recorded(name) {
+  const response = await fetch(`demo/${name}.json`);
+  return response.json();
+}
+
+/** The dashboard for a range, ending now or at `until` (a Date). `key`
+ * names the same view in the recorded file, e.g. "24h", "24h-day-3" (three
+ * days back) or "24h-before" (the comparison). */
+export async function dashboard(range, until = null, key = range) {
+  if (isDemo) {
+    const all = await recorded("dashboards");
+    return all[key] ?? all[range];
+  }
+  const query = new URLSearchParams({ range });
+  if (until) query.set("until", until.toISOString());
+  return call(`/dashboard?${query}`);
+}
+
+export async function incidents() {
+  if (isDemo) return (await recorded("incidents")).data;
+  return (await call("/incidents?limit=200")).data;
+}
+
+export async function me() {
+  if (isDemo) return { email: "demo@pulsecheck.example" };
+  return call("/user/me");
+}
+
+export async function addSite(name, url) {
+  if (isDemo) throw new Error("This is a demo with recorded data: adding sites is off.");
+  return call("/websites/", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, url }),
+  });
+}
