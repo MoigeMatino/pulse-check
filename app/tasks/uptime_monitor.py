@@ -1,6 +1,8 @@
 import logging
 import random
+import socket
 from datetime import datetime, timedelta, timezone
+from urllib.parse import urlparse
 from uuid import UUID
 
 import httpx
@@ -12,63 +14,102 @@ from sqlmodel import select
 from app.api.v1.models import UptimeLog, Website
 from app.core.worker import celery_app
 from app.dependencies.db import SessionLocal
+from app.exceptions.ssl import InvalidURLException
 from app.utils.generic import validate_url
 
 logging.basicConfig(level=logging.INFO)
 logger = get_task_logger(__name__)
 
 UPTIME_CHECK_INTERVAL_MINUTES = 5  # Interval for uptime checks in minutes
+CHECK_TIMEOUT_SECONDS = 10
 BASE_RETRY_DELAY = 30  # Base delay for retries in seconds
 
 
-@celery_app.task(
-    bind=True,
-    max_retries=3,
-)
-def schedule_uptime_checks(self):
-    """Periodically check websites that are due for an uptime check."""
+def backoff(retries: int) -> float:
+    """Exponential backoff with full jitter: 0 to 30s, then 0 to 60s, ..."""
+    return random.uniform(0, BASE_RETRY_DELAY * (2**retries))
 
-    # Fetch websites that need to be checked
-    # Check if the website is active and if the last check was more than
-    # the UPTIME_CHECK_INTERVAL_MINUTES or if it has never been checked
+
+@celery_app.task(bind=True, max_retries=3)
+def schedule_uptime_checks(self):
+    """Queue an uptime check for every active website that is due for one.
+
+    A website is due if it has never been checked, or was last checked at
+    least UPTIME_CHECK_INTERVAL_MINUTES ago.
+    """
+    now = datetime.now(timezone.utc)
     try:
         with SessionLocal() as db:
-            now = datetime.now(timezone.utc)
             statement = select(Website).where(
                 Website.is_active.is_(True),
                 Website.uptime_last_checked.is_(None)
                 | (
                     Website.uptime_last_checked
                     <= now - timedelta(minutes=UPTIME_CHECK_INTERVAL_MINUTES)
-                ),  # check if X minutes have passed since uptime_last_checked
+                ),
             )
             websites = db.exec(statement).all()
             if not websites:
                 logger.info("No websites due for uptime check.")
-                return
+                return 0
             for website in websites:
+                check_type = website.check_type or "http"
                 check_website_uptime.delay(
-                    website.url, str(website.id), website.check_type
+                    website.url,
+                    str(website.id),
+                    getattr(check_type, "value", check_type),
                 )
                 website.uptime_last_checked = now
                 db.add(website)
             db.commit()
-            logger.info(f"Uptime checks ran for {len(websites)} websites.")
+            logger.info(f"Uptime checks queued for {len(websites)} websites.")
+            return len(websites)
     except OperationalError as e:
-        # if database error occurs, retry with jitter
-        delay = random.uniform(0, BASE_RETRY_DELAY * (2**self.request.retries))
+        # The database is unreachable: try again later, with jitter.
+        delay = backoff(self.request.retries)
         logger.error(f"Database connection error: {e}, retrying in {delay:.2f}s")
-        self.retry(countdown=delay)
-    except Exception as e:
-        logger.error(f"Error scheduling uptime checks: {e}", exc_info=True)
-        db.rollback()
-        raise
+        raise self.retry(exc=e, countdown=delay)
+
+
+def check_http(url: str) -> dict:
+    """Request the page, following redirects. Up means the final answer is
+    below 400: a site that redirects to its login page is still up."""
+    with httpx.Client(timeout=CHECK_TIMEOUT_SECONDS, follow_redirects=True) as client:
+        response = client.get(url)
+    is_up = response.status_code < 400
+    return {
+        "is_up": is_up,
+        "status_code": response.status_code,
+        "response_time": round(response.elapsed.total_seconds() * 1000),
+        "error_message": None
+        if is_up
+        else f"Answered with HTTP {response.status_code}",
+    }
+
+
+def check_ping(url: str) -> dict:
+    """Ping the URL's host. ping3 returns seconds, None on timeout, False on error."""
+    seconds = ping(urlparse(url).hostname, timeout=CHECK_TIMEOUT_SECONDS)
+    if seconds is None:
+        error = f"No answer to ping within {CHECK_TIMEOUT_SECONDS} seconds"
+    elif seconds is False:
+        error = "Ping failed"
+    else:
+        error = None
+    return {
+        "is_up": error is None,
+        "status_code": None,
+        "response_time": round(seconds * 1000) if error is None else None,
+        "error_message": error,
+    }
 
 
 @celery_app.task(bind=True, max_retries=3)
 def check_website_uptime(self, url: str, website_id: str, check_type: str = "http"):
-    """
-    Periodically checks the uptime of a website.
+    """Check whether a website answers, and record the result in UptimeLog.
+
+    A timeout is retried (with backoff) before the site is recorded as down,
+    so one slow answer does not count as an outage.
     """
     try:
         # Celery sends arguments as JSON, so the id arrives as a string.
@@ -77,58 +118,59 @@ def check_website_uptime(self, url: str, website_id: str, check_type: str = "htt
         logger.error(f"Invalid website_id: {website_id}")
         return {"website_id": website_id, "error": "Invalid website_id"}
 
+    check_type = str(check_type).lower()
+    if check_type not in ("http", "ping"):
+        logger.error(f"Invalid check_type: {check_type}")
+        return {"website_id": website_id, "error": "Invalid check_type"}
+
     try:
-        # validate url
-        domain = validate_url(url)
-        if check_type == "http":
-            with httpx.Client(timeout=10.0) as client:
-                response = client.get(domain)
-                is_up = response.status_code == 200
-                status_code = response.status_code
-                response_time = response.elapsed.total_seconds()
-        elif check_type == "ping":
-            response_time = ping(domain, timeout=10)
-            is_up = response_time is not None
-            status_code = None
-            error_message = "Ping failed" if not is_up else None
-            response_time = response_time if is_up else None
-        else:
-            logger.error(f"Invalid check_type: {check_type}")
-            return {"website_id": website_id, "error": "Invalid check_type"}
-    # TODO: catch PingError exception
-    except httpx.RequestError as exc:
-        if isinstance(exc, httpx.TimeoutException):
-            # if a timeout occurs, retry with jitter
-            delay = random.uniform(0, BASE_RETRY_DELAY * (2**self.request.retries))
-            logger.warning(
-                f"HTTP check failed for {url}: {exc}, retrying in {delay:.2f}s"
-            )
-            self.retry(countdown=delay)
-        logger.warning(f"Uptime check failed for {url}: {exc}")
-        is_up = False
-        status_code = None
-        response_time = None
-        error_message = str(exc)
+        validate_url(url)
+        result = check_http(url) if check_type == "http" else check_ping(url)
+    except httpx.TimeoutException as exc:
+        if self.request.retries < self.max_retries:
+            delay = backoff(self.request.retries)
+            logger.warning(f"Timeout checking {url}, retrying in {delay:.2f}s")
+            raise self.retry(exc=exc, countdown=delay)
+        result = down(f"No answer within {CHECK_TIMEOUT_SECONDS} seconds")
+    except httpx.HTTPError as exc:
+        # Could not connect, DNS failure, broken TLS, too many redirects...
+        result = down(str(exc) or type(exc).__name__)
+    except socket.gaierror:
+        result = down("The host name could not be resolved")
+    except InvalidURLException as exc:
+        result = down(str(exc))
+    except OSError as exc:
+        # The server itself cannot send pings (no permission for ICMP sockets).
+        # That says nothing about the website, so nothing is recorded.
+        logger.error(f"Ping is not available on this server: {exc}")
+        return {"website_id": website_id, "error": "Ping is not available"}
 
     try:
         with SessionLocal() as db:
-            # Save the result to the database
-            uptime_log = UptimeLog(
-                website_id=website_uuid,
-                timestamp=datetime.now(timezone.utc),
-                is_up=is_up,
-                status_code=status_code,
-                response_time=response_time,
-                error_message=error_message if not is_up else None,
+            db.add(
+                UptimeLog(
+                    website_id=website_uuid,
+                    timestamp=datetime.now(timezone.utc),
+                    **result,
+                )
             )
-
-            db.add(uptime_log)
             db.commit()
     except OperationalError as e:
-        delay = random.uniform(0, BASE_RETRY_DELAY * (2**self.request.retries))
-        logger.error(
-            f"Database error saving uptime log for {url}: {e}, retrying in {delay:.2f}s"
-        )
-        self.retry(countdown=delay)
-    # define uptime log response schema
-    return {"website_id": website_id, "is_up": is_up, "response_time": response_time}
+        delay = backoff(self.request.retries)
+        logger.error(f"Database error saving uptime log for {url}: {e}")
+        raise self.retry(exc=e, countdown=delay)
+
+    return {
+        "website_id": website_id,
+        "is_up": result["is_up"],
+        "response_time": result["response_time"],
+    }
+
+
+def down(error_message: str) -> dict:
+    return {
+        "is_up": False,
+        "status_code": None,
+        "response_time": None,
+        "error_message": error_message,
+    }
