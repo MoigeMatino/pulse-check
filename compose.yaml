@@ -54,6 +54,15 @@ services:
       retries: 5
 
 
+  # Catches every email in development: open http://localhost:8025.
+  # In production, set SMTP_* to a real provider instead.
+  mailpit:
+    image: axllent/mailpit:v1.21
+    container_name: mailpit
+    ports:
+      - 8025:8025  # web page; SMTP (1025) stays inside Docker
+
+
   celery_worker:
     build: .
     container_name: celery_worker
