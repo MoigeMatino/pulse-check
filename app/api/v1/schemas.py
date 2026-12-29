@@ -269,3 +269,64 @@ class ChannelPreferenceUpdate(BaseModel):
 class NotificationPreferencesUpdate(BaseModel):
     email: Optional[ChannelPreferenceUpdate] = None
     slack: Optional[ChannelPreferenceUpdate] = None
+
+
+# --- Dashboard: one response for every panel, for one time range -------------
+
+
+class DashboardPoint(BaseModel):
+    start: datetime
+    checks: int
+    failed: int
+    avg_ms: Optional[int]  # None when there were no successful checks
+    max_ms: Optional[int]
+
+
+class DashboardCertificate(BaseModel):
+    valid: Optional[bool]  # None: not checked yet
+    days_left: Optional[int]
+    warning_days: int
+    error: Optional[str]
+
+
+class DashboardIncident(BaseModel):
+    id: int
+    kind: str
+    state: str
+    started_at: datetime
+    times_down: int
+
+
+class DashboardSite(BaseModel):
+    id: UUID
+    name: str
+    url: str
+    status: str  # down, recovering, waiting, up or paused
+    last_checked: Optional[datetime]
+    last_error: Optional[str]
+    checks: int
+    uptime_percent: Optional[float]  # None: no checks in the range
+    response_ms_p50: Optional[int]
+    response_ms_p95: Optional[int]
+    certificate: DashboardCertificate
+    open_incidents: List[DashboardIncident]
+    series: List[DashboardPoint]
+
+
+class DashboardSummary(BaseModel):
+    sites: int
+    by_status: dict[str, int]
+    checks: int
+    uptime_percent: Optional[float]
+    open_incidents: int
+    certificates_needing_attention: int
+
+
+class Dashboard(BaseModel):
+    range: str
+    start: datetime
+    end: datetime
+    bucket_seconds: int
+    generated_at: datetime
+    summary: DashboardSummary
+    sites: List[DashboardSite]
