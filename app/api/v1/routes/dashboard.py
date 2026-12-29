@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from typing import Literal, Optional
 from uuid import UUID
 
@@ -10,6 +11,7 @@ from app.auth import get_current_user
 from app.dashboard import build
 from app.dependencies.db import get_db
 from app.utils.crud import get_website_by_id
+from app.utils.generic import as_utc
 
 router = APIRouter(tags=["dashboard"])
 
@@ -18,6 +20,9 @@ router = APIRouter(tags=["dashboard"])
 def get_dashboard(
     range: Literal["24h", "7d", "30d"] = "24h",
     website_id: Optional[UUID] = Query(None, description="Only this website"),
+    until: Optional[datetime] = Query(
+        None, description="End the range here instead of now, to look back"
+    ),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -33,4 +38,12 @@ def get_dashboard(
         websites = db.exec(
             select(Website).where(Website.user_id == current_user.id)
         ).all()
-    return build(db, list(websites), range)
+    now = datetime.now(timezone.utc)
+    if until is not None:
+        # A time without a zone is taken as UTC; any other zone is converted.
+        until = as_utc(until).astimezone(timezone.utc)
+        if until > now:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY, "until can't be in the future"
+            )
+    return build(db, list(websites), range, now=until or now)

@@ -49,8 +49,9 @@ STATUS_ORDER = ["down", "recovering", "waiting", "up", "paused"]
 
 
 def naive(moment: datetime) -> datetime:
-    """UTC without the zone, as the older log tables store it."""
-    return as_utc(moment).replace(tzinfo=None)
+    """UTC without the zone, as the older log tables store it. A time in another
+    zone is converted first, not just stripped."""
+    return as_utc(moment).astimezone(timezone.utc).replace(tzinfo=None)
 
 
 def percentile(sorted_values: list[int], share: float) -> int | None:
@@ -127,10 +128,10 @@ def build(
     range_name: str,
     now: datetime | None = None,
 ) -> dict:
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(timezone.utc)  # a past moment shows a past range
     range_ = RANGES[range_name]
     start, count = window(range_, now)
-    origin = naive(start)
+    origin, until = naive(start), naive(now)
     ids = [w.id for w in websites]
 
     series = {i: empty_series(start, count, range_.bucket) for i in ids}
@@ -146,7 +147,11 @@ def build(
                 func.avg(up_time),
                 func.max(up_time),
             )
-            .where(UptimeLog.website_id.in_(ids), UptimeLog.timestamp >= origin)
+            .where(
+                UptimeLog.website_id.in_(ids),
+                UptimeLog.timestamp >= origin,
+                UptimeLog.timestamp <= until,
+            )
             .group_by(UptimeLog.website_id, bucket)
         )
         for website_id, number, checks, failed, avg_ms, max_ms in rows:
@@ -168,7 +173,7 @@ def build(
         ).all():
             open_incidents[incident.website_id].append(incident)
 
-    p50_p95 = percentiles(db, ids, origin) if ids else {}
+    p50_p95 = percentiles(db, ids, origin, until) if ids else {}
     sites = []
     all_checks = all_failed = 0
     for website in websites:
@@ -176,16 +181,19 @@ def build(
         checks = sum(p["checks"] for p in points)
         failed = sum(p["failed"] for p in points)
         all_checks, all_failed = all_checks + checks, all_failed + failed
-        last = _last_check(db, website.id)
+        recent = _recent_checks(db, website.id, until)
+        last = recent[0] if recent else None
         incidents = open_incidents[website.id]
         open_down = next((i for i in incidents if i.kind == IncidentKind.DOWN), None)
         open_ssl = next((i for i in incidents if i.kind == IncidentKind.SSL), None)
+        status = status_of(website, open_down, last)
         sites.append(
             {
                 "id": website.id,
                 "name": website.name,
                 "url": website.url,
-                "status": status_of(website, open_down, last),
+                "status": status,
+                "status_since": _status_since(db, website, status, open_down, last),
                 "last_checked": as_utc(last.timestamp) if last else None,
                 "last_error": None
                 if last is None or last.is_up
@@ -211,6 +219,8 @@ def build(
                     for i in incidents
                 ],
                 "series": points,
+                # Oldest first: True for a good check, False for a failed one.
+                "recent_checks": [c.is_up for c in reversed(recent)],
             }
         )
 
@@ -244,19 +254,48 @@ def build(
             ),
             "open_incidents": sum(len(s["open_incidents"]) for s in sites),
             "certificates_needing_attention": needing_attention,
+            "series": combined_series(
+                [s["series"] for s in sites], start, count, range_.bucket
+            ),
         },
         "sites": sites,
     }
 
 
+def combined_series(
+    all_points: list[list[dict]], start: datetime, count: int, size: timedelta
+) -> list[dict]:
+    """All sites together, bucket by bucket: checks and failures added up, the
+    average weighted by each site's successful checks, the slowest kept."""
+    combined = empty_series(start, count, size)
+    for points in all_points:
+        for total, point in zip(combined, points):
+            ok = point["checks"] - point["failed"]
+            if point["avg_ms"] is not None and ok:
+                weight = total.pop("_ok", 0)
+                mean = total["avg_ms"] or 0
+                total["avg_ms"] = (mean * weight + point["avg_ms"] * ok) / (weight + ok)
+                total["_ok"] = weight + ok
+            if point["max_ms"] is not None:
+                total["max_ms"] = max(total["max_ms"] or 0, point["max_ms"])
+            total["checks"] += point["checks"]
+            total["failed"] += point["failed"]
+    for total in combined:
+        total.pop("_ok", None)
+        if total["avg_ms"] is not None:
+            total["avg_ms"] = round(total["avg_ms"])
+    return combined
+
+
 def percentiles(
-    db: Session, ids: list[UUID], origin: datetime
+    db: Session, ids: list[UUID], origin: datetime, until: datetime
 ) -> dict[UUID, tuple[int | None, int | None]]:
     """Median and 95th-percentile response time of each site's successful
     checks in the range. Both are values that were actually measured."""
     measured = (
         UptimeLog.website_id.in_(ids),
         UptimeLog.timestamp >= origin,
+        UptimeLog.timestamp <= until,
         UptimeLog.is_up,
         UptimeLog.response_time.is_not(None),
     )
@@ -282,12 +321,54 @@ def percentiles(
     return {i: (percentile(t, 0.5), percentile(t, 0.95)) for i, t in times.items()}
 
 
-def _last_check(db: Session, website_id: UUID) -> Check | None:
-    """The site's latest check, in or before the range (one index lookup)."""
-    row = db.exec(
+RECENT_CHECKS = 48  # the dashboard's dot grid: four hours at one check a minute
+
+
+def _recent_checks(db: Session, website_id: UUID, until: datetime) -> list[Check]:
+    """The site's latest checks up to `until`, newest first, in or before the
+    range (one index read)."""
+    rows = db.exec(
         select(UptimeLog.timestamp, UptimeLog.is_up, UptimeLog.error_message)
-        .where(UptimeLog.website_id == website_id)
+        .where(UptimeLog.website_id == website_id, UptimeLog.timestamp <= until)
         .order_by(UptimeLog.timestamp.desc())
+        .limit(RECENT_CHECKS)
+    ).all()
+    return [Check(*row) for row in rows]
+
+
+def _status_since(
+    db: Session,
+    website: Website,
+    status: str,
+    open_down: Incident | None,
+    last: Check | None,
+) -> datetime | None:
+    """When the current status began: "down for 12 minutes", "up for 14 days"."""
+    if status == "paused":
+        return None  # pausing isn't recorded with a time
+    if status == "waiting":
+        return as_utc(website.created_at)
+    if open_down is not None:
+        moment = (
+            open_down.recovered_at if status == "recovering" else open_down.started_at
+        )
+        return as_utc(moment)
+    if status == "down":  # failed, but no incident yet (e.g. right after a migration)
+        return as_utc(last.timestamp)
+    recovered = db.exec(
+        select(Incident.recovered_at)
+        .where(
+            Incident.website_id == website.id,
+            Incident.kind == IncidentKind.DOWN,
+            Incident.recovered_at.is_not(None),
+            Incident.recovered_at <= last.timestamp,
+        )
+        .order_by(Incident.recovered_at.desc())
         .limit(1)
     ).first()
-    return Check(*row) if row else None
+    if recovered is not None:
+        return as_utc(recovered)
+    first = db.exec(
+        select(func.min(UptimeLog.timestamp)).where(UptimeLog.website_id == website.id)
+    ).one()
+    return as_utc(first)

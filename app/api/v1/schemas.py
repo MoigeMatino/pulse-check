@@ -302,6 +302,7 @@ class DashboardSite(BaseModel):
     name: str
     url: str
     status: str  # down, recovering, waiting, up or paused
+    status_since: Optional[datetime]  # None while paused
     last_checked: Optional[datetime]
     last_error: Optional[str]
     checks: int
@@ -311,6 +312,7 @@ class DashboardSite(BaseModel):
     certificate: DashboardCertificate
     open_incidents: List[DashboardIncident]
     series: List[DashboardPoint]
+    recent_checks: List[bool]  # the latest checks, oldest first; True = good
 
 
 class DashboardSummary(BaseModel):
@@ -320,6 +322,7 @@ class DashboardSummary(BaseModel):
     uptime_percent: Optional[float]
     open_incidents: int
     certificates_needing_attention: int
+    series: List[DashboardPoint]  # all sites together
 
 
 class Dashboard(BaseModel):
