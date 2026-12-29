@@ -20,6 +20,23 @@ engine = create_engine(
 )
 
 
+# Public address used for every host name unless a test says otherwise
+# (example.com's real address; nothing connects to it, DNS is faked too).
+PUBLIC_ADDRESS = "93.184.215.14"
+
+
+@pytest.fixture(autouse=True)
+def fake_dns(monkeypatch):
+    """No test resolves a real name. Tests add entries to point a host
+    elsewhere, e.g. fake_dns["internal.example.com"] = ["10.0.0.5"]."""
+    table: dict[str, list[str]] = {}
+    monkeypatch.setattr(
+        "app.utils.network.resolve",
+        lambda host: table.get(host, [PUBLIC_ADDRESS]),
+    )
+    return table
+
+
 # The Celery tasks open their own sessions with SessionLocal, which points at
 # Postgres. Tests point them at the same in-memory database as everything else.
 TestSessionLocal = sessionmaker(bind=engine, class_=Session, expire_on_commit=False)

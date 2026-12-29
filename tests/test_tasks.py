@@ -28,6 +28,7 @@ from app.api.v1.routes.ssl import check_ssl
 from app.exceptions.ssl import InvalidURLException
 from app.tasks.ssl_checker import SSL_TIMEOUT_SECONDS, check_ssl_status_task
 from app.tasks.uptime_monitor import check_website_uptime, schedule_uptime_checks
+from tests.conftest import PUBLIC_ADDRESS
 
 
 @pytest.fixture
@@ -134,7 +135,8 @@ def test_ssl_check_has_a_timeout(test_db, website):
     with certificate() as connect:
         check_ssl_status_task.run(website.url, str(website.id))
 
-    connect.assert_called_once_with(("example.com", 443), timeout=SSL_TIMEOUT_SECONDS)
+    # It connects to the vetted address, not the name (see app/utils/network.py).
+    connect.assert_called_once_with((PUBLIC_ADDRESS, 443), timeout=SSL_TIMEOUT_SECONDS)
 
 
 def test_untrusted_certificate_is_logged_as_invalid(test_db, website):
@@ -299,7 +301,7 @@ def test_ping_answered_is_up_in_milliseconds(test_db, website):
     with patch("app.tasks.uptime_monitor.ping", return_value=0.023) as ping:
         result = check_website_uptime.run(website.url, str(website.id), "ping")
 
-    assert ping.call_args.args[0] == "example.com"
+    assert ping.call_args.args[0] == PUBLIC_ADDRESS
     assert result["is_up"] is True
     assert only_log(test_db).response_time == 23
 
