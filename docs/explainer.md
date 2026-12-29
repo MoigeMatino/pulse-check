@@ -24,6 +24,9 @@ incident carries on and counts the bounces. Alerts, the dashboard and explanatio
 incidents, so an hour's outage is one story, not twelve messages. An invalid certificate is an
 incident too, resolved by the next valid one.
 
+If you pause a site while it's down, its incident ends there, marked as ended because checks
+stopped. Nothing is sent: we never saw it come back.
+
 ## Alerts: telling you, once
 
 Each incident leads to at most a few messages, by email and, if you connect it, Slack:

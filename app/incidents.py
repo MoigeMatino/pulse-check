@@ -36,6 +36,38 @@ def window_for(kind: str) -> timedelta:
     return FLAPPING_WINDOW if kind == IncidentKind.DOWN else timedelta(0)
 
 
+def ended_by(incident: Incident) -> Optional[str]:
+    """How a resolved incident ended. "recovery": the site came back.
+    "checks_stopped": its checks were paused or switched off while it was
+    failing, so we never saw it come back (the only way to be resolved
+    without recovering)."""
+    if incident.resolved_at is None:
+        return None
+    return "recovery" if incident.recovered_at is not None else "checks_stopped"
+
+
+def end_unwatched(
+    db: Session, website_id: UUID, kinds: list[str], now: datetime
+) -> list[Incident]:
+    """End the site's still-failing incidents of these kinds: their checks
+    have stopped, so nothing would ever close them. No alerts: we don't know
+    the site is back. Settling incidents are left alone; they did come back,
+    and resolve_quiet_incidents ends them after the window. The caller
+    commits."""
+    failing = db.exec(
+        select(Incident).where(
+            Incident.website_id == website_id,
+            Incident.kind.in_(kinds),
+            Incident.resolved_at.is_(None),
+            Incident.recovered_at.is_(None),
+        )
+    ).all()
+    for incident in failing:
+        incident.resolved_at = now
+        db.add(incident)
+    return failing
+
+
 def state_of(incident: Incident) -> str:
     if incident.resolved_at is not None:
         return "resolved"

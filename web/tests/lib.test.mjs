@@ -216,3 +216,12 @@ test("alert settings are checked before they're sent", () => {
   assert.match(preferencesBody({ email_threshold: "5", slack_threshold: "" }).error, /^Slack: /);
   assert.match(preferencesBody({ email_threshold: "5", slack_threshold: "2000" }).error, /^Slack: /);
 });
+
+test("an incident ended by pausing says so, not that it recovered", () => {
+  const at = (h, m) => new Date(2026, 11, 29, h, m).toISOString();
+  const steps = incidentTimeline(
+    { kind: "down", state: "resolved", ended_by: "checks_stopped", started_at: at(13, 1), last_failed_at: at(13, 11), recovered_at: null, resolved_at: at(13, 20), times_down: 1 },
+    NOW
+  );
+  assert.deepEqual(steps.map((s) => s.text), ["Stopped answering", "Checks paused: ended without seeing it come back"]);
+});

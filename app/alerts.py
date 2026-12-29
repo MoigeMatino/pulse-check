@@ -99,12 +99,18 @@ def alerts_for_incident(
             threshold = timedelta(minutes=setting.threshold_minutes)
             if state == "open" and lasted >= threshold:
                 queue("down", messages.down(website, incident, now))
-            elif state == "resolved" and _went_out(db, f"{key}:down"):
+            elif (
+                state == "resolved"
+                and incident.recovered_at is not None  # not ended by stopped checks
+                and _went_out(db, f"{key}:down")
+            ):
                 queue("back_up", messages.back_up(website, incident))
         else:
             if state != "resolved":
                 queue("ssl_invalid", messages.ssl_invalid(website, incident))
-            elif _went_out(db, f"{key}:ssl_invalid"):
+            elif incident.recovered_at is not None and _went_out(
+                db, f"{key}:ssl_invalid"
+            ):
                 queue("ssl_fixed", messages.ssl_fixed(website))
     return [n for n in queued if n is not None]
 

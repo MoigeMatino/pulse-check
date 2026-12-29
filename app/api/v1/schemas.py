@@ -228,7 +228,8 @@ class IncidentRead(BaseModel):
     last_failed_at: datetime
     recovered_at: Optional[datetime]
     resolved_at: Optional[datetime]
-    duration_seconds: int  # until recovery, or until now if still failing
+    duration_seconds: int  # until recovery or stopped checks, else until now
+    ended_by: Optional[str] = None  # "recovery" or "checks_stopped"; None if ongoing
     times_down: int
     failed_checks: int
     last_error: Optional[str]

@@ -32,7 +32,7 @@ function incidentCard(incident, now, { linkSite = true } = {}) {
   return `<article class="incident">
     <div class="card-head">${avatar(site, 40)}<div>
       <div class="card-name">${e(incidentTitle(incident))}</div>
-      <span class="status" style="background:${STATE_TONE[incident.state] ?? "#5b6260"}">${e(INCIDENT_STATE_WORDS[incident.state] ?? incident.state)}</span>
+      <span class="status" style="background:${STATE_TONE[incident.state] ?? "#5b6260"}">${e(incident.ended_by === "checks_stopped" ? "Ended" : INCIDENT_STATE_WORDS[incident.state] ?? incident.state)}</span>
       <span class="muted small num">${e(formatDuration(incident.duration_seconds))}${incident.kind !== "ssl" ? ` · ${incident.failed_checks} failed checks` : ""}</span>
     </div></div>
     ${error ? `<p class="incident-error">${error}</p>` : ""}

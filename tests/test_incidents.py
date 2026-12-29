@@ -12,7 +12,7 @@ import httpx
 import pytest
 from sqlmodel import Session, select
 
-from app.api.v1.models import Incident, SSLLog, UptimeLog, User, Website
+from app.api.v1.models import Incident, Notification, SSLLog, UptimeLog, User, Website
 from app.incidents import (
     FLAPPING_WINDOW,
     record_check,
@@ -21,6 +21,7 @@ from app.incidents import (
 )
 from app.tasks.ssl_checker import check_ssl_status_task
 from app.tasks.uptime_monitor import check_website_uptime
+from app.utils.generic import as_utc
 from app.utils.network import BlockedAddressError
 
 START = datetime(2026, 12, 29, 14, 0, tzinfo=timezone.utc)
@@ -266,3 +267,125 @@ def test_deleting_a_website_deletes_its_history(
     test_db.expire_all()
     for model in (UptimeLog, SSLLog, Incident):
         assert test_db.exec(select(model)).all() == []
+
+
+# --- Checks stopped (#142) --------------------------------------------------------
+
+
+def open_down(test_db, site, recovered=False):
+    incident = Incident(
+        website_id=site.id,
+        kind="down",
+        started_at=START,
+        last_failed_at=START + timedelta(minutes=10),
+        recovered_at=START + timedelta(minutes=15) if recovered else None,
+        failed_checks=3,
+        last_error="Answered with HTTP 503",
+    )
+    test_db.add(incident)
+    test_db.commit()
+    return incident
+
+
+def test_pausing_a_site_that_is_down_ends_its_incident(
+    client, test_db, logged_in_user, my_site, queued_sends
+):
+    incident = open_down(test_db, my_site)
+
+    response = client.patch(
+        f"/websites/{my_site.id}",
+        json={"is_active": False},
+        headers=logged_in_user["headers"],
+    )
+
+    assert response.status_code == 200
+    test_db.refresh(incident)
+    assert state_of(incident) == "resolved"
+    assert incident.recovered_at is None  # we never saw it come back
+    assert queued_sends == []  # so no "back up" alert
+    listed = client.get("/incidents", headers=logged_in_user["headers"]).json()
+    [read] = listed["data"]
+    assert read["ended_by"] == "checks_stopped"
+    # SQLite drops the zone that Postgres keeps; either way it's UTC.
+    paused_at = as_utc(datetime.fromisoformat(read["resolved_at"]))
+    assert read["duration_seconds"] == int((paused_at - START).total_seconds())
+
+
+def test_a_settling_incident_is_left_for_the_sweep(
+    client, test_db, logged_in_user, my_site
+):
+    """It came back: the sweep resolves it after the window, as usual."""
+    incident = open_down(test_db, my_site, recovered=True)
+
+    client.patch(
+        f"/websites/{my_site.id}",
+        json={"is_active": False},
+        headers=logged_in_user["headers"],
+    )
+
+    test_db.refresh(incident)
+    assert state_of(incident) == "recovering"
+
+
+def test_stopping_certificate_checks_ends_only_the_certificate_incident(
+    client, test_db, logged_in_user, my_site
+):
+    down = open_down(test_db, my_site)
+    ssl = Incident(
+        website_id=my_site.id,
+        kind="ssl",
+        started_at=START,
+        last_failed_at=START,
+        last_error="certificate has expired",
+    )
+    test_db.add(ssl)
+    test_db.commit()
+
+    client.patch(
+        f"/websites/{my_site.id}",
+        json={"ssl_check_enabled": False},
+        headers=logged_in_user["headers"],
+    )
+
+    test_db.refresh(down)
+    test_db.refresh(ssl)
+    assert state_of(ssl) == "resolved"
+    assert state_of(down) == "open"
+
+
+def test_renaming_leaves_incidents_alone(client, test_db, logged_in_user, my_site):
+    incident = open_down(test_db, my_site)
+
+    client.patch(
+        f"/websites/{my_site.id}",
+        json={"name": "New name"},
+        headers=logged_in_user["headers"],
+    )
+
+    test_db.refresh(incident)
+    assert state_of(incident) == "open"
+
+
+def test_an_incident_ended_by_stopping_checks_never_says_back_up(test_db, website):
+    from app.alerts import alerts_for_incident
+
+    incident = open_down(test_db, website)
+    # The "down" email went out, so an ordinary resolution would say "back up".
+    test_db.add(
+        Notification(
+            user_id=website.user_id,
+            website_id=website.id,
+            incident_id=incident.id,
+            channel="email",
+            kind="down",
+            dedupe_key=f"incident:{incident.id}:email:down",
+            subject="Shop is down",
+            body="-",
+            status="sent",
+        )
+    )
+    incident.resolved_at = START + timedelta(hours=1)  # ended, never recovered
+    test_db.add(incident)
+    test_db.commit()
+
+    assert alerts_for_incident(test_db, incident, START + timedelta(hours=1)) == []

@@ -9,7 +9,7 @@ from app.api.v1.models import Incident, Notification, User, Website
 from app.api.v1.schemas import AlertRead, IncidentList, IncidentRead
 from app.auth import get_current_user
 from app.dependencies.db import get_db
-from app.incidents import state_of
+from app.incidents import ended_by, state_of
 from app.utils.crud import get_website_by_id
 from app.utils.generic import as_utc
 
@@ -17,7 +17,8 @@ router = APIRouter(tags=["incidents"])
 
 
 def to_read(incident: Incident, website: Website, db: Session) -> IncidentRead:
-    until = incident.recovered_at or datetime.now(timezone.utc)
+    # Until it came back, or until its checks stopped, or until now.
+    until = incident.recovered_at or incident.resolved_at or datetime.now(timezone.utc)
     alerts = db.exec(
         select(Notification)
         .where(Notification.incident_id == incident.id)
@@ -29,6 +30,7 @@ def to_read(incident: Incident, website: Website, db: Session) -> IncidentRead:
         website_name=website.name,
         website_url=website.url,
         state=state_of(incident),
+        ended_by=ended_by(incident),
         duration_seconds=int(
             (as_utc(until) - as_utc(incident.started_at)).total_seconds()
         ),
