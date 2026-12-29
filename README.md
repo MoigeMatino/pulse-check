@@ -4,8 +4,8 @@
 > run every 5 minutes and certificates are checked daily, with every result saved. Each user's
 > websites are kept apart, and checks refuse private addresses. Redis is the only queue, and the
 > whole stack has been run end to end. Failed checks are grouped into incidents, which alert by
-> email and Slack. The dashboard page is built: open `/` after starting the stack, or `/?demo`
-> for recorded sample data. The plan is in
+> email and Slack. The dashboard is built (overview, site pages, incidents, alert settings): open
+> `/` after starting the stack, or `/?demo` for recorded sample data. The plan is in
 > [docs/build-log/00-revamp-plan.md](docs/build-log/00-revamp-plan.md).
 
 ![The PulseCheck dashboard, showing recorded sample data](docs/images/dashboard.png)
@@ -53,7 +53,9 @@ PulseCheck aims to help businesses and individuals maintain their online presenc
      recorded sample data.
    - `GET /dashboard?range=24h|7d|30d&until=` gives every panel in one call: each site's status
      and since when, uptime %, typical and slow response times, days of certificate left, open
-     incidents, chart points and latest checks. Site pages, incidents and alert settings come next.
+     incidents, chart points and latest checks.
+   - A page per site (its chart, failed checks and incidents; rename, pause, delete), an incidents
+     page with each one's timeline and alerts, and alert settings (email, Slack, how long to wait).
 
 ## Technology Stack
 - **Backend**: FastAPI (Python 3.10, as in the Dockerfile)
@@ -132,7 +134,7 @@ point to private, loopback or reserved addresses (protection against server-side
 
 Also built: incidents, email and Slack alerts, and the dashboard page.
 
-Not built yet: SMS alerts, per-site pages, the incidents page and alert settings in the page.
+Not built yet: SMS alerts, and the AI incident explainer (next).
 
 ## Getting Started
 ### Prerequisites

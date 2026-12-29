@@ -57,6 +57,11 @@ each of its last 48 checks, and on the right what needs you and what happened to
 see it; the page refreshes every minute. `/?demo` shows recorded sample data, played through the
 real incident and alert code, so anyone can try it without an account.
 
+Click a site for its own page: its chart, its failed checks with their errors and its incidents,
+and buttons to rename, pause or delete it. The incidents page tells each outage as a timeline
+(stopped, bounced, came back, resolved) with the alerts it sent. The alerts page is where you
+switch email and Slack on or off, choose how long to wait, and set the Slack webhook.
+
 It is plain HTML, CSS and JavaScript, served by the API itself: no build step and no packages.
 The access token is kept in memory only; a reload signs you in again with the refresh cookie.
 
