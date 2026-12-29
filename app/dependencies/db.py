@@ -6,16 +6,19 @@ from app.api.v1.models import SSLLog  # noqa: F401
 from app.api.v1.models import UptimeLog  # noqa: F401
 from app.api.v1.models import User  # noqa: F401
 from app.api.v1.models import Website  # noqa: F401
+from app.core.config import Settings
 from app.dependencies.settings import get_settings
 
-settings = get_settings()
 
-DATABASE_URL = (
-    f"postgresql://{settings.postgres_user}:{settings.postgres_password}"
-    f"@{settings.db_host}/{settings.postgres_db}"
-)
+def database_url(settings: Settings) -> str:
+    """The Postgres URL, port included (DB_PORT was read but never used)."""
+    return (
+        f"postgresql://{settings.postgres_user}:{settings.postgres_password}"
+        f"@{settings.db_host}:{settings.db_port}/{settings.postgres_db}"
+    )
 
-engine = create_engine(DATABASE_URL, echo=True)
+
+engine = create_engine(database_url(get_settings()), echo=True)
 
 SessionLocal = sessionmaker(
     autocommit=False, autoflush=False, bind=engine, class_=Session
