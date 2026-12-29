@@ -1,4 +1,5 @@
 import re
+from datetime import datetime, timezone
 from urllib.parse import urlparse, urlsplit, urlunsplit
 
 import validators
@@ -55,3 +56,8 @@ def normalize_url(url: str) -> str:
     default_port = {"http": 80, "https": 443}.get(scheme)
     netloc = host if port in (None, default_port) else f"{host}:{port}"
     return urlunsplit((scheme, netloc, parts.path.rstrip("/"), parts.query, ""))
+
+
+def as_utc(moment: datetime) -> datetime:
+    """Times without a timezone come from the database and are in UTC."""
+    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
