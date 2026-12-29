@@ -86,7 +86,11 @@ def headers(client, logged_in_user) -> dict:
 
 def test_adding_a_site_on_a_private_address_is_refused(client, fake_dns, headers):
     fake_dns["internal.example.com"] = ["10.0.0.5"]
-    site = {"user_id": str(uuid4()), "name": "DB", "url": "https://internal.example.com"}
+    site = {
+        "user_id": str(uuid4()),
+        "name": "DB",
+        "url": "https://internal.example.com",
+    }
 
     response = client.post("/websites/", json=site, headers=headers)
 
@@ -175,9 +179,7 @@ def test_uptime_check_of_a_host_now_pointing_inside_is_refused(
     assert "private or reserved address" in log.error_message
 
 
-def test_a_redirect_into_a_private_network_is_not_followed(
-    test_db, fake_dns, website
-):
+def test_a_redirect_into_a_private_network_is_not_followed(test_db, fake_dns, website):
     fake_dns["internal.example.com"] = ["10.0.0.5"]
     redirect = httpx.Response(
         302,

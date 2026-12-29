@@ -75,7 +75,9 @@ def test_another_users_website_looks_like_it_does_not_exist(
     url = path.format(id=alice_site.id)
     with patch("app.api.v1.routes.ssl.check_ssl_status_task.delay") as delay:
         theirs = client.request(method, url, json=body, headers=bob)
-        missing = client.request(method, path.format(id=uuid4()), json=body, headers=bob)
+        missing = client.request(
+            method, path.format(id=uuid4()), json=body, headers=bob
+        )
 
     assert theirs.status_code == 404
     assert theirs.status_code == missing.status_code
