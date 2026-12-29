@@ -2,6 +2,8 @@
 // (`?demo`) for screenshots and the public demo. Everything else in the page
 // asks this module and doesn't know which.
 
+import { parseTime } from "./lib.js";
+
 const API = "/api/v1";
 export const isDemo = new URLSearchParams(location.search).has("demo");
 
@@ -11,6 +13,13 @@ export const isDemo = new URLSearchParams(location.search).has("demo");
 let accessToken = null;
 
 export class SignedOut extends Error {}
+
+/** The server's reason, readable: validation messages lose pydantic's
+ * "Value error, " prefix. */
+function readDetail(body) {
+  const detail = Array.isArray(body.detail) ? body.detail.map((d) => d.msg).join("; ") : body.detail;
+  return detail?.replace(/(^|; )Value error, /g, "$1");
+}
 
 async function call(path, options = {}, retry = true) {
   const response = await fetch(API + path, {
@@ -22,8 +31,7 @@ async function call(path, options = {}, retry = true) {
   if (response.status === 401) throw new SignedOut();
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
-    const detail = Array.isArray(body.detail) ? body.detail.map((d) => d.msg).join("; ") : body.detail;
-    throw new Error(detail || `The server answered ${response.status}`);
+    throw new Error(readDetail(body) || `The server answered ${response.status}`);
   }
   return response.status === 204 ? null : response.json();
 }
@@ -55,8 +63,7 @@ export async function signUp(email, password) {
   });
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
-    const detail = Array.isArray(body.detail) ? body.detail.map((d) => d.msg).join("; ") : body.detail;
-    throw new Error(detail || "Couldn't create the account.");
+    throw new Error(readDetail(body) || "Couldn't create the account.");
   }
   await signIn(email, password);
 }
@@ -100,5 +107,56 @@ export async function addSite(name, url) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ name, url }),
+  });
+}
+
+const DEMO_OFF = "This is a demo with recorded data: changes are off.";
+
+/** A site's failed checks since `after` (a Date), oldest first, at most 100. */
+export async function failedChecks(websiteId, after) {
+  if (isDemo) {
+    const all = (await recorded("failed-checks"))[websiteId] ?? [];
+    return { data: all.filter((c) => parseTime(c.timestamp) >= after).slice(0, 100), has_next: false };
+  }
+  const query = new URLSearchParams({ is_up: "false", after: after.toISOString(), limit: "100" });
+  return call(`/websites/${encodeURIComponent(websiteId)}/uptime-logs?${query}`);
+}
+
+/** Change a site: { name }, { is_active }, { ssl_check_enabled }. */
+export async function updateSite(websiteId, changes) {
+  if (isDemo) throw new Error(DEMO_OFF);
+  return call(`/websites/${encodeURIComponent(websiteId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(changes),
+  });
+}
+
+export async function deleteSite(websiteId) {
+  if (isDemo) throw new Error(DEMO_OFF);
+  return call(`/websites/${encodeURIComponent(websiteId)}`, { method: "DELETE" });
+}
+
+export async function preferences() {
+  if (isDemo) return recorded("preferences");
+  return call("/notification-preferences");
+}
+
+export async function savePreferences(body) {
+  if (isDemo) throw new Error(DEMO_OFF);
+  return call("/notification-preferences", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+/** Set the Slack webhook, or clear it with an empty string. */
+export async function saveSlackWebhook(url) {
+  if (isDemo) throw new Error(DEMO_OFF);
+  return call("/user/me", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slack_webhook: url }),
   });
 }

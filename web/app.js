@@ -1,20 +1,20 @@
-// The dashboard page: signs in, loads the data, draws it, refreshes it.
+// The app: signs in, follows the address (#/, #/sites/<id>, #/incidents,
+// #/alerts), loads the data, draws the page, refreshes it every minute.
 // Every value from the server that goes into HTML passes through escapeHtml.
 
 import * as data from "./data.js";
 import {
-  areaPath, chartPoints, clock, parseTime, when, dayChips, escapeHtml as e, failedSpans,
-  formatMs, formatPercent, needsYou, niceMax, smoothPath, statusPill, todayEvents,
+  clock, dayChips, escapeHtml as e, formatMs, formatPercent, needsYou, parseRoute, parseTime,
+  statusPill, todayEvents, when,
 } from "./lib.js";
+import { renderAlerts, renderIncidents, renderSite, setupAlerts, setupSite } from "./pages.js";
+import { $, avatar, drawChart, RANGE, RANGE_WORDS, TONE } from "./ui.js";
 
-const $ = (id) => document.getElementById(id);
-const RANGE = { Days: "24h", Weeks: "7d", Months: "30d" };
 const SPAN_MS = { Days: 864e5, Weeks: 7 * 864e5, Months: 30 * 864e5 };
 const COMPARE = { Days: "the same hours a week earlier", Weeks: "the week before", Months: "the 30 days before" };
-const TONE = { down: "#ff9a6b", recovering: "#f2c25b", waiting: "#9ca3a0", up: "#5ee0c8", paused: "#5b6260" };
 const REFRESH_MS = 60_000;
 
-const state = { view: "Days", dayBack: 0, loaded: null };
+const state = { view: "Days", dayBack: 0, loaded: null, route: parseRoute(location.hash), incidentFilter: "ongoing", prefs: null };
 
 // --- Signing in ---------------------------------------------------------------
 
@@ -58,11 +58,25 @@ function startOfDay(date, back) {
   return day;
 }
 
-async function load() {
+/** Load what the current page needs and draw it. A refresh (`refreshing`)
+ * leaves the alert settings form alone, so it never wipes what you're typing. */
+async function load({ refreshing = false } = {}) {
+  const route = state.route;
   const range = RANGE[state.view];
   const [main, incidents, me] = await Promise.all([data.dashboard(range), data.incidents(), data.me()]);
   // In the demo, "now" is the moment the data was recorded.
   const now = data.isDemo ? parseTime(main.generated_at) : new Date();
+  if (route.page === "site") {
+    const known = main.sites.some((site) => site.id === route.id);
+    const failures = known ? await data.failedChecks(route.id, parseTime(main.start)) : null;
+    state.loaded = { main, incidents, me, now, failures };
+    return render(refreshing);
+  }
+  if (route.page !== "overview") {
+    if (route.page === "alerts" && !refreshing) state.prefs = await data.preferences();
+    state.loaded = { main, incidents, me, now };
+    return render(refreshing);
+  }
   let chart = main;
   let chartKey = range;
   if (state.view === "Days" && state.dayBack > 0) {
@@ -73,24 +87,37 @@ async function load() {
   const compareEnd = new Date(parseTime(chart.generated_at) - (state.view === "Days" ? 7 * 864e5 : SPAN_MS[state.view]));
   const compare = await data.dashboard(range, compareEnd, `${chartKey}-before`);
   state.loaded = { main, chart, compare, incidents, me, now };
-  render();
+  render(refreshing);
 }
 
 // --- Drawing ------------------------------------------------------------------
 
-function render() {
+function render(refreshing = false) {
   const { main, chart, compare, incidents, me, now } = state.loaded;
+  const page = state.route.page;
+  for (const section of document.querySelectorAll("[data-page]")) section.hidden = section.dataset.page !== page;
+  for (const link of document.querySelectorAll("[data-nav]")) {
+    if (link.dataset.nav === page || (page === "site" && link.dataset.nav === "overview")) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
   renderTop(main, incidents, me, now);
-  renderChart(chart, compare, incidents, now);
-  renderCards(main.sites, now);
-  renderSide(main, incidents, now);
+  if (page === "overview") {
+    renderChart(chart, compare, incidents, now);
+    renderCards(main.sites, now);
+    renderSide(main, incidents, now);
+  } else if (page === "site") {
+    renderSite({ loaded: state.loaded, route: state.route, view: state.view });
+  } else if (page === "incidents") {
+    renderIncidents({ loaded: state.loaded, filter: state.incidentFilter });
+  } else if (page === "alerts" && !refreshing) {
+    renderAlerts({ loaded: state.loaded, prefs: state.prefs });
+  }
+  const site = page === "site" && main.sites.find((s) => s.id === state.route.id);
+  document.title = { overview: "PulseCheck", incidents: "Incidents · PulseCheck", alerts: "Alerts · PulseCheck" }[page]
+    ?? (site ? `${site.name} · PulseCheck` : "PulseCheck");
   $("refreshed").textContent = data.isDemo ? "" : `Updated ${clock(now)} · refreshes every minute`;
 }
 
-function avatar(site, size = 28) {
-  const color = TONE[site.status] ?? TONE.up;
-  return `<span class="avatar" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.4)}px;background:${color}">${e(site.name.slice(0, 1).toUpperCase())}</span>`;
-}
 
 function renderTop(main, incidents, me, now) {
   const s = main.summary;
@@ -112,11 +139,6 @@ function renderTop(main, incidents, me, now) {
   $("signout").setAttribute("aria-label", data.isDemo ? "Demo account" : "Sign out");
 }
 
-function axisLabel(date, view) {
-  if (view === "Days") return clock(date);
-  if (view === "Weeks") return date.toLocaleDateString([], { weekday: "short", day: "numeric" });
-  return date.toLocaleDateString([], { day: "numeric", month: "short" });
-}
 
 function renderChart(chart, compare, incidents, now) {
   const view = state.view;
@@ -130,7 +152,7 @@ function renderChart(chart, compare, incidents, now) {
 
   const ending = state.dayBack && view === "Days"
     ? startOfDay(now, state.dayBack).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })
-    : { Days: "the last 24 hours", Weeks: "the last 7 days", Months: "the last 30 days" }[view];
+    : RANGE_WORDS[view];
   $("chart-scope").textContent = `Typical across your sites · ${ending}`;
   $("compare-label").textContent = COMPARE[view];
 
@@ -144,29 +166,13 @@ function renderChart(chart, compare, incidents, now) {
       <span class="d-num num">${chip.num}</span><span class="d-dow">${e(chip.dow)}</span><span class="d-mark" style="background:${mark}"></span></button>`;
   }).join("");
 
-  const series = s.series;
-  const before = compare.summary.series;
-  const max = niceMax([...series, ...before].map((p) => p.avg_ms));
-  const W = 1000, H = 220;
-  const points = chartPoints(series, W, H, max);
-  const width = W / Math.max(1, series.length - 1);
-  const spans = failedSpans(series.map((p) => ({ checks: p.failed ? 1 : 0, failed: p.failed ? 1 : 0 })));
-  const shading = spans.map(([a, b]) => `<rect x="${Math.max(0, a * width - width / 2)}" y="0" width="${(b - a + 1) * width}" height="${H}" fill="#ff9a6b" opacity="0.16"></rect>`).join("");
-  const grid = [0, 0.5, 1].map((t) => `<line x1="0" x2="${W}" y1="${t * H}" y2="${t * H}" stroke="#1d2123" vector-effect="non-scaling-stroke"></line>`).join("");
-  $("chart").innerHTML = `
-    <defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5ee0c8" stop-opacity=".30"></stop><stop offset="1" stop-color="#5ee0c8" stop-opacity=".03"></stop></linearGradient></defs>
-    ${grid}${shading}
-    <path d="${areaPath(points, H)}" fill="url(#fill)"></path>
-    <path d="${smoothPath(chartPoints(before, W, H, max))}" fill="none" stroke="#e9ece3" stroke-width="1.6" stroke-dasharray="6 6" opacity=".6" vector-effect="non-scaling-stroke"></path>
-    <path d="${smoothPath(points)}" fill="none" stroke="#5ee0c8" stroke-width="2.5" vector-effect="non-scaling-stroke"></path>`;
-  const failedBuckets = series.filter((p) => p.failed).length;
-  $("chart").setAttribute("aria-label",
-    `Typical response time across your sites, ${ending}, on a scale up to ${max} ms. ` +
-    (failedBuckets ? `Checks failed in ${failedBuckets} of ${series.length} periods.` : "No checks failed."));
-  $("y-labels").innerHTML = `<span>${max} ms</span><span>${max / 2} ms</span><span>0</span>`;
-  const start = parseTime(chart.start), end = parseTime(chart.end);
-  $("x-labels").innerHTML = Array.from({ length: 7 }, (_, i) =>
-    `<span>${e(axisLabel(new Date(+start + ((end - start) * i) / 6), view))}</span>`).join("");
+  drawChart(
+    { svg: $("chart"), yLabels: $("y-labels"), xLabels: $("x-labels") },
+    {
+      series: s.series, dashed: compare.summary.series, start: chart.start, end: chart.end, view,
+      label: `Typical response time across your sites, ${ending}`,
+    }
+  );
 }
 
 function renderCards(sites, now) {
@@ -190,7 +196,7 @@ function renderCards(sites, now) {
       : site.status === "paused" ? "Paused" : "Waiting for the first check";
     const cert = site.certificate.valid === false ? "invalid" : site.certificate.days_left != null ? `${site.certificate.days_left} d` : "—";
     return `<article class="card${site.status === "down" ? " is-down" : ""}">
-      <div class="card-head">${avatar(site, 44)}<div><div class="card-name">${e(site.name)}</div>
+      <div class="card-head">${avatar(site, 44)}<div><a class="card-name card-link" href="#/sites/${encodeURIComponent(site.id)}">${e(site.name)}</a>
         <span class="status num" style="background:${color}">${e(statusPill(site, now))}</span></div></div>
       <div class="facts"><span><span>Uptime</span> <b class="num">${formatPercent(site.uptime_percent)}</b></span>
         <span><span>Typical</span> <b class="num">${formatMs(site.response_ms_p50)}</b></span>
@@ -211,7 +217,7 @@ function renderSide(main, incidents, now) {
   const needs = needsYou(main.sites, now);
   $("needs").innerHTML = needs.length
     ? needs.map((n) => `<div class="item">${avatar(n.site, 40)}
-        <div class="item-text"><div class="item-title">${e(n.title)}</div><div class="item-detail">${e(n.detail)}</div></div>
+        <div class="item-text"><a class="item-title card-link" href="#/sites/${encodeURIComponent(n.site.id)}">${e(n.title)}</a><div class="item-detail">${e(n.detail)}</div></div>
         <span class="time-pill num" style="background:${n.tone === "down" ? "var(--down)" : "var(--warn)"}">${e(n.pill)}</span></div>`).join("")
     : `<p class="calm">Nothing needs you. Every site is up and every certificate has time left.</p>`;
 
@@ -265,6 +271,36 @@ $("add-form").addEventListener("submit", async (event) => {
   }
 });
 
+$("site-views").addEventListener("click", (event) => {
+  const view = event.target.closest("button")?.dataset.view;
+  if (!view || view === state.view) return;
+  state.view = view;
+  state.dayBack = 0;
+  load().catch(failed);
+});
+$("incident-filter").addEventListener("click", (event) => {
+  const filter = event.target.closest("button")?.dataset.filter;
+  if (!filter) return;
+  state.incidentFilter = filter;
+  render();
+});
+setupSite({
+  getSite: () => state.loaded.main.sites.find((site) => site.id === state.route.id),
+  reload: () => load(),
+  navigate: (hash) => (location.hash = hash),
+});
+setupAlerts({
+  reloadPrefs: async () => {
+    state.prefs = await data.preferences();
+    renderAlerts({ loaded: state.loaded, prefs: state.prefs });
+  },
+});
+window.addEventListener("hashchange", () => {
+  state.route = parseRoute(location.hash);
+  window.scrollTo(0, 0);
+  if (!$("app").hidden) load().catch(failed);
+});
+
 function failed(error) {
   if (error instanceof data.SignedOut) return showSignIn();
   $("refreshed").textContent = `Couldn't refresh: ${error.message}. Trying again in a minute.`;
@@ -278,7 +314,7 @@ async function start() {
 
 // Refresh every minute while the page is visible.
 setInterval(() => {
-  if (!document.hidden && !$("app").hidden && !data.isDemo) load().catch(failed);
+  if (!document.hidden && !$("app").hidden && !data.isDemo) load({ refreshing: true }).catch(failed);
 }, REFRESH_MS);
 
 (async () => {
