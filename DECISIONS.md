@@ -120,3 +120,26 @@ minutes anyway, that's fine.
 `/var/lib/postgresql/data`, so the stack no longer started on a fresh machine. 17 was current when
 the existing volumes were created, so it keeps them usable.
 **Cost.** Moving to 18 later needs a planned upgrade (`pg_upgrade`, new mount point).
+
+## 013. Alerts follow incidents, with a 30-minute flapping window (29 December 2026)
+
+**Decision.** Checks feed incidents: periods when something was wrong, from first failure to
+confirmed recovery. An incident opens on the first failed check and is "recovering" from the first
+good one. It counts as resolved only once the site has stayed up for the flapping window, 30
+minutes. If the site goes down again inside the window, the same incident reopens and counts the
+bounce (`times_down`). Certificate incidents have no window: the check is daily, so the first valid
+certificate resolves them.
+**Why.** Alerting on each failed check sends a message every 5 minutes; alerting on each up/down
+change floods you when a site flaps (an overloaded server, a half-broken deploy). Both teach people
+to mute alerts. One incident per problem means, in M2b, one "down" message and one "back up".
+**Cost.** The "back up" message waits until the site has stayed up for 30 minutes. A longer window
+means fewer messages but later news of the final recovery; 30 minutes is a common middle ground,
+and it's one constant (`FLAPPING_WINDOW`).
+
+## 014. Deleting a website deletes its history (29 December 2026)
+
+**Decision.** Uptime logs, SSL logs and incidents are deleted with their website (`ON DELETE
+CASCADE`). Tests enforce foreign keys on SQLite, as Postgres always does.
+**Why.** Postgres refused to delete any website that had been checked, so deleting worked only in
+the tests, where SQLite ignored foreign keys. History without its website can't be shown or used.
+**Cost.** Deleting is final. Pausing a website (`is_active`) keeps its history.

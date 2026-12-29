@@ -3,7 +3,7 @@ from enum import Enum
 from typing import List, Optional
 from uuid import UUID, uuid4
 
-from sqlalchemy import UniqueConstraint
+from sqlalchemy import DateTime, UniqueConstraint
 from sqlmodel import Field, Relationship, SQLModel
 
 
@@ -82,7 +82,7 @@ class NotificationPreference(SQLModel, table=True):
 class UptimeLog(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     # TODO: add index to website_id and timestamp
-    website_id: UUID = Field(..., foreign_key="website.id")
+    website_id: UUID = Field(..., foreign_key="website.id", ondelete="CASCADE")
     timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     is_up: bool
     response_time: int | None  # milliseconds
@@ -92,7 +92,7 @@ class UptimeLog(SQLModel, table=True):
 
 class SSLLog(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
-    website_id: UUID = Field(..., foreign_key="website.id")
+    website_id: UUID = Field(..., foreign_key="website.id", ondelete="CASCADE")
     timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     valid_until: Optional[datetime] = Field(
         default=None
@@ -100,6 +100,39 @@ class SSLLog(SQLModel, table=True):
     issuer: str | None = None  # Certificate issuer (e.g., "Let's Encrypt") or None
     is_valid: bool  # Whether the certificate is valid
     error: str | None = None  # Store error messages if the check fails
+
+
+class IncidentKind(str, Enum):
+    DOWN = "down"  # the site didn't answer, or answered with an error
+    SSL = "ssl"  # the certificate is invalid
+
+
+class Incident(SQLModel, table=True):
+    """A period when something was wrong with a website, from start to finish.
+
+    Its state follows from the times (see app/incidents.py):
+    open        recovered_at is empty: it is still failing
+    recovering  recovered_at is set, resolved_at is empty: it is back, and
+                we wait out the flapping window before calling it over
+    resolved    resolved_at is set
+    """
+
+    id: int | None = Field(default=None, primary_key=True)
+    website_id: UUID = Field(
+        ..., foreign_key="website.id", index=True, ondelete="CASCADE"
+    )
+    kind: str = Field(max_length=16)  # an IncidentKind value
+    # Stored with their timezone (timestamptz), unlike the older tables.
+    started_at: datetime = Field(sa_type=DateTime(timezone=True))
+    last_failed_at: datetime = Field(sa_type=DateTime(timezone=True))
+    recovered_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
+    resolved_at: datetime | None = Field(
+        default=None, index=True, sa_type=DateTime(timezone=True)
+    )
+    times_down: int = 1  # how often it went down within this incident
+    failed_checks: int = 1
+    last_error: str | None = None
+    last_status_code: int | None = None
 
 
 class RefreshToken(SQLModel, table=True):

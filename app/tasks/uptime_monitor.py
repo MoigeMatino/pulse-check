@@ -11,10 +11,11 @@ from ping3 import ping
 from sqlalchemy.exc import OperationalError
 from sqlmodel import select
 
-from app.api.v1.models import UptimeLog, Website
+from app.api.v1.models import IncidentKind, UptimeLog, Website
 from app.core.worker import celery_app
 from app.dependencies.db import SessionLocal
 from app.exceptions.ssl import InvalidURLException
+from app.incidents import record_check, resolve_quiet_incidents
 from app.utils.generic import validate_url
 from app.utils.network import BlockedAddressError, public_addresses
 
@@ -50,6 +51,10 @@ def schedule_uptime_checks(self):
                 ),
             )
             websites = db.exec(statement).all()
+            resolved = resolve_quiet_incidents(db, now)
+            if resolved:
+                db.commit()
+                logger.info(f"Resolved {resolved} incidents no longer being checked.")
             if not websites:
                 logger.info("No websites due for uptime check.")
                 return 0
@@ -159,12 +164,16 @@ def check_website_uptime(self, url: str, website_id: str, check_type: str = "htt
 
     try:
         with SessionLocal() as db:
-            db.add(
-                UptimeLog(
-                    website_id=website_uuid,
-                    timestamp=datetime.now(timezone.utc),
-                    **result,
-                )
+            checked_at = datetime.now(timezone.utc)
+            db.add(UptimeLog(website_id=website_uuid, timestamp=checked_at, **result))
+            record_check(
+                db,
+                website_uuid,
+                IncidentKind.DOWN,
+                ok=result["is_up"],
+                at=checked_at,
+                error=result["error_message"],
+                status_code=result["status_code"],
             )
             db.commit()
     except OperationalError as e:

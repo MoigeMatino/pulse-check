@@ -19,7 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from app import app
-from app.api.v1.models import APIKey, SSLLog, UptimeLog, User, Website
+from app.api.v1.models import APIKey, Incident, SSLLog, UptimeLog, User, Website
 from app.auth import get_password_hash
 
 # (method, path, body): every route that takes a website id.
@@ -30,6 +30,7 @@ ROUTES = [
     ("GET", "/websites/{id}/uptime-logs", None),
     ("GET", "/websites/{id}/ssl-logs", None),
     ("POST", "/websites/{id}/ssl-checks", None),
+    ("GET", "/websites/{id}/incidents", None),
 ]
 
 
@@ -58,6 +59,9 @@ def alice_site(test_db: Session) -> Website:
     now = datetime.now(timezone.utc)
     test_db.add(UptimeLog(website_id=site.id, timestamp=now, is_up=True))
     test_db.add(SSLLog(website_id=site.id, is_valid=True))
+    test_db.add(
+        Incident(website_id=site.id, kind="down", started_at=now, last_failed_at=now)
+    )
     test_db.commit()
     return site
 
@@ -100,6 +104,7 @@ def test_lists_and_search_show_only_your_websites(client, alice_site, bob):
     assert client.get("/websites/", headers=bob).json()["data"] == []
     found = client.get("/websites/search", params={"q": "shop"}, headers=bob)
     assert found.json()["data"] == []
+    assert client.get("/incidents", headers=bob).json()["data"] == []
 
 
 # --- The same URL, different users -------------------------------------------

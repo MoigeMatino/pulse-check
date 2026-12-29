@@ -3,6 +3,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import event
 from sqlalchemy.orm import sessionmaker
 from sqlmodel import Session, SQLModel, create_engine
 from sqlmodel.pool import StaticPool
@@ -18,6 +19,13 @@ engine = create_engine(
     poolclass=StaticPool,  # Use a single, fixed connection
     connect_args={"check_same_thread": False},  # Required for SQLite
 )
+
+
+@event.listens_for(engine, "connect")
+def enforce_foreign_keys(connection, _):
+    # SQLite ignores foreign keys unless told otherwise; Postgres never does.
+    # Without this, a delete that Postgres refuses passed in the tests.
+    connection.execute("PRAGMA foreign_keys=ON")
 
 
 # Public address used for every host name unless a test says otherwise

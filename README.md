@@ -3,7 +3,8 @@
 > **Status, 29 December 2026: being revamped.** The API, login and the checks work: uptime checks
 > run every 5 minutes and certificates are checked daily, with every result saved. Each user's
 > websites are kept apart, and checks refuse private addresses. Redis is the only queue, and the
-> whole stack has been run end to end. Next: alerts, then a dashboard. The plan is in
+> whole stack has been run end to end. Failed checks are grouped into incidents. Next: alerts by
+> email and Slack, then a dashboard. The plan is in
 > [docs/build-log/00-revamp-plan.md](docs/build-log/00-revamp-plan.md).
 
 ## Contents
@@ -32,11 +33,14 @@ PulseCheck aims to help businesses and individuals maintain their online presenc
 2. **SSL Monitoring**:
    - Validates SSL certificates using socket-based checks.
    - Logs results with pagination and filtering by validity status.
-3. **Real-Time Alerts** (In Progress):
+3. **Incidents**:
+   - Groups failed checks into one incident per problem, from the first failure until the site has
+     stayed up for 30 minutes (the flapping window), so a site bouncing up and down is one incident.
+4. **Real-Time Alerts** (In Progress):
    - Sends notifications via SMS, email, and Slack for detected issues.
-4. **Customizable Alerts** (Planned):
+5. **Customizable Alerts** (Planned):
    - Set alert thresholds and notification preferences.
-5. **Dashboard** (Planned):
+6. **Dashboard** (Planned):
    - View status history, SSL expiry dates, and alerts.
 
 ## Technology Stack

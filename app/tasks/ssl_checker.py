@@ -9,9 +9,10 @@ from uuid import UUID
 from cryptography import x509
 from sqlmodel import select
 
-from app.api.v1.models import AdHocSSLLog, SSLLog, Website
+from app.api.v1.models import AdHocSSLLog, IncidentKind, SSLLog, Website
 from app.core.worker import celery_app
 from app.dependencies.db import SessionLocal
+from app.incidents import record_check
 from app.utils.generic import validate_url
 from app.utils.network import public_addresses
 
@@ -60,10 +61,19 @@ def _save(
     )
     with SessionLocal() as db:
         if website_id:
-            db.add(SSLLog(website_id=website_id, **fields))
+            checked_at = datetime.now(timezone.utc)
+            db.add(SSLLog(website_id=website_id, timestamp=checked_at, **fields))
+            record_check(
+                db,
+                website_id,
+                IncidentKind.SSL,
+                ok=is_valid,
+                at=checked_at,
+                error=error,
+            )
             website = db.get(Website, website_id)
             if website:
-                website.ssl_last_checked = datetime.now(timezone.utc)
+                website.ssl_last_checked = checked_at
                 if valid_until:
                     website.ssl_expiry_date = valid_until
                 db.add(website)

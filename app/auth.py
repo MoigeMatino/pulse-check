@@ -15,6 +15,7 @@ from app.dependencies.db import get_db
 from app.dependencies.settings import get_settings
 from app.exceptions.auth import InvalidCredentialsException
 from app.utils.crud import get_user_by_id
+from app.utils.generic import as_utc
 
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
 REFRESH_TOKEN_EXPIRE_DAYS = 7
@@ -110,11 +111,6 @@ def revoke_refresh_token(db: Session, token: str) -> None:
     if refresh_token:
         db.delete(refresh_token)
         db.commit()
-
-
-def as_utc(moment: datetime) -> datetime:
-    """Times without a timezone come from the database and are in UTC."""
-    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
 
 
 def get_current_user(

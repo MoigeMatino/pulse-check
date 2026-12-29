@@ -196,3 +196,27 @@ class APIKeyResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class IncidentRead(BaseModel):
+    """One incident, with its state and how long it lasted (or has lasted)."""
+
+    id: int
+    website_id: UUID
+    website_name: str
+    website_url: str
+    kind: str  # "down" or "ssl"
+    state: str  # "open", "recovering" or "resolved"
+    started_at: datetime
+    last_failed_at: datetime
+    recovered_at: Optional[datetime]
+    resolved_at: Optional[datetime]
+    duration_seconds: int  # until recovery, or until now if still failing
+    times_down: int
+    failed_checks: int
+    last_error: Optional[str]
+    last_status_code: Optional[int]
+
+
+class IncidentList(BaseModel):
+    data: List[IncidentRead]
