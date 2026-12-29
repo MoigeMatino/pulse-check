@@ -52,3 +52,14 @@ current time in UTC.
 **Why.** The old code compared a local time with the certificate's time, and `not_valid_after` is
 deprecated in `cryptography`. Days left came out wrong by the server's offset from UTC.
 **Cost.** None.
+
+## 007. Refresh tokens are stored as SHA-256 hashes (29 December 2026)
+
+**Decision.** A refresh token is 32 random bytes (`secrets.token_urlsafe`). The database stores its
+SHA-256 hash and finds it by that hash, through the index that already existed.
+**Why.** bcrypt is right for passwords, which people choose and which must be slow to guess. But it
+is salted, so the same token hashes differently every time, and the only way to find a token was to
+check them one by one. The old code checked only the first, so refresh worked for one user at most.
+A random 32-byte token can't be guessed, so a fast, unsalted hash is safe and can be looked up.
+**Cost.** Refresh tokens issued before this change no longer match: those users log in again, once.
+No migration is needed (the column and index stay).

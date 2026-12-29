@@ -10,6 +10,7 @@ from app.dependencies.settings import get_settings
 
 from .api.v1.routes.auth import router as auth_router
 from .api.v1.routes.ssl import router as ssl_router
+from .api.v1.routes.user import router as user_router
 from .api.v1.routes.website import router as website_router
 
 logging.basicConfig(
@@ -85,6 +86,7 @@ def create_app(lifespan_manager) -> FastAPI:
     api_v1.include_router(ssl_router, tags=["ssl"])
     api_v1.include_router(website_router, tags=["websites"])
     api_v1.include_router(auth_router, tags=["auth"])
+    api_v1.include_router(user_router, tags=["user"])
 
     app.include_router(api_v1)
 
