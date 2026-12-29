@@ -165,7 +165,9 @@ the tests, where SQLite ignored foreign keys. History without its website can't 
 
 **Cost.**
 - A 5-minute outage is reported up to 5 minutes late.
-- Someone who wants every blip must lower the threshold, down to 1 minute.
+- Alerts are decided when a check runs, every 5 minutes, so a threshold takes effect at the first
+  check after it: 1 to 5 minutes all alert on the second failed check. Someone who wants every blip
+  sets 0, which alerts on the first.
 
 ## 016. Save alerts with the check; send after; sweep what was missed (29 December 2026)
 

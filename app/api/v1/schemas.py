@@ -261,7 +261,9 @@ class NotificationPreferencesRead(BaseModel):
 
 class ChannelPreferenceUpdate(BaseModel):
     enabled: Optional[bool] = None
-    threshold_minutes: Optional[int] = Field(default=None, ge=1, le=24 * 60)
+    # 0 alerts on the first failed check. Alerts are decided at each check
+    # (every 5 minutes), so a threshold takes effect at the first check after it.
+    threshold_minutes: Optional[int] = Field(default=None, ge=0, le=24 * 60)
 
 
 class NotificationPreferencesUpdate(BaseModel):

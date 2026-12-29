@@ -37,7 +37,8 @@ Agreed before starting:
   failing provider with backoff, records why it failed when it can't send, and never sends a sent
   message again.
 - **Preferences:** `GET` and `PUT /notification-preferences` switch email or Slack on or off and set
-  each one's threshold (1 minute to 24 hours). A Slack webhook must start with
+  each one's threshold (0, meaning the first failed check, up to 24 hours; it takes effect at the
+  first check after it, and checks run every 5 minutes). A Slack webhook must start with
   `https://hooks.slack.com/`.
 - **Incidents show their alerts:** each incident from `/incidents` lists what was sent, on which
   channel, and whether it went out.
@@ -97,5 +98,6 @@ what was queued:
   end-to-end run needed it.
 - **Why can users only give a `hooks.slack.com` URL?** The server posts to whatever URL is stored.
   Fixing the host means nobody can make it post into a private network or anywhere else.
-- **Why wait 5 minutes before alerting?** Most single failures are blips. The user can lower it to
-  1 minute.
+- **Why wait 5 minutes before alerting?** Most single failures are blips. A user who wants every blip
+  sets 0. Anything from 1 to 5 minutes means the second failed check, because checks run every 5
+  minutes. (The first version of this PR said "down to 1 minute", which overstated it.)
