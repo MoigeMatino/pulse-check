@@ -33,3 +33,22 @@ added later if a bug slips through this gap.
 **Why.** Celery sends arguments as JSON, so ids arrive as strings. Postgres accepts strings, SQLite
 does not, and the tests could not tell real bugs from this difference.
 **Cost.** None.
+
+## 005. What "up" means (29 December 2026)
+
+**Decision.** An HTTP check follows redirects; the site is up if the final answer is below 400. A
+timeout is retried up to three times, with backoff, before the site is recorded as down. If the
+server itself can't send pings (no permission), nothing is recorded.
+**Why.** Most sites redirect (http to https, / to /home or a login page); counting that as down
+would raise false alarms on healthy sites. One slow answer isn't an outage, and an alert that cries
+wolf gets muted. A ping that this server can't send says nothing about the website.
+**Cost.** A site that only answers with a redirect to an error page counts as up, and a real outage
+is recorded a few minutes later than the first timeout.
+
+## 006. Certificate times are stored in UTC (29 December 2026)
+
+**Decision.** The SSL check reads the expiry with `not_valid_after_utc` and compares it with the
+current time in UTC.
+**Why.** The old code compared a local time with the certificate's time, and `not_valid_after` is
+deprecated in `cryptography`. Days left came out wrong by the server's offset from UTC.
+**Cost.** None.

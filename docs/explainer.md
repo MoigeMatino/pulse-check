@@ -4,9 +4,13 @@
 
 You give PulseCheck a website. It keeps asking two questions on a schedule:
 - **Is it up?** Every 5 minutes it requests the page (or pings the server) and records whether it
-  answered, with what status, and how fast.
+  answered, with what status, and how fast (in milliseconds). It follows redirects, and any final
+  answer below 400 counts as up. If the site doesn't answer within 10 seconds, it tries again a
+  little later, up to three times, before recording the site as down: one slow answer isn't an
+  outage.
 - **Is the certificate fine?** Once a day it opens a secure connection, reads the certificate, and
-  records who issued it and how many days are left before it expires.
+  records who issued it and how many days are left before it expires. A certificate the computer
+  doesn't trust (expired, self-signed, for another name) is recorded as invalid, with the reason.
 
 Everything it learns is stored, so you can look back: when did the site go down, for how long, is
 it getting slower, when does the certificate need renewing.
@@ -42,4 +46,7 @@ test passes and the marker must come off. That keeps the list of what's broken h
   encrypt the connection. It expires; if nobody renews it, browsers show a scary warning.
 - **Celery task:** a function that runs in the background on a worker, not inside the web request.
 - **Rate limiting:** refusing a caller who makes too many requests too quickly (here, 60 a minute).
+- **Redirect:** a site saying "this page is over there" (HTTP 301 or 302); browsers follow it.
+- **Backoff with jitter:** waiting longer after each failed try, by a random amount, so retries
+  don't all arrive at once.
 - **Expected failure (xfail):** a test we know fails today, kept on purpose to describe a bug.

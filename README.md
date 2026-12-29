@@ -1,9 +1,8 @@
 # PulseCheck - Uptime Monitoring and SSL Management System
 
-> **Status, 28 December 2026: being revamped.** The API, login and the check tasks are built.
-> Six known bugs stop the checks from working end to end (uptime checks are never scheduled, and
-> SSL results are not saved correctly). Each one has a test that is marked as an expected failure,
-> so CI shows exactly what is broken. Fixes come next, then alerts, then a dashboard. The plan is in
+> **Status, 29 December 2026: being revamped.** The API, login and the checks work: uptime checks
+> run every 5 minutes and certificates are checked daily, with every result saved. Next: fixes to
+> login and to how users are kept apart, then alerts, then a dashboard. The plan is in
 > [docs/build-log/00-revamp-plan.md](docs/build-log/00-revamp-plan.md).
 
 ## Contents
@@ -105,11 +104,13 @@ graph TD
 Built: registration and login with refresh tokens, websites (create, list, search, update,
 delete), API keys, rate limiting, SSL and uptime check tasks, and log endpoints with pagination.
 
-Known bugs, each with an expected-failure test in `tests/test_tasks.py`:
-- Uptime checks are never scheduled: the schedule names a task that does not exist.
-- Every HTTP uptime check is recorded as down: the request goes to a host name without a scheme.
-- A non-200 answer crashes the uptime check instead of recording it as down.
-- SSL checks of saved websites are recorded as invalid, and one-off SSL checks are never saved.
+How a check decides: an HTTP check follows redirects and counts any final answer below 400 as up.
+A timeout is retried, with backoff, before the site is recorded as down. Certificates are read
+with a 10-second timeout, and an untrusted certificate is recorded as invalid with the reason.
+
+Known bugs still open (build log 00): refresh tokens work for one user at most, `/user/me` isn't
+registered, URLs are unique across all users instead of per user, and checks can reach internal
+addresses.
 
 Not built yet: alerts (email, Slack, SMS), incidents, and the dashboard.
 
