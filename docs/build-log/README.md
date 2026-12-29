@@ -13,4 +13,5 @@ learned.
 | 05 | [Redis as the only queue](05-redis-broker.md) | merged (#129) |
 | 06 | [Incidents](06-incidents.md) | merged (#132) |
 | 07 | [Alerts by email and Slack](07-alerts.md) | merged (#133, #135) |
-| 08 | [The dashboard API](08-dashboard-api.md) | in review |
+| 08 | [The dashboard API](08-dashboard-api.md) | merged (#137) |
+| 09 | [The dashboard page](09-dashboard-page.md) | in review |
