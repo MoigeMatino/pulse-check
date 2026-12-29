@@ -7,6 +7,7 @@ from sqlmodel import Session, or_, select
 
 from app.api.v1.models import SSLLog, UptimeLog, User, Website
 from app.api.v1.schemas import WebsiteCreate
+from app.utils.generic import normalize_url
 
 
 def fetch_ssl_logs(
@@ -55,7 +56,7 @@ def create_website(db: Session, website: WebsiteCreate) -> Website:
     """Create a new website in the database"""
     # Convert HttpUrl to str explicitly
     website_data = website.model_dump()
-    website_data["url"] = str(website.url)  # HttpUrl -> str
+    website_data["url"] = normalize_url(website.url)  # HttpUrl -> one spelling
     website_in = Website(**website_data)
     db.add(website_in)
     db.commit()
@@ -73,14 +74,16 @@ def get_website_by_id(db: Session, website_id: UUID, user_id: UUID):
     return None
 
 
-def get_website_by_url(db: Session, url: str):
+def get_website_by_url(db: Session, url: str, user_id: UUID) -> Optional[Website]:
     """
-    Retrieve a website by its ID
+    Retrieve one of this user's websites by its URL, however it is spelled.
+    Other users' websites are never considered: two users may watch the same
+    site, and the answer must not reveal that someone else does.
     """
-    website_url = str(url)
-    statement = select(Website).where(Website.url == website_url)
-    website = db.exec(statement).first()
-    return website
+    statement = select(Website).where(
+        Website.user_id == user_id, Website.url == normalize_url(url)
+    )
+    return db.exec(statement).first()
 
 
 def get_all_websites(

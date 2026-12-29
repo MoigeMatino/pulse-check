@@ -18,9 +18,8 @@ def test_create_website_success(client, test_db: Session, logged_in_user):
     response = client.post("/websites/", json=payload, headers=headers)
     assert response.status_code == 201
 
-    # Use Pydantic to normalize the input like the API
-    normalized_url = str(HttpUrl(payload["url"]))
-    assert response.json()["url"] == normalized_url
+    # Stored in one spelling: no trailing slash (normalize_url)
+    assert response.json()["url"] == "https://example.com"
 
     # Verify DB state
     data = response.json()
@@ -29,16 +28,15 @@ def test_create_website_success(client, test_db: Session, logged_in_user):
     )  # Convert json str id back to UUID
     assert website_in_db is not None
     assert website_in_db.name == "Example"
-    assert str(website_in_db.url) == "https://example.com/"
+    assert str(website_in_db.url) == "https://example.com"
 
 
 def test_create_website_already_exists(client, test_db: Session, logged_in_user):
     user = logged_in_user["user"]
     headers = logged_in_user["headers"]
 
-    normalized_url = str(HttpUrl("https://example.com"))
     existing_website = Website(
-        id=uuid4(), name="Existing Website", url=normalized_url, user=user
+        id=uuid4(), name="Existing Website", url="https://example.com", user=user
     )
     test_db.add(existing_website)
     test_db.commit()
@@ -46,7 +44,7 @@ def test_create_website_already_exists(client, test_db: Session, logged_in_user)
     payload = {
         "user_id": str(user.id),
         "name": existing_website.name,
-        "url": existing_website.url,
+        "url": "https://Example.com/",  # same site, typed differently
     }
     response = client.post("/websites/", json=payload, headers=headers)
     assert response.status_code == 400
@@ -129,7 +127,7 @@ def test_update_website(client, test_db: Session, logged_in_user):
     assert response.status_code == 200
     data = response.json()
     assert data["name"] == "Updated Website"
-    assert data["url"] == str(normalised_updated_url)
+    assert data["url"] == "https://updated.com"
     assert data["is_active"] is False
 
 

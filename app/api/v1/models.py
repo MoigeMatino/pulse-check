@@ -3,6 +3,7 @@ from enum import Enum
 from typing import List, Optional
 from uuid import UUID, uuid4
 
+from sqlalchemy import UniqueConstraint
 from sqlmodel import Field, Relationship, SQLModel
 
 
@@ -32,11 +33,12 @@ class User(SQLModel, table=True):
 
 
 class Website(SQLModel, table=True):
+    # A user watches a URL once; different users may watch the same URL.
+    __table_args__ = (UniqueConstraint("user_id", "url", name="uq_website_user_url"),)
+
     id: UUID = Field(default_factory=lambda: uuid4(), primary_key=True)
     user_id: UUID = Field(..., foreign_key="user.id", index=True)
-    url: str = Field(
-        ..., nullable=False, index=True
-    )  # TODO: need to add unique constraint
+    url: str = Field(..., nullable=False, index=True)  # stored by normalize_url
     name: str = Field(
         ..., nullable=False, index=True
     )  # human readable name for website
@@ -133,7 +135,7 @@ class APIKey(SQLModel, table=True):
 
     id: UUID = Field(default_factory=lambda: uuid4(), primary_key=True)
     key: str = Field(unique=True, nullable=False)
-    owner: Optional[str] = Field(default=None, nullable=True)
+    owner: Optional[UUID] = Field(default=None, foreign_key="user.id", nullable=True)
     is_active: bool = Field(default=True, nullable=False)
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc), nullable=False
