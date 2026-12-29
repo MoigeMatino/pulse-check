@@ -76,6 +76,9 @@ what was queued:
 - **Twice now, a test setup kinder than production has hidden a bug:** foreign keys in 06,
   sessions here. Make the test environment as strict as the real one, then run the real thing
   anyway.
+- **CI caught one more:** a new test queued a real task. It passed on my machine, where a Redis
+  server happened to be running, and failed on CI, where none was. Now any test that queues a task
+  without replacing it fails at once, with a message saying so.
 - **Between "saved" and "sent" there is always a gap where things die.** Saving first and
   sweeping later makes the database the record of what still needs doing.
 - **Testing the wording like code keeps the voice honest.** A message that says "6 minutes" when it

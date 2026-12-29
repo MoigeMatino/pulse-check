@@ -46,6 +46,17 @@ def fake_dns(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_real_queue(monkeypatch):
+    """Tests never reach a queue server: queueing a task fails the test,
+    unless the test replaces that task's .delay itself."""
+
+    def refuse(task, *args, **kwargs):
+        raise AssertionError(f"A test tried to queue {task.name}; patch its .delay")
+
+    monkeypatch.setattr("celery.app.task.Task.apply_async", refuse)
+
+
+@pytest.fixture(autouse=True)
 def queued_sends(monkeypatch):
     """Nothing reaches a real queue: notification ids that would have been
     queued for sending are collected here instead."""

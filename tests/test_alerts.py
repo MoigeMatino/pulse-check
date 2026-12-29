@@ -492,6 +492,8 @@ def test_the_scheduler_sends_notifications_left_unqueued(
     test_db.add_all([stuck, retrying, fresh])
     test_db.commit()
 
-    schedule_uptime_checks.run()
+    with patch("app.tasks.uptime_monitor.check_website_uptime.delay") as check:
+        schedule_uptime_checks.run()
 
     assert queued_sends == [stuck.id]
+    check.assert_called_once()  # the website was due a check too

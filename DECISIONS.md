@@ -194,4 +194,6 @@ the tests, where SQLite ignored foreign keys. History without its website can't 
 closed. So a bug that crashed every alert in production passed every test. The first
 end-to-end run found it. It's the second time a forgiving test setup hid a bug; the first was
 SQLite ignoring foreign keys (014).
+Likewise, a test that queues a background task now fails unless it replaces that task. One test had
+been queueing to a real Redis server on the developer's machine; CI, with no Redis, caught it.
 **Cost.** None found: every test passed unchanged once the bug was fixed.
