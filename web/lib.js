@@ -210,6 +210,7 @@ export function needsYou(sites, now) {
   }
   for (const s of sites) {
     const c = s.certificate;
+    if (c.check_enabled === false) continue; // checks are off: what we know is stale
     if (c.valid === false) {
       items.push({ tone: "down", site: s, title: `${s.name} certificate`, detail: c.error ?? "Not valid", pill: "invalid" });
     } else if (c.days_left != null && c.days_left <= c.warning_days) {
@@ -217,4 +218,80 @@ export function needsYou(sites, now) {
     }
   }
   return items;
+}
+
+// --- Pages beyond the overview ----------------------------------------------------
+
+/** "#/sites/<id>" → { page: "site", id }; "#/incidents", "#/alerts"; anything
+ * else is the overview. */
+export function parseRoute(hash) {
+  const parts = String(hash ?? "").replace(/^#\/?/, "").split("/").filter(Boolean);
+  if (parts[0] === "sites" && parts[1]) return { page: "site", id: decodeURIComponent(parts[1]) };
+  if (parts[0] === "incidents") return { page: "incidents" };
+  if (parts[0] === "alerts") return { page: "alerts" };
+  return { page: "overview" };
+}
+
+/** "45 s", "12 min", "3 h 5 min", "2 d 4 h": how long something lasted. */
+export function formatDuration(seconds) {
+  if (seconds < 60) return `${Math.max(0, Math.round(seconds))} s`;
+  return lasted(new Date(0).toISOString(), new Date(seconds * 1000));
+}
+
+export const ALERT_WORDS = {
+  down: "is down",
+  back_up: "is back up",
+  ssl_invalid: "certificate isn't valid",
+  ssl_fixed: "certificate is valid again",
+  ssl_expiring: "certificate expires soon",
+};
+
+/** One line per alert: "Email: is down · sent 5:06 PM", or why it failed. */
+export function alertLine(alert, now) {
+  const channel = alert.channel === "slack" ? "Slack" : alert.channel === "email" ? "Email" : alert.channel;
+  const what = ALERT_WORDS[alert.kind] ?? alert.kind;
+  if (alert.status === "sent") return `${channel}: ${what} · sent ${when(alert.sent_at, now)}`;
+  if (alert.status === "failed") return `${channel}: ${what} · not sent${alert.error ? ` (${alert.error})` : ""}`;
+  return `${channel}: ${what} · waiting to send`;
+}
+
+export const INCIDENT_STATE_WORDS = { open: "Ongoing", recovering: "Settling", resolved: "Resolved" };
+
+/** What an incident went through, oldest first, for its timeline. */
+export function incidentTimeline(incident, now) {
+  const down = incident.kind !== "ssl";
+  const steps = [{ at: incident.started_at, text: down ? "Stopped answering" : "Certificate stopped being valid" }];
+  if (incident.times_down > 1) {
+    steps.push({ at: incident.last_failed_at, text: `Failed again (down ${incident.times_down} times in all)` });
+  }
+  if (incident.recovered_at) steps.push({ at: incident.recovered_at, text: down ? "Answering again" : "Certificate valid again" });
+  if (incident.resolved_at) {
+    steps.push({ at: incident.resolved_at, text: down ? "Stayed up for 30 minutes: resolved" : "Resolved" });
+  } else if (incident.state === "recovering") {
+    steps.push({ at: null, text: "Watching for 30 minutes before calling it resolved" });
+  }
+  return steps.map((step) => ({ ...step, when: step.at ? when(step.at, now) : "now" }));
+}
+
+/** Open and settling incidents first, then the rest, newest first in each. */
+export function sortIncidents(incidents) {
+  const rank = { open: 0, recovering: 1, resolved: 2 };
+  return [...incidents].sort(
+    (a, b) => (rank[a.state] ?? 3) - (rank[b.state] ?? 3) || parseTime(b.started_at) - parseTime(a.started_at)
+  );
+}
+
+/** The alert settings form → the PUT /notification-preferences body, or an
+ * error to show. Waits are whole minutes from 0 (first failed check) to a day. */
+export function preferencesBody(values) {
+  const body = {};
+  for (const channel of ["email", "slack"]) {
+    const text = String(values[`${channel}_threshold`] ?? "").trim();
+    const minutes = Number(text);
+    if (text === "" || !Number.isInteger(minutes) || minutes < 0 || minutes > 1440) {
+      return { error: `${channel === "email" ? "Email" : "Slack"}: wait a whole number of minutes, 0 to 1440.` };
+    }
+    body[channel] = { enabled: Boolean(values[`${channel}_enabled`]), threshold_minutes: minutes };
+  }
+  return { body };
 }

@@ -43,12 +43,12 @@
 
   <div class="layout">
     <nav class="sidenav" aria-label="Main">
-      <a href="#" aria-current="page" aria-label="Overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"/></svg></a>
-      <a href="#" aria-label="Incidents (coming next)" aria-disabled="true" class="soon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span class="badge" id="nav-badge" hidden></span></a>
-      <a href="#" aria-label="Alert settings (coming next)" aria-disabled="true" class="soon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></a>
+      <a href="#/" data-nav="overview" aria-label="Overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"/></svg></a>
+      <a href="#/incidents" data-nav="incidents" aria-label="Incidents"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span class="badge" id="nav-badge" hidden></span></a>
+      <a href="#/alerts" data-nav="alerts" aria-label="Alert settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></a>
     </nav>
 
-    <main class="main">
+    <main class="main" data-page="overview">
       <section aria-labelledby="chart-title">
         <div class="section-head">
           <h1 id="chart-title">Response time</h1>
@@ -81,7 +81,7 @@
       </section>
     </main>
 
-    <aside class="side">
+    <aside class="side" data-page="overview">
       <section aria-labelledby="needs-title">
         <h2 id="needs-title">Needs you</h2>
         <div class="list" id="needs"></div>
@@ -95,6 +95,99 @@
         <div id="uptime-label" class="highlight-label"></div>
       </section>
     </aside>
+
+    <!-- One site -->
+    <main class="page" data-page="site" hidden>
+      <a href="#/" class="back small">← All sites</a>
+      <div id="site-missing" hidden>
+        <h1>That site isn't in your account</h1>
+        <p class="muted">It may have been deleted. <a href="#/">Back to all sites</a></p>
+      </div>
+      <div id="site-content">
+        <div class="page-head">
+          <div class="card-head" id="site-head"></div>
+          <div class="actions">
+            <button type="button" class="ghost" id="site-rename">Rename</button>
+            <button type="button" class="ghost" id="site-pause">Pause checks</button>
+            <button type="button" class="ghost" id="site-ssl">Stop certificate checks</button>
+            <button type="button" class="ghost danger" id="site-delete">Delete</button>
+          </div>
+        </div>
+        <p class="form-error" id="site-error" role="alert"></p>
+        <div class="stats" id="site-stats"></div>
+        <section aria-labelledby="site-chart-title">
+          <div class="section-head">
+            <h2 id="site-chart-title">Response time</h2>
+            <span class="muted small" id="site-scope"></span>
+            <div class="views" id="site-views" role="group" aria-label="Time range">
+              <button type="button" data-view="Days">Days</button>
+              <button type="button" data-view="Weeks">Weeks</button>
+              <button type="button" data-view="Months">Months</button>
+            </div>
+          </div>
+          <figure class="chart">
+            <div class="chart-plot">
+              <div class="y-labels num" id="site-y" aria-hidden="true"></div>
+              <svg id="site-chart" viewBox="0 0 1000 220" preserveAspectRatio="none" role="img"></svg>
+            </div>
+            <div class="x-labels num" id="site-x" aria-hidden="true"></div>
+            <figcaption class="legend">
+              <span><i class="key-line"></i> average</span>
+              <span><i class="key-dash"></i> slowest</span>
+              <span><i class="key-fail"></i> checks failed</span>
+            </figcaption>
+          </figure>
+        </section>
+        <div class="two-col">
+          <section aria-labelledby="failures-title">
+            <h2 id="failures-title">Failed checks</h2>
+            <div class="rows" id="site-failures"></div>
+          </section>
+          <section aria-labelledby="site-incidents-title">
+            <h2 id="site-incidents-title">Incidents</h2>
+            <div class="list" id="site-incidents"></div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <!-- Incidents -->
+    <main class="page" data-page="incidents" hidden>
+      <div class="section-head">
+        <h1>Incidents</h1>
+        <span class="muted small" id="incidents-scope"></span>
+        <div class="views" id="incident-filter" role="group" aria-label="Which incidents">
+          <button type="button" data-filter="ongoing">Ongoing</button>
+          <button type="button" data-filter="all">All</button>
+        </div>
+      </div>
+      <p class="muted small intro">An incident runs from the first failed check until the site has stayed up for 30 minutes, so a site going up and down is one incident, not many.</p>
+      <div class="list" id="incident-list"></div>
+    </main>
+
+    <!-- Alert settings -->
+    <main class="page narrow" data-page="alerts" hidden>
+      <h1>Alerts</h1>
+      <p class="muted intro">When a site has been down longer than your wait, we tell you once. When it's back for good, we tell you again. Certificates get reminders 30, 7 and 1 day before they expire.</p>
+      <form id="prefs-form" novalidate>
+        <fieldset>
+          <legend>Email</legend>
+          <label class="check"><input type="checkbox" name="email_enabled"> Email me at <span id="prefs-email"></span></label>
+          <label>Wait before alerting, in minutes <input name="email_threshold" type="number" min="0" max="1440" step="1" inputmode="numeric"></label>
+        </fieldset>
+        <fieldset>
+          <legend>Slack</legend>
+          <label class="check"><input type="checkbox" name="slack_enabled"> Post to Slack</label>
+          <label>Wait before alerting, in minutes <input name="slack_threshold" type="number" min="0" max="1440" step="1" inputmode="numeric"></label>
+          <label>Incoming webhook <input name="slack_webhook" type="url" placeholder="https://hooks.slack.com/services/…" autocomplete="off"></label>
+          <p class="muted small"><span id="webhook-state"></span> <button type="button" class="link inline" id="webhook-remove" hidden>Remove it</button></p>
+        </fieldset>
+        <p class="muted small">0 alerts on the first failed check. Checks run every 5 minutes, so a wait takes effect at the next check after it.</p>
+        <p class="form-error" id="prefs-error" role="alert"></p>
+        <p class="saved" id="prefs-saved" role="status"></p>
+        <div><button type="submit" class="primary">Save</button></div>
+      </form>
+    </main>
   </div>
   <p class="refreshed muted small" id="refreshed" aria-live="polite"></p>
 </div>
@@ -111,6 +204,28 @@
       <button type="submit" class="primary">Add site</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="rename-dialog" aria-labelledby="rename-title">
+  <form id="rename-form" novalidate>
+    <h2 id="rename-title">Rename</h2>
+    <label>Name <input name="name" required maxlength="80"></label>
+    <p class="form-error" id="rename-error" role="alert"></p>
+    <div class="dialog-buttons">
+      <button type="button" class="ghost" id="rename-cancel">Cancel</button>
+      <button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="delete-dialog" aria-labelledby="delete-title">
+  <h2 id="delete-title">Delete <span id="delete-name"></span>?</h2>
+  <p class="muted">Its checks, incidents and alerts go with it, and can't be brought back. To stop checking but keep the history, pause it instead.</p>
+  <p class="form-error" id="delete-error" role="alert"></p>
+  <div class="dialog-buttons">
+    <button type="button" class="ghost" id="delete-cancel">Keep it</button>
+    <button type="button" class="primary danger" id="delete-confirm">Delete</button>
+  </div>
 </dialog>
 </div>
 </body>

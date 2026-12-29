@@ -130,6 +130,7 @@ test("needs you: sites in trouble first, then certificates", () => {
       { name: "Shop", status: "down", status_since: since, last_error: "HTTP 503", certificate: cert() },
       { name: "Docs", status: "up", status_since: since, certificate: cert({ days_left: 12 }) },
       { name: "API", status: "up", status_since: since, certificate: cert() },
+      { name: "Old", status: "up", status_since: since, certificate: cert({ days_left: 3, check_enabled: false }) },
     ],
     NOW
   );
@@ -152,4 +153,66 @@ test("an earlier day's time carries its date", () => {
   assert.ok(!when(today, NOW).includes(","));
   assert.match(when(before, NOW), /\b2\b/); // the day of the month, in any locale order
   assert.match(when(before, NOW), /Dec/);
+});
+
+import {
+  alertLine, formatDuration, incidentTimeline, parseRoute, preferencesBody, sortIncidents,
+} from "../lib.js";
+
+test("routes", () => {
+  assert.deepEqual(parseRoute("#/sites/abc-1"), { page: "site", id: "abc-1" });
+  assert.deepEqual(parseRoute("#/incidents"), { page: "incidents" });
+  assert.deepEqual(parseRoute("#/alerts"), { page: "alerts" });
+  assert.deepEqual(parseRoute(""), { page: "overview" });
+  assert.deepEqual(parseRoute("#/sites/"), { page: "overview" });
+  assert.deepEqual(parseRoute("#/nonsense"), { page: "overview" });
+});
+
+test("durations from seconds", () => {
+  assert.equal(formatDuration(45), "45 s");
+  assert.equal(formatDuration(25 * 60), "25 min");
+  assert.equal(formatDuration(2 * 86400 + 4 * 3600), "2 d 4 h");
+});
+
+test("alert lines say what, where and whether it went", () => {
+  const at = new Date(2026, 11, 29, 17, 6).toISOString();
+  assert.match(alertLine({ channel: "email", kind: "down", status: "sent", sent_at: at }, NOW), /^Email: is down · sent 5:06/);
+  assert.equal(
+    alertLine({ channel: "slack", kind: "back_up", status: "failed", error: "HTTP 404" }, NOW),
+    "Slack: is back up · not sent (HTTP 404)"
+  );
+  assert.equal(alertLine({ channel: "email", kind: "ssl_fixed", status: "pending" }, NOW), "Email: certificate is valid again · waiting to send");
+});
+
+test("an incident's timeline", () => {
+  const at = (h, m) => new Date(2026, 11, 29, h, m).toISOString();
+  const flapping = incidentTimeline(
+    { kind: "down", state: "recovering", started_at: at(13, 31), last_failed_at: at(13, 46), recovered_at: at(13, 51), resolved_at: null, times_down: 2 },
+    NOW
+  );
+  assert.deepEqual(flapping.map((s) => s.text), [
+    "Stopped answering",
+    "Failed again (down 2 times in all)",
+    "Answering again",
+    "Watching for 30 minutes before calling it resolved",
+  ]);
+  assert.equal(flapping[3].when, "now");
+  const ssl = incidentTimeline({ kind: "ssl", state: "resolved", started_at: at(0, 1), recovered_at: at(9, 0), resolved_at: at(9, 0), times_down: 1 }, NOW);
+  assert.deepEqual(ssl.map((s) => s.text), ["Certificate stopped being valid", "Certificate valid again", "Resolved"]);
+});
+
+test("ongoing incidents first, newest first within each group", () => {
+  const i = (id, state, day) => ({ id, state, started_at: new Date(2026, 11, day).toISOString() });
+  const sorted = sortIncidents([i(1, "resolved", 28), i(2, "open", 20), i(3, "resolved", 29), i(4, "recovering", 29)]);
+  assert.deepEqual(sorted.map((x) => x.id), [2, 4, 3, 1]);
+});
+
+test("alert settings are checked before they're sent", () => {
+  assert.deepEqual(
+    preferencesBody({ email_enabled: true, email_threshold: "0", slack_enabled: false, slack_threshold: "15" }).body,
+    { email: { enabled: true, threshold_minutes: 0 }, slack: { enabled: false, threshold_minutes: 15 } }
+  );
+  assert.match(preferencesBody({ email_threshold: "2.5", slack_threshold: "5" }).error, /^Email: /);
+  assert.match(preferencesBody({ email_threshold: "5", slack_threshold: "" }).error, /^Slack: /);
+  assert.match(preferencesBody({ email_threshold: "5", slack_threshold: "2000" }).error, /^Slack: /);
 });

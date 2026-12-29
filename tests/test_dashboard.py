@@ -216,8 +216,15 @@ def test_certificate_days_left_and_warnings(test_db, owner):
     unchecked = add_site(test_db, owner, "c")
     broken = add_site(test_db, owner, "d", ssl_expiry_date=NOW + timedelta(days=90))
     open_incident(test_db, broken, kind="ssl", error="certificate has expired")
+    switched_off = add_site(
+        test_db,
+        owner,
+        "e",
+        ssl_expiry_date=NOW + timedelta(days=5),
+        ssl_check_enabled=False,
+    )
 
-    result = dashboard(test_db, [later, soon, unchecked, broken])
+    result = dashboard(test_db, [later, soon, unchecked, broken, switched_off])
     certs = {s["name"]: s["certificate"] for s in result["sites"]}
 
     assert certs["a"] == {
@@ -225,6 +232,7 @@ def test_certificate_days_left_and_warnings(test_db, owner):
         "days_left": 90,
         "warning_days": 30,
         "error": None,
+        "check_enabled": True,
     }
     assert certs["b"]["days_left"] == 12
     assert certs["c"]["valid"] is None
@@ -233,8 +241,11 @@ def test_certificate_days_left_and_warnings(test_db, owner):
         "days_left": None,
         "warning_days": 30,
         "error": "certificate has expired",
+        "check_enabled": True,
     }
-    assert result["summary"]["certificates_needing_attention"] == 2  # b and d
+    assert certs["e"]["check_enabled"] is False
+    # b and d. Not e: its checks are off, so 5 days left is old news.
+    assert result["summary"]["certificates_needing_attention"] == 2
 
 
 # --- API -------------------------------------------------------------------------

@@ -8,7 +8,8 @@ server.
 
     python scripts/record_demo.py      (or: make demo-data)
 
-Writes web/demo/dashboards.json and web/demo/incidents.json. The same seed
+Writes web/demo/dashboards.json, incidents.json, failed-checks.json and
+preferences.json. The same seed
 gives the same files.
 """
 
@@ -44,6 +45,8 @@ from app.api.v1.models import (  # noqa: E402
     Website,
 )
 from app.api.v1.routes.incidents import to_read  # noqa: E402
+from app.api.v1.routes.notifications import _read as preferences  # noqa: E402
+from app.api.v1.schemas import UptimeLogResponse  # noqa: E402
 from app.dashboard import build  # noqa: E402
 from app.incidents import record_check  # noqa: E402
 
@@ -250,6 +253,25 @@ def main():
         incidents_route.datetime = Recorded
         listed = [to_read(i, w, db).model_dump(mode="json") for i, w in incidents]
 
+        # Each site's failed checks in the last 30 days, as GET
+        # /websites/{id}/uptime-logs?is_up=false answers (oldest first).
+        failed = {
+            str(w.id): [
+                UptimeLogResponse.model_validate(log).model_dump(mode="json")
+                for log in db.exec(
+                    select(UptimeLog)
+                    .where(
+                        UptimeLog.website_id == w.id,
+                        UptimeLog.is_up.is_(False),
+                        UptimeLog.timestamp >= NOW - timedelta(days=30),
+                    )
+                    .order_by(UptimeLog.timestamp)
+                ).all()
+            ]
+            for w in sites
+        }
+        prefs = preferences(db, user).model_dump(mode="json")
+
     def encode(value):
         if isinstance(value, datetime):
             return value.isoformat()
@@ -263,6 +285,12 @@ def main():
     )
     (OUT / "incidents.json").write_text(
         json.dumps({"data": listed}, separators=(",", ":")) + "\n"
+    )
+    (OUT / "failed-checks.json").write_text(
+        json.dumps(failed, separators=(",", ":")) + "\n"
+    )
+    (OUT / "preferences.json").write_text(
+        json.dumps(prefs, separators=(",", ":")) + "\n"
     )
     size = sum(p.stat().st_size for p in OUT.glob("*.json")) // 1024
     print(

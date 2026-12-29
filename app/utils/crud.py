@@ -2,7 +2,6 @@ from datetime import datetime
 from typing import Dict, Optional
 from uuid import UUID
 
-from fastapi import HTTPException, status
 from sqlmodel import Session, or_, select
 
 from app.api.v1.models import SSLLog, UptimeLog, User, Website
@@ -30,13 +29,8 @@ def fetch_ssl_logs(
     query = query.order_by(SSLLog.id.asc()).limit(limit + 1)
 
     ssl_logs = db.exec(query).all()
-
-    # TODO: return empty list instead of raising exception
-    if not ssl_logs:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="SSL logs not found for this website",
-        )
+    # No matching logs is an empty page, not "not found": the route has
+    # already checked that the website exists and is yours.
     # Determine if there's a next page
     has_next = len(ssl_logs) > limit
     # TODO: improve this by trimming up to limit # of records
@@ -131,13 +125,8 @@ def fetch_uptime_logs(
     # Fetch one extra to check if more exist
     query = query.order_by(UptimeLog.timestamp.asc()).limit(limit + 1)
     uptime_logs = db.exec(query).all()
-
-    # TODO: return empty list instead of raising exception
-    if not uptime_logs:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="SSL logs not found for this website",
-        )
+    # No matching logs is an empty page, not "not found": the route has
+    # already checked that the website exists and is yours.
 
     # Split results
     has_next = len(uptime_logs) > limit
