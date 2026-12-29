@@ -23,6 +23,12 @@ class Settings(BaseSettings):
     smtp_starttls: bool = True
     smtp_from: str = "PulseCheck <alerts@pulsecheck.local>"
 
+    # The AI incident explainer (app/explainer). Without a key it is off:
+    # nothing is sent anywhere and incidents simply have no explanation.
+    anthropic_api_key: str | None = None
+    explainer_model: str = "claude-haiku-5-5"
+    explainer_effort: str = "medium"
+
     # Read from the repository root; Docker Compose passes the same values as
     # environment variables, which take precedence.
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

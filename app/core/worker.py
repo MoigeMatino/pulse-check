@@ -18,6 +18,7 @@ celery_app = Celery(
         "app.tasks.ssl_checker",
         "app.tasks.uptime_monitor",
         "app.tasks.notifier",
+        "app.tasks.explainer",
     ],
 )
 

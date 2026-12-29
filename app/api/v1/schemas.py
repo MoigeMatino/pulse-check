@@ -235,6 +235,32 @@ class IncidentRead(BaseModel):
     last_error: Optional[str]
     last_status_code: Optional[int]
     alerts: List["AlertRead"] = []
+    explanation: Optional["ExplanationRead"] = None
+
+
+class EvidenceRead(BaseModel):
+    id: str  # E1, E2...
+    text: str
+
+
+class ExplanationRead(BaseModel):
+    """The AI explainer's answer about an incident (the newest one).
+
+    status is pending (being written), done, or failed (error says why);
+    the answer's fields are set only when it is done.
+    """
+
+    status: str
+    created_at: datetime
+    model: str
+    error: Optional[str] = None
+    what_happened: Optional[str] = None
+    likely_cause: Optional[str] = None
+    cause: Optional[str] = None  # one of app.explainer.claude.Cause
+    check_first: List[str] = []
+    confidence: Optional[str] = None  # low, medium or high
+    unsure_because: Optional[str] = None
+    cited: List[EvidenceRead] = []  # the evidence it relied on, in its order
 
 
 class AlertRead(BaseModel):
@@ -249,6 +275,7 @@ class AlertRead(BaseModel):
 
 class IncidentList(BaseModel):
     data: List[IncidentRead]
+    explainer_enabled: bool = False  # whether "Explain again" can work
 
 
 class ChannelPreference(BaseModel):

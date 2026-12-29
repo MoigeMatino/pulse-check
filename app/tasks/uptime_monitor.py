@@ -16,7 +16,9 @@ from app.api.v1.models import IncidentKind, UptimeLog, Website
 from app.core.worker import celery_app
 from app.dependencies.db import SessionLocal
 from app.exceptions.ssl import InvalidURLException
+from app.explainer import request_explanation, wants_explanation
 from app.incidents import record_check, resolve_quiet_incidents
+from app.tasks import explainer
 from app.tasks.notifier import dispatch, ids_of, stuck_notifications
 from app.utils.generic import validate_url
 from app.utils.network import BlockedAddressError, public_addresses
@@ -185,12 +187,16 @@ def check_website_uptime(self, url: str, website_id: str, check_type: str = "htt
                 status_code=result["status_code"],
             )
             queued = []
+            to_explain = None
             if incident:
                 db.flush()  # gives a new incident its id
                 queued = alerts_for_incident(db, incident, checked_at)
+                if wants_explanation(db, incident, ok=result["is_up"]):
+                    to_explain = request_explanation(db, incident)
             queued_ids = ids_of(queued, db)
             db.commit()
         dispatch(queued_ids)
+        explainer.queue(to_explain)
     except OperationalError as e:
         delay = backoff(self.request.retries)
         logger.error(f"Database error saving uptime log for {url}: {e}")

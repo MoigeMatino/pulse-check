@@ -3,7 +3,7 @@ from enum import Enum
 from typing import List, Optional
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime
+from sqlalchemy import JSON, DateTime
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy import Index, UniqueConstraint
 from sqlmodel import Field, Relationship, SQLModel
@@ -149,6 +149,32 @@ class Incident(SQLModel, table=True):
     failed_checks: int = 1
     last_error: str | None = None
     last_status_code: int | None = None
+
+
+class IncidentExplanation(SQLModel, table=True):
+    """What the AI explainer said about an incident, and what it was shown.
+
+    status: pending (queued), done, or failed (error says why). The newest
+    row is the one shown; asking again adds a row, so earlier answers stay.
+    """
+
+    __tablename__ = "incident_explanation"
+
+    id: int | None = Field(default=None, primary_key=True)
+    incident_id: int = Field(
+        ..., foreign_key="incident.id", index=True, ondelete="CASCADE"
+    )
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc),
+        sa_type=DateTime(timezone=True),
+    )
+    status: str = Field(default="pending", max_length=16)
+    model: str = Field(max_length=64)
+    evidence: list = Field(default_factory=list, sa_type=JSON)  # [{id, text}]
+    result: dict | None = Field(default=None, sa_type=JSON)  # an Explanation
+    error: str | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
 
 
 class Notification(SQLModel, table=True):
