@@ -4,8 +4,11 @@
 > run every 5 minutes and certificates are checked daily, with every result saved. Each user's
 > websites are kept apart, and checks refuse private addresses. Redis is the only queue, and the
 > whole stack has been run end to end. Failed checks are grouped into incidents, which alert by
-> email and Slack. The dashboard's API is built; the page is next. The plan is in
+> email and Slack. The dashboard page is built: open `/` after starting the stack, or `/?demo`
+> for recorded sample data. The plan is in
 > [docs/build-log/00-revamp-plan.md](docs/build-log/00-revamp-plan.md).
+
+![The PulseCheck dashboard, showing recorded sample data](docs/images/dashboard.png)
 
 ## Contents
 
@@ -43,10 +46,14 @@ PulseCheck aims to help businesses and individuals maintain their online presenc
 5. **Alert preferences**:
    - Switch email or Slack on or off and set how long to wait (0 alerts on the first failed check), with
      `/notification-preferences`.
-6. **Dashboard** (In Progress):
-   - `GET /dashboard?range=24h|7d|30d` gives every panel in one call: each site's status, uptime %,
-     typical and slow response times, days of certificate left, open incidents and chart points.
-     The page itself comes next.
+6. **Dashboard**:
+   - A page at `/`: sign in, see how many sites are up, response time across them (a day, a week
+     or a month, with the period before for comparison), a card per site with its last 48 checks,
+     what needs you and what happened today; add a site. Refreshes every minute. `/?demo` shows
+     recorded sample data.
+   - `GET /dashboard?range=24h|7d|30d&until=` gives every panel in one call: each site's status
+     and since when, uptime %, typical and slow response times, days of certificate left, open
+     incidents, chart points and latest checks. Site pages, incidents and alert settings come next.
 
 ## Technology Stack
 - **Backend**: FastAPI (Python 3.10, as in the Dockerfile)
@@ -54,7 +61,7 @@ PulseCheck aims to help businesses and individuals maintain their online presenc
 - **Task Queue**: Celery with Redis (also used for rate limiting)
 - **SSL Checking**: Python `socket` and `ssl` libraries
 - **Notifications**: Twilio (SMS), Amazon SES (email), Slack SDK
-- **Frontend**: planned: a dashboard in plain HTML and JavaScript, served by the API
+- **Frontend**: plain HTML, CSS and JavaScript modules served by the API, charts drawn in SVG; no build step
 - **Testing**: Pytest on SQLite, no Docker needed; GitHub Actions on every pull request
 
 ## Architecture & Flow
@@ -123,7 +130,9 @@ is scoped to that user. A website that isn't yours answers 404, like one that do
 `tests/test_isolation.py` tries every website route as the wrong user. Checks refuse hosts that
 point to private, loopback or reserved addresses (protection against server-side request forgery).
 
-Not built yet: alerts (email, Slack, SMS), incidents, and the dashboard.
+Also built: incidents, email and Slack alerts, and the dashboard page.
+
+Not built yet: SMS alerts, per-site pages, the incidents page and alert settings in the page.
 
 ## Getting Started
 ### Prerequisites
@@ -196,8 +205,10 @@ Tests need no Docker, Postgres or Redis: they run on an in-memory SQLite databas
 network replaced.
 ```bash
 make install   # once, in a Python 3.10 virtual environment
-make check     # pre-commit (black, flake8, isort), then pytest
+make check     # pre-commit (black, flake8, isort), pytest, then the page's tests (Node 20+)
 ```
+The page's logic (`web/lib.js`) is tested with Node's built-in runner, no packages: `make test-web`.
+`make demo-data` re-records the sample data behind `/?demo`.
 Tests marked `xfail(strict=True)` describe known bugs. When a bug is fixed its test passes, strict
 mode fails the run, and the marker has to come off, so the list of known bugs cannot go stale.
 

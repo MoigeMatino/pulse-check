@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PulseCheck</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 12h4l3-7 4 14 3-7h6' fill='none' stroke='%235ee0c8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<div class="backdrop">
+
+<!-- Signing in. Shown until there's a session. -->
+<section id="signin" class="signin" hidden>
+  <div class="wordmark">pulsecheck</div>
+  <h1 id="signin-title">Sign in</h1>
+  <p class="muted" id="signin-intro">See whether your sites are up, and hear when they aren't.</p>
+  <form id="signin-form" novalidate>
+    <label>Email <input name="email" type="email" autocomplete="email" required></label>
+    <label>Password <input name="password" type="password" autocomplete="current-password" required minlength="8"></label>
+    <p class="form-error" id="signin-error" role="alert"></p>
+    <button type="submit" class="primary" id="signin-submit">Sign in</button>
+  </form>
+  <button type="button" class="link" id="signin-switch">New here? Create an account</button>
+</section>
+
+<!-- The dashboard. -->
+<div id="app" class="app" hidden>
+  <header class="topbar">
+    <div class="wordmark">pulsecheck</div>
+    <div class="pill-box" id="up-pill"></div>
+    <div class="pill-box down" id="down-pill" hidden></div>
+    <div class="account">
+      <div class="account-text"><div id="account-email" class="account-email"></div><div class="accent small" id="alerts-today"></div></div>
+      <button type="button" class="avatar-button" id="signout" aria-label="Sign out"><span id="account-initial" aria-hidden="true"></span></button>
+    </div>
+  </header>
+  <p class="demo-note" id="demo-note" hidden>Sample data, recorded for this demo. Nothing here is a real site.</p>
+
+  <div class="layout">
+    <nav class="sidenav" aria-label="Main">
+      <a href="#" aria-current="page" aria-label="Overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"/></svg></a>
+      <a href="#" aria-label="Incidents (coming next)" aria-disabled="true" class="soon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span class="badge" id="nav-badge" hidden></span></a>
+      <a href="#" aria-label="Alert settings (coming next)" aria-disabled="true" class="soon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></a>
+    </nav>
+
+    <main class="main">
+      <section aria-labelledby="chart-title">
+        <div class="section-head">
+          <h1 id="chart-title">Response time</h1>
+          <span class="muted small" id="chart-scope"></span>
+          <div class="views" role="group" aria-label="Time range">
+            <button type="button" data-view="Days">Days</button>
+            <button type="button" data-view="Weeks">Weeks</button>
+            <button type="button" data-view="Months">Months</button>
+          </div>
+          <p class="muted small chart-stats" id="chart-stats"></p>
+        </div>
+        <div class="days" id="days" role="group" aria-label="Day"></div>
+        <figure class="chart">
+          <div class="chart-plot">
+            <div class="y-labels num" id="y-labels" aria-hidden="true"></div>
+            <svg id="chart" viewBox="0 0 1000 220" preserveAspectRatio="none" role="img"></svg>
+          </div>
+          <div class="x-labels num" id="x-labels" aria-hidden="true"></div>
+          <figcaption class="legend">
+            <span><i class="key-line"></i> typical, all sites</span>
+            <span><i class="key-dash"></i> <span id="compare-label">a week earlier</span></span>
+            <span><i class="key-fail"></i> checks failed</span>
+          </figcaption>
+        </figure>
+      </section>
+
+      <section aria-labelledby="sites-title">
+        <h2 id="sites-title">Your sites</h2>
+        <div class="cards" id="cards"></div>
+      </section>
+    </main>
+
+    <aside class="side">
+      <section aria-labelledby="needs-title">
+        <h2 id="needs-title">Needs you</h2>
+        <div class="list" id="needs"></div>
+      </section>
+      <section aria-labelledby="today-title">
+        <h2 id="today-title">Today</h2>
+        <div class="list" id="today"></div>
+      </section>
+      <section class="highlight" aria-labelledby="uptime-label">
+        <div class="highlight-number num" id="uptime-number"></div>
+        <div id="uptime-label" class="highlight-label"></div>
+      </section>
+    </aside>
+  </div>
+  <p class="refreshed muted small" id="refreshed" aria-live="polite"></p>
+</div>
+
+<dialog id="add-dialog" aria-labelledby="add-title">
+  <form id="add-form" method="dialog" novalidate>
+    <h2 id="add-title">Add a site</h2>
+    <p class="muted small">We'll check it every 5 minutes and its certificate once a day.</p>
+    <label>Name <input name="name" required maxlength="80" placeholder="Shop"></label>
+    <label>Address <input name="url" type="url" required placeholder="https://shop.example.com"></label>
+    <p class="form-error" id="add-error" role="alert"></p>
+    <div class="dialog-buttons">
+      <button type="button" class="ghost" id="add-cancel">Cancel</button>
+      <button type="submit" class="primary">Add site</button>
+    </div>
+  </form>
+</dialog>
+</div>
+</body>
+</html>

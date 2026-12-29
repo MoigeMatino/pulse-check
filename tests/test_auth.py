@@ -225,3 +225,12 @@ def test_login_route_in_the_docs_exists():
     schema = app.openapi()["components"]["securitySchemes"]
     flow = next(iter(schema.values()))["flows"]["password"]
     assert flow["tokenUrl"] == "/api/v1/auth/login"
+
+
+def test_signing_up_needs_only_an_email_and_a_password(client):
+    response = client.post(
+        "/auth/register", json={"email": "new@example.com", "password": "Password1"}
+    )
+
+    assert response.status_code == 201
+    assert response.json()["slack_webhook"] is None

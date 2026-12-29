@@ -49,6 +49,17 @@ For a day, a week or a month, the dashboard shows:
 The database does the counting. Fetching a month of checks to count them in Python took 9 seconds
 for 10 sites; counting where the data lives takes under half a second, with identical answers.
 
+## The dashboard page
+
+Open PulseCheck in a browser and you get one screen: how many sites are up, a chart of how fast
+they answer (the same hours a week earlier drawn dashed behind it), a card per site with a dot for
+each of its last 48 checks, and on the right what needs you and what happened today. Pick a day to
+see it; the page refreshes every minute. `/?demo` shows recorded sample data, played through the
+real incident and alert code, so anyone can try it without an account.
+
+It is plain HTML, CSS and JavaScript, served by the API itself: no build step and no packages.
+The access token is kept in memory only; a reload signs you in again with the refresh cookie.
+
 ## The parts
 
 - **The API (FastAPI).** Where you sign up, log in, add websites and read their history. Every route
@@ -106,6 +117,10 @@ test passes and the marker must come off. That keeps the list of what's broken h
 - **Webhook:** a private address an app gives you to post messages into it, here a Slack channel.
 - **Outbox pattern:** saving "this must be sent" in the database with the change that caused it,
   then sending, and re-sending anything left unsent. Nothing is lost if a process dies in between.
+- **Content security policy:** a header telling the browser which scripts a page may run. Ours
+  allows only the page's own files, so text slipped into a site name can't run as code.
+- **UTC:** the world's reference time. The database stores times in UTC; the page shows them in
+  your own time zone.
 - **Percentile:** the value below which a share of measurements fall. The 95th percentile response
   time means 95% of answers were at least that fast.
 - **Index:** a sorted lookup the database keeps, like a book's index, so it can find one site's

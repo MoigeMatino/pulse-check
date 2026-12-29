@@ -58,7 +58,13 @@ Found in review, tests to come in M1:
   (status, error, timings, certificate, DNS) and says what happened, the likely cause and what to
   check first, citing the evidence and saying when it is unsure. One call per incident, not per
   check. Measured by a benchmark of recorded incidents with known causes.
+- **M3 in three parts:** the dashboard API (M3a, #137), the overview page (M3b, #139), then
+  per-site pages, the incidents page and alert settings (M3c).
 - **M5 Demo:** recorded data replayed on a static host, a video, the README and the portfolio site.
+- **M6 Data engineering** (added 29 December, issue #138): an Airflow schedule for hourly rollups,
+  a nightly report and archiving old checks; dbt models with data-quality tests; DuckDB as the
+  warehouse; backfills that can be rerun safely. Possibly Prometheus metrics (#106), and
+  TimescaleDB weighed against plain rollups (#107). New dependencies are agreed when it's planned.
 
 ## Questions you could be asked
 

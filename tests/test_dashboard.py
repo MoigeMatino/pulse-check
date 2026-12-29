@@ -278,3 +278,104 @@ def test_an_unknown_range_is_refused(client, logged_in_user):
         "/dashboard", params={"range": "1y"}, headers=logged_in_user["headers"]
     )
     assert response.status_code == 422
+
+
+# --- Added for the dashboard page (M3b) ------------------------------------------
+
+
+def test_recent_checks_are_the_latest_oldest_first(test_db, owner):
+    site = add_site(test_db, owner, "shop")
+    add_checks(test_db, site, [100] * 50 + [None, 100])
+
+    [s] = dashboard(test_db, [site])["sites"]
+
+    assert len(s["recent_checks"]) == 48
+    assert s["recent_checks"][-3:] == [True, False, True]
+
+
+def test_status_since(test_db, owner):
+    steady = add_site(test_db, owner, "a-steady")
+    add_checks(test_db, steady, [100] * 3)  # first check at 14:00
+    broken = add_site(test_db, owner, "b-broken")
+    add_checks(test_db, broken, [None, None])
+    open_incident(test_db, broken)  # started 13:50
+    back = add_site(test_db, owner, "c-back")
+    add_checks(test_db, back, [100] * 4)
+    test_db.add(
+        Incident(
+            website_id=back.id,
+            kind="down",
+            started_at=NOW - timedelta(hours=3),
+            last_failed_at=NOW - timedelta(hours=3),
+            recovered_at=NOW - timedelta(hours=2),
+            resolved_at=NOW - timedelta(minutes=90),
+        )
+    )
+    test_db.commit()
+
+    since = {
+        s["name"]: s["status_since"]
+        for s in dashboard(test_db, [steady, broken, back])["sites"]
+    }
+
+    assert since == {
+        "a-steady": NOW - 2 * FIVE,
+        "b-broken": NOW - timedelta(minutes=20),
+        "c-back": NOW - timedelta(hours=2),
+    }
+
+
+def test_the_summary_series_adds_sites_together(test_db, owner):
+    a = add_site(test_db, owner, "a")
+    add_checks(test_db, a, [100, 100, 100])  # 14:00 bucket: three at 100 ms
+    b = add_site(test_db, owner, "b")
+    add_checks(test_db, b, [400, None, None])  # one at 400 ms, two failed
+
+    points = dashboard(test_db, [a, b])["summary"]["series"]
+    [point] = [p for p in points if p["checks"]]
+
+    assert (point["checks"], point["failed"]) == (6, 2)
+    assert point["avg_ms"] == 175  # (3 × 100 + 1 × 400) / 4 good checks
+    assert point["max_ms"] == 400
+
+
+def test_a_past_range_ignores_later_checks(test_db, owner):
+    site = add_site(test_db, owner, "shop")
+    add_checks(test_db, site, [100] * 3, ending=NOW - timedelta(days=7))
+    add_checks(test_db, site, [None] * 3)  # this week's outage
+
+    week_ago = build(test_db, [site], "24h", now=NOW - timedelta(days=7))
+    [s] = week_ago["sites"]
+
+    assert (s["checks"], s["uptime_percent"], s["status"]) == (3, 100.0, "up")
+    assert s["recent_checks"] == [True, True, True]
+
+
+def test_until_must_not_be_in_the_future(client, logged_in_user):
+    later = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
+    response = client.get(
+        "/dashboard", params={"until": later}, headers=logged_in_user["headers"]
+    )
+    assert response.status_code == 422
+
+
+def test_until_in_another_zone_is_converted(client, test_db, logged_in_user):
+    site = add_site(test_db, logged_in_user["user"], "shop")
+    add_checks(
+        test_db, site, [100], ending=datetime(2026, 12, 1, 9, 0, tzinfo=timezone.utc)
+    )
+    add_checks(
+        test_db, site, [100], ending=datetime(2026, 12, 1, 11, 0, tzinfo=timezone.utc)
+    )
+
+    # 12:30 in Nairobi (UTC+3) is 09:30 UTC: the 09:00 check is in range, the
+    # 11:00 one is not. Read as 12:30 UTC, both would be.
+    response = client.get(
+        "/dashboard",
+        params={"until": "2026-12-01T12:30:00+03:00"},
+        headers=logged_in_user["headers"],
+    )
+
+    [s] = response.json()["sites"]
+    assert s["checks"] == 1
+    assert response.json()["generated_at"].startswith("2026-12-01T09:30")

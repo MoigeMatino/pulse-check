@@ -1,4 +1,4 @@
-.PHONY: install test lint check
+.PHONY: install test test-web lint check demo-data
 
 # Python 3.10, as in the Dockerfile.
 install:
@@ -11,7 +11,17 @@ test:
 	DB_PORT=5432 SECRET_KEY=test-only ENCRYPTION_ALGO=HS256 REDIS_URL= \
 	python -m pytest -q
 
+# The dashboard page's own logic, with Node's built-in test runner (no packages).
+test-web:
+	node --test web/tests
+
+# Re-record the sample data behind /?demo (takes a few minutes).
+demo-data:
+	POSTGRES_DB=demo POSTGRES_USER=demo POSTGRES_PASSWORD=demo DB_HOST=localhost \
+	DB_PORT=5432 SECRET_KEY=demo ENCRYPTION_ALGO=HS256 REDIS_URL= \
+	python scripts/record_demo.py
+
 lint:
 	pre-commit run --all-files
 
-check: lint test
+check: lint test test-web

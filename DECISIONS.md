@@ -219,3 +219,21 @@ row's website id.
 **Cost.** Two code paths, of which the tests run only the SQLite one. The Postgres one was checked once
 by hand; a CI job with a Postgres service would keep checking it. At about 100 sites, or a 90-day range, the next step is a table of hourly totals
 kept up to date by the checks, so the dashboard never reads single checks.
+
+## 019. The dashboard is plain files served by the API, signed in with a token in memory (29 December 2026)
+
+**Decision.** The page is HTML, CSS and ES modules in `web/`, served at `/` by the API itself
+(Starlette's `StaticFiles`, already installed), with no build step and no packages. The access
+token lives in a JavaScript variable only. A reload signs in again through the refresh cookie,
+which scripts can't read. The page has a content security policy that runs only its own scripts;
+everything from the server is escaped before it goes into HTML. One module (`web/data.js`) reads
+either the live API or recorded files (`?demo`), so the rest of the page doesn't know which.
+**Why.** One origin means no CORS and lets the refresh cookie stay `SameSite=Strict`. A token in
+`localStorage` can be read by any script that gets injected; a variable can be too, but only
+while that page is open, and the policy plus escaping make injection hard in the first place.
+With no framework, nothing needs upgrading and the code is all there is to read. Recorded data
+gives screenshots and a public demo with no server running.
+**Cost.** No components or type checking: the page logic that matters (times, chart paths, what
+needs you) is kept in `web/lib.js` as plain functions, tested with Node's built-in runner. The
+font loads from Google Fonts, which sees the visitor's IP address; self-hosting it would remove
+that. A reload costs one refresh request.

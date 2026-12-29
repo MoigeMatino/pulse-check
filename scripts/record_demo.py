@@ -1,0 +1,275 @@
+"""Record the sample data the dashboard shows with ?demo.
+
+Plays 37 days of checks for five sample sites through PulseCheck's own code
+(record_check for incidents, alerts_for_incident for alerts) in an in-memory
+database, then saves what the dashboard API returns. So the demo shows real
+behaviour (incidents, flapping, alerts) for made-up sites, and needs no
+server.
+
+    python scripts/record_demo.py      (or: make demo-data)
+
+Writes web/demo/dashboards.json and web/demo/incidents.json. The same seed
+gives the same files.
+"""
+
+import json
+import math
+import os
+import random
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from uuid import UUID
+
+# Settings the app needs to import; nothing here connects to them.
+for key, value in {
+    "POSTGRES_DB": "demo", "POSTGRES_USER": "demo", "POSTGRES_PASSWORD": "demo",
+    "DB_HOST": "localhost", "DB_PORT": "5432", "SECRET_KEY": "demo",
+    "ENCRYPTION_ALGO": "HS256", "REDIS_URL": "",
+}.items():  # fmt: skip
+    os.environ.setdefault(key, value)
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from sqlalchemy import create_engine  # noqa: E402
+from sqlalchemy.pool import StaticPool  # noqa: E402
+from sqlmodel import Session, SQLModel, select  # noqa: E402
+
+from app.alerts import alerts_for_incident  # noqa: E402
+from app.api.v1.models import (  # noqa: E402
+    Incident,
+    IncidentKind,
+    SSLLog,
+    UptimeLog,
+    User,
+    Website,
+)
+from app.api.v1.routes.incidents import to_read  # noqa: E402
+from app.dashboard import build  # noqa: E402
+from app.incidents import record_check  # noqa: E402
+
+NOW = datetime(2026, 12, 29, 14, 13, tzinfo=timezone.utc)
+START = NOW - timedelta(days=37)
+EVERY = timedelta(minutes=5)
+OUT = Path(__file__).resolve().parent.parent / "web" / "demo"
+
+
+def at(day, hour, minute):
+    return datetime(2026, 12, day, hour, minute, tzinfo=timezone.utc)
+
+
+# Each site: typical response (ms), its spread, and when its checks fail.
+SITES = [
+    {
+        "name": "Shop",
+        "url": "https://shop.example",
+        "base": 180,
+        "spread": 60,
+        "expires": NOW + timedelta(days=81),
+        # Down since 14:01 today; a 25-minute outage on 26 December.
+        "down": [(at(29, 14, 0), NOW + EVERY), (at(26, 10, 0), at(26, 10, 25))],
+    },
+    {
+        "name": "Blog",
+        "url": "https://blog.example",
+        "base": 240,
+        "spread": 80,
+        "expires": NOW + timedelta(days=64),
+        # Flapping this afternoon: down, up, down, then back since 13:52.
+        "down": [(at(29, 13, 30), at(29, 13, 35)), (at(29, 13, 40), at(29, 13, 50))],
+    },
+    {
+        "name": "Docs",
+        "url": "https://docs.example",
+        "base": 95,
+        "spread": 30,
+        "expires": NOW + timedelta(days=12, hours=3),
+        "down": [],
+    },
+    {
+        "name": "API",
+        "url": "https://api.example",
+        "base": 130,
+        "spread": 50,
+        "expires": NOW + timedelta(days=203),
+        # A short outage on 22 December, and a certificate hiccup that day.
+        "down": [(at(22, 9, 40), at(22, 9, 55))],
+        "ssl_invalid": [at(22, 0, 0)],
+    },
+    {
+        "name": "Old site",
+        "url": "https://old.example",
+        "base": 300,
+        "spread": 90,
+        "expires": None,
+        "down": [],
+        "paused_from": at(2, 9, 0),
+    },
+]
+
+
+def response_time(rng, site, moment):
+    # Busier, slower afternoons; a little noise.
+    hour = moment.hour + moment.minute / 60
+    daily = 1 + 0.25 * math.sin((hour - 9) / 24 * 2 * math.pi)
+    return max(20, round(site["base"] * daily + rng.gauss(0, site["spread"] / 3)))
+
+
+MAIN_VIEWS = ("24h", "7d", "30d")
+
+
+def trim(dashboards):
+    """Keep the three main views whole, as the API answers them. The past days
+    and comparisons feed only the chart and its stats, so their per-site
+    series and recent checks are dropped: that keeps the file small."""
+    for key, view in dashboards.items():
+        if key in MAIN_VIEWS:
+            continue
+        for site in view["sites"]:
+            site["series"] = []
+            site["recent_checks"] = []
+    return dashboards
+
+
+def main():
+    rng = random.Random(29)
+    engine = create_engine("sqlite://", poolclass=StaticPool)
+    SQLModel.metadata.create_all(engine)
+
+    with Session(engine) as db:
+        user = User(email="demo@pulsecheck.example", password_hash="-")
+        db.add(user)
+        db.commit()
+        websites = []
+        for site in SITES:
+            website = Website(
+                user_id=user.id,
+                name=site["name"],
+                url=site["url"],
+                is_active="paused_from" not in site,
+                created_at=START,
+                ssl_expiry_date=site["expires"],
+            )
+            db.add(website)
+            websites.append((site, website))
+        db.commit()
+
+        def alert(incident, moment):
+            db.flush()
+            for notification in alerts_for_incident(db, incident, moment):
+                notification.created_at = moment
+                notification.status = "sent"
+                notification.sent_at = moment + timedelta(seconds=20)
+
+        moment = START.replace(minute=1, second=0)
+        while moment <= NOW:
+            for site, website in websites:
+                if moment >= site.get("paused_from", NOW + EVERY):
+                    continue
+                failing = any(a <= moment < b for a, b in site["down"])
+                ms = None if failing else response_time(rng, site, moment)
+                db.add(
+                    UptimeLog(
+                        website_id=website.id,
+                        timestamp=moment,
+                        is_up=not failing,
+                        response_time=ms,
+                        status_code=503 if failing else 200,
+                        error_message="Answered with HTTP 503" if failing else None,
+                    )
+                )
+                incident = record_check(
+                    db,
+                    website.id,
+                    IncidentKind.DOWN,
+                    ok=not failing,
+                    at=moment,
+                    error="Answered with HTTP 503" if failing else None,
+                    status_code=503 if failing else 200,
+                )
+                if incident:
+                    alert(incident, moment)
+                # Certificates are checked once a day, at midnight.
+                if moment.hour == 0 and moment.minute < 5 and site["expires"]:
+                    bad = moment.replace(minute=0) in site.get("ssl_invalid", [])
+                    error = "certificate has expired" if bad else None
+                    db.add(
+                        SSLLog(
+                            website_id=website.id,
+                            timestamp=moment,
+                            is_valid=not bad,
+                            error=error,
+                        )
+                    )
+                    ssl = record_check(
+                        db,
+                        website.id,
+                        IncidentKind.SSL,
+                        ok=not bad,
+                        at=moment,
+                        error=error,
+                    )
+                    if ssl:
+                        alert(ssl, moment)
+            db.commit()
+            moment += EVERY
+
+        sites = [w for _, w in websites]
+        for w in sites:
+            db.refresh(w)
+        dashboards = {}
+
+        def record(key, range_name, until):
+            dashboards[key] = build(db, sites, range_name, now=until)
+
+        for range_name, span in (("24h", 1), ("7d", 7), ("30d", 30)):
+            record(range_name, range_name, NOW)
+            record(
+                f"{range_name}-before",
+                range_name,
+                NOW - timedelta(days=7 if span == 1 else span),
+            )
+        midnight = NOW.replace(hour=0, minute=0)
+        for back in range(1, 13):
+            end = midnight - timedelta(days=back - 1)
+            record(f"24h-day-{back}", "24h", end)
+            record(f"24h-day-{back}-before", "24h", end - timedelta(days=7))
+
+        incidents = db.exec(
+            select(Incident, Website)
+            .join(Website, Website.id == Incident.website_id)
+            .order_by(Incident.resolved_at.is_not(None), Incident.started_at.desc())
+        ).all()
+        # to_read measures open incidents up to "now": pin it to the recording.
+        import app.api.v1.routes.incidents as incidents_route
+
+        class Recorded(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return NOW
+
+        incidents_route.datetime = Recorded
+        listed = [to_read(i, w, db).model_dump(mode="json") for i, w in incidents]
+
+    def encode(value):
+        if isinstance(value, datetime):
+            return value.isoformat()
+        if isinstance(value, UUID):
+            return str(value)
+        raise TypeError(type(value))
+
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / "dashboards.json").write_text(
+        json.dumps(trim(dashboards), default=encode, separators=(",", ":")) + "\n"
+    )
+    (OUT / "incidents.json").write_text(
+        json.dumps({"data": listed}, separators=(",", ":")) + "\n"
+    )
+    size = sum(p.stat().st_size for p in OUT.glob("*.json")) // 1024
+    print(
+        f"Recorded {len(dashboards)} dashboards and {len(listed)} incidents"
+        f" ({size} KB) in {OUT}"
+    )
+
+
+if __name__ == "__main__":
+    main()

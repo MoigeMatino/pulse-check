@@ -15,8 +15,8 @@ class NotificationType(str, Enum):
 
 class UserBase(BaseModel):
     email: EmailStr
-    slack_webhook: str | None
-    phone_number: str | None
+    slack_webhook: str | None = None  # optional settings: sign up without them
+    phone_number: str | None = None
 
 
 # Request and Response Schemas
@@ -113,6 +113,8 @@ class WebsiteBase(BaseModel):
 
 class WebsiteCreate(WebsiteBase):
     url: HttpUrl
+    # Always the signed-in user; accepted and ignored for older clients.
+    user_id: Optional[UUID] = None
 
 
 class WebsiteRead(WebsiteBase):
@@ -302,6 +304,7 @@ class DashboardSite(BaseModel):
     name: str
     url: str
     status: str  # down, recovering, waiting, up or paused
+    status_since: Optional[datetime]  # None while paused
     last_checked: Optional[datetime]
     last_error: Optional[str]
     checks: int
@@ -311,6 +314,7 @@ class DashboardSite(BaseModel):
     certificate: DashboardCertificate
     open_incidents: List[DashboardIncident]
     series: List[DashboardPoint]
+    recent_checks: List[bool]  # the latest checks, oldest first; True = good
 
 
 class DashboardSummary(BaseModel):
@@ -320,6 +324,7 @@ class DashboardSummary(BaseModel):
     uptime_percent: Optional[float]
     open_incidents: int
     certificates_needing_attention: int
+    series: List[DashboardPoint]  # all sites together
 
 
 class Dashboard(BaseModel):

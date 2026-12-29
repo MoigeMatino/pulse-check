@@ -1,9 +1,11 @@
 import logging
 import traceback
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import redis.asyncio as redis
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, FastAPI, Request
+from fastapi.staticfiles import StaticFiles
 from fastapi_limiter import FastAPILimiter
 
 from app.dependencies.settings import get_settings
@@ -78,6 +80,25 @@ async def lifespan(app: FastAPI):
         logger.warning("⚠️ Shutdown completed with errors (see above)")
 
 
+WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+
+# The dashboard page may run only its own scripts and talk only to this
+# server. Inline style attributes are allowed (the page sets colours per
+# site); inline scripts are not, which is what stops injected HTML running.
+PAGE_SECURITY_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'self'; script-src 'self'; connect-src 'self'; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src https://fonts.gstatic.com; img-src 'self' data:; "
+        "base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+    ),
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "same-origin",
+}
+# These keep FastAPI's own rules: the API docs load their scripts from a CDN.
+NOT_THE_PAGE = ("/api/", "/docs", "/redoc", "/openapi.json")
+
+
 def create_app(lifespan_manager) -> FastAPI:
     app = FastAPI(
         title="PulseCheck API",
@@ -95,6 +116,17 @@ def create_app(lifespan_manager) -> FastAPI:
     api_v1.include_router(notifications_router)
 
     app.include_router(api_v1)
+
+    @app.middleware("http")
+    async def secure_the_page(request: Request, call_next):
+        response = await call_next(request)
+        if not request.url.path.startswith(NOT_THE_PAGE):
+            response.headers.update(PAGE_SECURITY_HEADERS)
+        return response
+
+    # The dashboard page, at /. Mounted last, so every API route wins.
+    if WEB_DIR.is_dir():
+        app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")
 
     return app
 
