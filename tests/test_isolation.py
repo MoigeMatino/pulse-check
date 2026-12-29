@@ -6,8 +6,9 @@ are the guarantee: Bob tries every website route with Alice's website id and
 must get 404, the same answer as for an id that doesn't exist, so he can't
 even learn that it exists.
 
-A new route with {website_id} in its path must be added to ROUTES below;
-test_every_website_route_is_covered fails until it is.
+A new route that takes a website id, in its path or as a website_id query
+parameter, must be added to ROUTES below; test_every_website_route_is_covered
+fails until it is.
 """
 
 from datetime import datetime, timezone
@@ -31,6 +32,7 @@ ROUTES = [
     ("GET", "/websites/{id}/ssl-logs", None),
     ("POST", "/websites/{id}/ssl-checks", None),
     ("GET", "/websites/{id}/incidents", None),
+    ("GET", "/dashboard?website_id={id}", None),
 ]
 
 
@@ -93,9 +95,15 @@ def test_another_users_website_looks_like_it_does_not_exist(
 def test_every_website_route_is_covered():
     covered = {(method, path) for method, path, _ in ROUTES}
     for route in app.routes:
-        if "{website_id}" not in getattr(route, "path", ""):
+        path = getattr(route, "path", "").removeprefix("/api/v1")
+        dependant = getattr(route, "dependant", None)
+        query = {p.name for p in dependant.query_params} if dependant else set()
+        if "{website_id}" in path:
+            path = path.replace("{website_id}", "{id}")
+        elif "website_id" in query:
+            path += "?website_id={id}"
+        else:
             continue
-        path = route.path.removeprefix("/api/v1").replace("{website_id}", "{id}")
         for method in route.methods:
             assert (method, path) in covered, f"add {method} {path} to ROUTES"
 
@@ -105,6 +113,7 @@ def test_lists_and_search_show_only_your_websites(client, alice_site, bob):
     found = client.get("/websites/search", params={"q": "shop"}, headers=bob)
     assert found.json()["data"] == []
     assert client.get("/incidents", headers=bob).json()["data"] == []
+    assert client.get("/dashboard", headers=bob).json()["sites"] == []
 
 
 # --- The same URL, different users -------------------------------------------

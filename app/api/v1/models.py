@@ -5,7 +5,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import DateTime
 from sqlalchemy import Enum as SAEnum
-from sqlalchemy import UniqueConstraint
+from sqlalchemy import Index, UniqueConstraint
 from sqlmodel import Field, Relationship, SQLModel
 
 
@@ -93,8 +93,11 @@ class NotificationPreference(SQLModel, table=True):
 
 
 class UptimeLog(SQLModel, table=True):
+    # The dashboard reads "this site's checks in this time range".
+    __table_args__ = (
+        Index("ix_uptimelog_website_id_timestamp", "website_id", "timestamp"),
+    )
     id: int | None = Field(default=None, primary_key=True)
-    # TODO: add index to website_id and timestamp
     website_id: UUID = Field(..., foreign_key="website.id", ondelete="CASCADE")
     timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     is_up: bool

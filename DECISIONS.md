@@ -199,3 +199,23 @@ SQLite ignoring foreign keys (014).
 Likewise, a test that queues a background task now fails unless it replaces that task. One test had
 been queueing to a real Redis server on the developer's machine; CI, with no Redis, caught it.
 **Cost.** None found: every test passed unchanged once the bug was fixed.
+
+## 018. The database does the dashboard's counting (29 December 2026)
+
+**Decision.** `GET /dashboard` asks the database for one row per site per chart bucket (checks,
+failures, average and slowest response) and, on Postgres, for the percentiles. Python only
+arranges the results. Where Postgres and SQLite differ (bucket arithmetic, and percentiles, which
+SQLite lacks), the difference is kept in one function each. The Postgres side was checked against
+a plain-Python version on generated data, with identical results (a one-off run, not in CI).
+**Why.** The first version fetched every check and counted in Python. Timed on Postgres with 10
+sites and 30 days of checks (86,400 rows):
+- 30 days took 9 seconds;
+- reading only the needed columns brought that to 4;
+- counting in the database, 1.2;
+- percentiles in the database, 0.43, with identical results at every step.
+
+A profile showed where the time went: turning 86,000 rows into Python objects, mostly parsing each
+row's website id.
+**Cost.** Two code paths, of which the tests run only the SQLite one. The Postgres one was checked once
+by hand; a CI job with a Postgres service would keep checking it. At about 100 sites, or a 90-day range, the next step is a table of hourly totals
+kept up to date by the checks, so the dashboard never reads single checks.
