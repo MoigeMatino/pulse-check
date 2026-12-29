@@ -14,7 +14,11 @@ celery_app = Celery(
     backend=RESULT_BACKEND,
     # The modules that define tasks. Listing the package alone (app.tasks)
     # registers nothing, because its __init__ imports none of them.
-    include=["app.tasks.ssl_checker", "app.tasks.uptime_monitor"],
+    include=[
+        "app.tasks.ssl_checker",
+        "app.tasks.uptime_monitor",
+        "app.tasks.notifier",
+    ],
 )
 
 celery_app.conf.update(

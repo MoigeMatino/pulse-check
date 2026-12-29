@@ -24,6 +24,18 @@ incident carries on and counts the bounces. Alerts, the dashboard and explanatio
 incidents, so an hour's outage is one story, not twelve messages. An invalid certificate is an
 incident too, resolved by the next valid one.
 
+## Alerts: telling you, once
+
+Each incident leads to at most a few messages, by email and, if you connect it, Slack:
+- **"down",** once the site has been down for your threshold (5 minutes by default);
+- **"back up",** when the incident is over (the site stayed up for 30 minutes);
+- **for certificates,** "not valid" at once, and reminders 30, 7 and 1 day before expiry.
+
+Every message is saved with a key the database keeps unique, so nothing is sent twice. It's saved
+in the same step as the check that caused it, and sent just after. If something dies in between,
+the scheduler finds it and sends it a few minutes later. In development, Mailpit catches the emails
+so you can read them in a browser.
+
 ## The parts
 
 - **The API (FastAPI).** Where you sign up, log in, add websites and read their history. Every route
@@ -77,6 +89,10 @@ test passes and the marker must come off. That keeps the list of what's broken h
   don't all arrive at once.
 - **Incident:** a period when something was wrong with a site, from start to confirmed recovery.
 - **Flapping window:** how long a site must stay up before an outage counts as over (30 minutes).
+- **Threshold:** how long a site must be down before you're alerted (5 minutes by default).
+- **Webhook:** a private address an app gives you to post messages into it, here a Slack channel.
+- **Outbox pattern:** saving "this must be sent" in the database with the change that caused it,
+  then sending, and re-sending anything left unsent. Nothing is lost if a process dies in between.
 - **Multitenancy:** many customers (tenants) sharing one system without seeing each other's data.
 - **SSRF (server-side request forgery):** tricking a server into fetching something for you,
   usually inside its own network.

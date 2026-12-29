@@ -13,6 +13,16 @@ class Settings(BaseSettings):
     # which is what the tests and local runs without Docker want.
     redis_url: str | None = None
 
+    # Email alerts over SMTP, with any provider (SES, Mailgun, Gmail...). In
+    # Docker Compose, Mailpit catches them: http://localhost:8025. Without
+    # SMTP_HOST, email alerts are recorded as failed with the reason.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: str | None = None
+    smtp_starttls: bool = True
+    smtp_from: str = "PulseCheck <alerts@pulsecheck.local>"
+
     # Read from the repository root; Docker Compose passes the same values as
     # environment variables, which take precedence.
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

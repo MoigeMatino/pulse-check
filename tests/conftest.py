@@ -45,9 +45,33 @@ def fake_dns(monkeypatch):
     return table
 
 
+@pytest.fixture(autouse=True)
+def no_real_queue(monkeypatch):
+    """Tests never reach a queue server: queueing a task fails the test,
+    unless the test replaces that task's .delay itself."""
+
+    def refuse(task, *args, **kwargs):
+        raise AssertionError(f"A test tried to queue {task.name}; patch its .delay")
+
+    monkeypatch.setattr("celery.app.task.Task.apply_async", refuse)
+
+
+@pytest.fixture(autouse=True)
+def queued_sends(monkeypatch):
+    """Nothing reaches a real queue: notification ids that would have been
+    queued for sending are collected here instead."""
+    ids: list[int] = []
+    monkeypatch.setattr(
+        "app.tasks.notifier.send_notification.delay", lambda id_: ids.append(id_)
+    )
+    return ids
+
+
 # The Celery tasks open their own sessions with SessionLocal, which points at
 # Postgres. Tests point them at the same in-memory database as everything else.
-TestSessionLocal = sessionmaker(bind=engine, class_=Session, expire_on_commit=False)
+# Same as production: objects expire on commit, so code that reads them after
+# its session has closed fails here too.
+TestSessionLocal = sessionmaker(bind=engine, class_=Session)
 
 
 @pytest.fixture(scope="function")
@@ -55,6 +79,7 @@ def test_db(monkeypatch):
     SQLModel.metadata.create_all(engine)
     monkeypatch.setattr("app.tasks.ssl_checker.SessionLocal", TestSessionLocal)
     monkeypatch.setattr("app.tasks.uptime_monitor.SessionLocal", TestSessionLocal)
+    monkeypatch.setattr("app.tasks.notifier.SessionLocal", TestSessionLocal)
     session = Session(engine)
     try:
         yield session

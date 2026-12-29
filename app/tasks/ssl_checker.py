@@ -9,10 +9,12 @@ from uuid import UUID
 from cryptography import x509
 from sqlmodel import select
 
+from app.alerts import alerts_for_incident, expiry_reminders
 from app.api.v1.models import AdHocSSLLog, IncidentKind, SSLLog, Website
 from app.core.worker import celery_app
 from app.dependencies.db import SessionLocal
 from app.incidents import record_check
+from app.tasks.notifier import dispatch, ids_of
 from app.utils.generic import validate_url
 from app.utils.network import public_addresses
 
@@ -55,15 +57,17 @@ def _save(
     issuer: Optional[str] = None,
     error: Optional[str] = None,
 ) -> None:
-    """Record one check: in SSLLog for a saved website, AdHocSSLLog otherwise."""
+    """Record one check: in SSLLog for a saved website, AdHocSSLLog otherwise.
+    For a saved website, also move its incident along and queue any alert."""
     fields = dict(
         valid_until=valid_until, issuer=issuer, is_valid=is_valid, error=error
     )
+    queued, queued_ids = [], []
     with SessionLocal() as db:
         if website_id:
             checked_at = datetime.now(timezone.utc)
             db.add(SSLLog(website_id=website_id, timestamp=checked_at, **fields))
-            record_check(
+            incident = record_check(
                 db,
                 website_id,
                 IncidentKind.SSL,
@@ -77,9 +81,16 @@ def _save(
                 if valid_until:
                     website.ssl_expiry_date = valid_until
                 db.add(website)
+            if incident:
+                db.flush()  # gives a new incident its id
+                queued += alerts_for_incident(db, incident, checked_at)
+            if website and is_valid and valid_until:
+                queued += expiry_reminders(db, website, valid_until, issuer, checked_at)
         else:
             db.add(AdHocSSLLog(url=url, api_key_id=api_key_id, **fields))
+        queued_ids = ids_of(queued, db)
         db.commit()
+    dispatch(queued_ids)
 
 
 @celery_app.task

@@ -132,9 +132,9 @@ def test_downtime_and_ssl_incidents_are_separate(test_db, website):
 def test_a_site_no_longer_checked_does_not_stay_recovering(test_db, website):
     [incident] = run_checks(test_db, website, [DOWN, UP])
 
-    assert resolve_quiet_incidents(test_db, START + timedelta(minutes=10)) == 0
+    assert resolve_quiet_incidents(test_db, START + timedelta(minutes=10)) == []
     later = START + timedelta(minutes=5) + FLAPPING_WINDOW
-    assert resolve_quiet_incidents(test_db, later) == 1
+    assert resolve_quiet_incidents(test_db, later) == [incident]
     test_db.commit()
     test_db.refresh(incident)
     assert state_of(incident) == "resolved"

@@ -11,4 +11,5 @@ learned.
 | 03 | [Fix login](03-fix-auth.md) | merged (#127) |
 | 04 | [Keep users apart](04-keep-users-apart.md) | merged (#128) |
 | 05 | [Redis as the only queue](05-redis-broker.md) | merged (#129) |
-| 06 | [Incidents](06-incidents.md) | in review |
+| 06 | [Incidents](06-incidents.md) | merged (#132) |
+| 07 | [Alerts by email and Slack](07-alerts.md) | in review |

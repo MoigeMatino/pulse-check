@@ -3,7 +3,9 @@ from enum import Enum
 from typing import List, Optional
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, UniqueConstraint
+from sqlalchemy import DateTime
+from sqlalchemy import Enum as SAEnum
+from sqlalchemy import UniqueConstraint
 from sqlmodel import Field, Relationship, SQLModel
 
 
@@ -70,9 +72,20 @@ class Website(SQLModel, table=True):
 
 
 class NotificationPreference(SQLModel, table=True):
+    """A user's settings for one channel. No row means the defaults:
+    email on, Slack on once a webhook is set, 5 minutes' threshold."""
+
     id: int | None = Field(default=None, primary_key=True)
     user_id: UUID = Field(..., foreign_key="user.id")
-    notification_type: NotificationType
+    # The Postgres enum holds the values ("email"); SQLAlchemy would otherwise
+    # write the names ("EMAIL").
+    notification_type: NotificationType = Field(
+        sa_type=SAEnum(
+            NotificationType,
+            name="notificationtype",
+            values_callable=lambda kinds: [k.value for k in kinds],
+        )
+    )
     is_enabled: bool = Field(default=True)
     threshold_minutes: int = Field(default=5)  # alert after X minutes of downtime
 
@@ -133,6 +146,36 @@ class Incident(SQLModel, table=True):
     failed_checks: int = 1
     last_error: str | None = None
     last_status_code: int | None = None
+
+
+class Notification(SQLModel, table=True):
+    """One message to one channel: an alert, a recovery, or a reminder.
+
+    dedupe_key is unique, so the same message can never be queued twice,
+    whatever retries or overlapping checks happen. See app/alerts.py.
+    """
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: UUID = Field(..., foreign_key="user.id", index=True)
+    website_id: UUID = Field(
+        ..., foreign_key="website.id", index=True, ondelete="CASCADE"
+    )
+    incident_id: int | None = Field(
+        default=None, foreign_key="incident.id", index=True, ondelete="CASCADE"
+    )
+    channel: str = Field(max_length=16)  # "email" or "slack"
+    kind: str = Field(max_length=32)  # e.g. "down", "back_up", "ssl_expiring"
+    dedupe_key: str = Field(max_length=255, unique=True)
+    subject: str
+    body: str
+    status: str = Field(default="pending", max_length=16)  # pending, sent, failed
+    attempts: int = 0
+    error: str | None = None
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc),
+        sa_type=DateTime(timezone=True),
+    )
+    sent_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
 
 
 class RefreshToken(SQLModel, table=True):

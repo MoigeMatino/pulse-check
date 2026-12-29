@@ -11,11 +11,13 @@ from ping3 import ping
 from sqlalchemy.exc import OperationalError
 from sqlmodel import select
 
+from app.alerts import alerts_for_incident
 from app.api.v1.models import IncidentKind, UptimeLog, Website
 from app.core.worker import celery_app
 from app.dependencies.db import SessionLocal
 from app.exceptions.ssl import InvalidURLException
 from app.incidents import record_check, resolve_quiet_incidents
+from app.tasks.notifier import dispatch, ids_of, stuck_notifications
 from app.utils.generic import validate_url
 from app.utils.network import BlockedAddressError, public_addresses
 
@@ -53,8 +55,15 @@ def schedule_uptime_checks(self):
             websites = db.exec(statement).all()
             resolved = resolve_quiet_incidents(db, now)
             if resolved:
+                queued = [n for i in resolved for n in alerts_for_incident(db, i, now)]
+                queued_ids = ids_of(queued, db)
                 db.commit()
-                logger.info(f"Resolved {resolved} incidents no longer being checked.")
+                dispatch(queued_ids)
+                logger.info(f"Resolved {len(resolved)} incidents no longer checked.")
+            stuck = stuck_notifications(db, now)
+            if stuck:
+                logger.warning(f"Sending {len(stuck)} notifications left unqueued.")
+                dispatch(stuck)
             if not websites:
                 logger.info("No websites due for uptime check.")
                 return 0
@@ -166,7 +175,7 @@ def check_website_uptime(self, url: str, website_id: str, check_type: str = "htt
         with SessionLocal() as db:
             checked_at = datetime.now(timezone.utc)
             db.add(UptimeLog(website_id=website_uuid, timestamp=checked_at, **result))
-            record_check(
+            incident = record_check(
                 db,
                 website_uuid,
                 IncidentKind.DOWN,
@@ -175,7 +184,13 @@ def check_website_uptime(self, url: str, website_id: str, check_type: str = "htt
                 error=result["error_message"],
                 status_code=result["status_code"],
             )
+            queued = []
+            if incident:
+                db.flush()  # gives a new incident its id
+                queued = alerts_for_incident(db, incident, checked_at)
+            queued_ids = ids_of(queued, db)
             db.commit()
+        dispatch(queued_ids)
     except OperationalError as e:
         delay = backoff(self.request.retries)
         logger.error(f"Database error saving uptime log for {url}: {e}")
