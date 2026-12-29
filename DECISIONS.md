@@ -143,3 +143,55 @@ CASCADE`). Tests enforce foreign keys on SQLite, as Postgres always does.
 **Why.** Postgres refused to delete any website that had been checked, so deleting worked only in
 the tests, where SQLite ignored foreign keys. History without its website can't be shown or used.
 **Cost.** Deleting is final. Pausing a website (`is_active`) keeps its history.
+
+## 015. When alerts go out, and never twice (29 December 2026)
+
+**Decision.**
+- A downtime incident alerts once it has lasted the user's threshold (5 minutes by default).
+- "Back up" goes out when the incident is resolved, and only if "down" went out.
+- An invalid certificate alerts at once; "valid again" follows only if that alert went out.
+- Expiry reminders go at the website's warning threshold (30 days), 7 days and 1 day. Only the
+  nearest mark reached is sent, once per certificate.
+- Every message has a `dedupe_key`, unique in the database.
+- Email is on by default. Slack is on once the user sets a webhook, which must be on
+  `hooks.slack.com`.
+
+**Why.**
+- One failed check is often a blip, so it shouldn't wake anyone.
+- One problem gets one "down" and one "back up", however much it flaps.
+- The unique key turns "never send twice" from a hope into a database rule that retries, a
+  flapping site or overlapping checks can't break.
+- Slack's host is fixed so the server can't be made to post anywhere else.
+
+**Cost.**
+- A 5-minute outage is reported up to 5 minutes late.
+- Someone who wants every blip must lower the threshold, down to 1 minute.
+
+## 016. Save alerts with the check; send after; sweep what was missed (29 December 2026)
+
+**Decision.**
+- A check saves its log, its incident and any notification in one transaction.
+- The notification is handed to the queue only after the commit.
+- The scheduler re-queues any notification still unqueued after 5 minutes.
+- Sending retries with backoff. A missing setup (no SMTP, no webhook) fails at once, with the
+  reason saved.
+
+**Why.**
+- Sending inside the transaction could email about a check that then failed to save.
+- Sending after it could lose the alert if the process dies in between. The sweep closes that gap:
+  the database is the record of what must be sent (the "outbox" pattern).
+- The end-to-end run hit exactly this. A crash between commit and queue left an alert pending, and
+  the sweep sent it.
+
+**Cost.**
+- A notification that waits in a busy queue for more than 5 minutes can be queued twice. The send
+  task skips anything already sent, so a double send needs two workers at the same moment.
+
+## 017. Test sessions behave like production's (29 December 2026)
+
+**Decision.** The test database session expires objects on commit, as production's does.
+**Why.** The tests had `expire_on_commit=False`, which kept objects readable after their session
+closed. So a bug that crashed every alert in production passed every test. The first
+end-to-end run found it. It's the second time a forgiving test setup hid a bug; the first was
+SQLite ignoring foreign keys (014).
+**Cost.** None found: every test passed unchanged once the bug was fixed.

@@ -3,8 +3,8 @@
 > **Status, 29 December 2026: being revamped.** The API, login and the checks work: uptime checks
 > run every 5 minutes and certificates are checked daily, with every result saved. Each user's
 > websites are kept apart, and checks refuse private addresses. Redis is the only queue, and the
-> whole stack has been run end to end. Failed checks are grouped into incidents. Next: alerts by
-> email and Slack, then a dashboard. The plan is in
+> whole stack has been run end to end. Failed checks are grouped into incidents, which alert by
+> email and Slack. Next: a dashboard. The plan is in
 > [docs/build-log/00-revamp-plan.md](docs/build-log/00-revamp-plan.md).
 
 ## Contents
@@ -36,10 +36,12 @@ PulseCheck aims to help businesses and individuals maintain their online presenc
 3. **Incidents**:
    - Groups failed checks into one incident per problem, from the first failure until the site has
      stayed up for 30 minutes (the flapping window), so a site bouncing up and down is one incident.
-4. **Real-Time Alerts** (In Progress):
-   - Sends notifications via SMS, email, and Slack for detected issues.
-5. **Customizable Alerts** (Planned):
-   - Set alert thresholds and notification preferences.
+4. **Alerts**:
+   - Email and Slack: one "down" message once a site has been down for your threshold (5 minutes
+     by default), one "back up" when it has recovered for good, and certificate reminders 30, 7
+     and 1 day before expiry. Never the same message twice. SMS is planned.
+5. **Alert preferences**:
+   - Switch email or Slack on or off and set how long to wait, with `/notification-preferences`.
 6. **Dashboard** (Planned):
    - View status history, SSL expiry dates, and alerts.
 
@@ -150,6 +152,8 @@ Not built yet: alerts (email, Slack, SMS), incidents, and the dashboard.
    ```
    The migration that makes URLs unique per user stops, and lists them, if a user has the same site
    twice in different spellings. It never deletes data: remove the duplicates, then run it again.
+6. See the alert emails: Mailpit catches every email sent in development, at
+   http://localhost:8025. For real email, set `SMTP_*` in `.env` to your provider's settings.
 
 ### Usage
 Every route is under `/api/v1`. Interactive docs are at http://localhost:8000/docs.
