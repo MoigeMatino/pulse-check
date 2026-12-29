@@ -34,3 +34,19 @@ def test_validate_url_invalid_scheme():
     except Exception as e:
         assert isinstance(e, InvalidURLException)
         assert str(e) == "URL must use http or https scheme"
+
+
+def test_database_url_includes_the_port():
+    from app.core.config import Settings
+    from app.dependencies.db import database_url
+
+    settings = Settings(
+        postgres_db="pulse",
+        postgres_user="me",
+        postgres_password="pw",
+        db_host="db",
+        db_port="5433",
+        secret_key="x",
+        encryption_algo="HS256",
+    )
+    assert database_url(settings) == "postgresql://me:pw@db:5433/pulse"

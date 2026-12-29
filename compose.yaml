@@ -12,8 +12,6 @@ services:
     depends_on:
       db:
         condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
       redis:
         condition: service_healthy
 
@@ -23,7 +21,9 @@ services:
 
 
   db:
-    image: postgres
+    # Pinned: "postgres" alone now means 18, which refuses this volume layout
+    # (data mounted at /var/lib/postgresql/data). 17 matches existing volumes.
+    image: postgres:17
     container_name: db
     restart: always
     user: postgres
@@ -42,29 +42,11 @@ services:
       retries: 5
 
 
-  rabbitmq:
-    image: rabbitmq:3-management
-    container_name: rabbitmq
-    hostname: rabbitmq
-    user: rabbitmq
-    ports:
-      - "5672:5672"
-      - "15672:15672"  # Management UI
-    env_file:
-      - .env
-    healthcheck:
-      test: [ "CMD", "rabbitmqctl", "status" ]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-
   redis:
     image: redis:alpine
     container_name: redis
     hostname: redis
-    ports:
-      - "6379:6379"
+    # No ports: only the other containers need Redis, and it has no password.
     healthcheck:
       test: [ "CMD", "redis-cli", "ping" ]
       interval: 10s
@@ -78,7 +60,7 @@ services:
     command: celery -A app.core.worker.celery_app worker --loglevel=info
     hostname: celery_worker
     depends_on:
-      rabbitmq:
+      redis:
         condition: service_healthy
       db:
         condition: service_healthy
@@ -94,9 +76,10 @@ services:
     env_file:
       - .env
     depends_on:
-      - rabbitmq
-      - redis
-      - db
+      redis:
+        condition: service_healthy
+      db:
+        condition: service_healthy
     user: appuser
     volumes:
       - celery-beat-data:/var/run/celery  # Persist the schedule file

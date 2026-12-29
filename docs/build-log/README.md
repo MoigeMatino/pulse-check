@@ -9,4 +9,5 @@ learned.
 | 01 | [An honest baseline](01-honest-baseline.md) | merged (#121) |
 | 02 | [Make the checks work](02-make-the-checks-work.md) | merged (#126) |
 | 03 | [Fix login](03-fix-auth.md) | merged (#127) |
-| 04 | [Keep users apart](04-keep-users-apart.md) | in review |
+| 04 | [Keep users apart](04-keep-users-apart.md) | merged (#128) |
+| 05 | [Redis as the only queue](05-redis-broker.md) | in review |

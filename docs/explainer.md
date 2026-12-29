@@ -22,8 +22,9 @@ it getting slower, when does the certificate need renewing.
 - **The database (Postgres).** Users, websites, and one row per check: `UptimeLog`, `SSLLog`, and
   `AdHocSSLLog` for one-off checks of sites that aren't saved.
 - **The worker (Celery).** Runs the checks in the background, so the API stays fast. A scheduler
-  (Celery beat) decides when; a message broker (RabbitMQ today, Redis after M1) carries the jobs.
-- **Redis.** Counts requests for rate limiting on the public one-off SSL check.
+  (Celery beat) decides when; Redis carries the jobs from the scheduler to the workers (it is the "broker").
+- **Redis.** Carries the background jobs, keeps their results, and counts requests for rate
+  limiting on the public one-off SSL check.
 
 ## Keeping users apart
 

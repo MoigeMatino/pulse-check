@@ -3,6 +3,8 @@ import os
 from celery import Celery
 from celery.schedules import crontab
 
+# Redis carries the jobs (broker) and keeps their results (backend); RabbitMQ
+# was dropped to run one service fewer (decision 011).
 BROKER_URL = os.getenv("CELERY_BROKER_URL")
 RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND")
 

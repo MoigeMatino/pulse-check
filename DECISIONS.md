@@ -101,3 +101,22 @@ the vetted address; worth doing before any feature that returns page content.
 same site twice in different spellings, instead of choosing one to delete.
 **Why.** Which copy to keep, with its history, is the owner's call, not a migration's.
 **Cost.** Someone has to fix the data by hand before upgrading, if this ever happens.
+
+## 011. Redis is the only queue; RabbitMQ is gone (29 December 2026)
+
+**Decision.** Celery uses Redis as its broker and result backend, on separate database numbers (0
+rate limiting, 1 queue, 2 results). RabbitMQ is removed from Compose.
+**Why.** Redis was already there for rate limiting. One service fewer to run, configure, secure and
+pay for when hosted. At PulseCheck's volume (a check per site every 5 minutes), RabbitMQ's
+strengths (complex routing, stronger delivery guarantees) aren't needed.
+**Cost.** With Redis, a task a worker took but never finished (the worker was killed) is only
+redelivered after the visibility timeout (an hour by default). For a check that runs again in 5
+minutes anyway, that's fine.
+
+## 012. Pin Postgres 17 in Compose (29 December 2026)
+
+**Decision.** `image: postgres:17`, not `image: postgres`.
+**Why.** The unpinned image became Postgres 18, which refuses to start with data mounted at
+`/var/lib/postgresql/data`, so the stack no longer started on a fresh machine. 17 was current when
+the existing volumes were created, so it keeps them usable.
+**Cost.** Moving to 18 later needs a planned upgrade (`pg_upgrade`, new mount point).

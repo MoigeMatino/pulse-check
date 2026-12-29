@@ -2,8 +2,8 @@
 
 > **Status, 29 December 2026: being revamped.** The API, login and the checks work: uptime checks
 > run every 5 minutes and certificates are checked daily, with every result saved. Each user's
-> websites are kept apart, and checks refuse private addresses. Next: Redis as the only queue, then
-> alerts, then a dashboard. The plan is in
+> websites are kept apart, and checks refuse private addresses. Redis is the only queue, and the
+> whole stack has been run end to end. Next: alerts, then a dashboard. The plan is in
 > [docs/build-log/00-revamp-plan.md](docs/build-log/00-revamp-plan.md).
 
 ## Contents
@@ -42,7 +42,7 @@ PulseCheck aims to help businesses and individuals maintain their online presenc
 ## Technology Stack
 - **Backend**: FastAPI (Python 3.10, as in the Dockerfile)
 - **Database**: PostgreSQL (SQLite for testing)
-- **Task Queue**: Celery with RabbitMQ
+- **Task Queue**: Celery with Redis (also used for rate limiting)
 - **SSL Checking**: Python `socket` and `ssl` libraries
 - **Notifications**: Twilio (SMS), Amazon SES (email), Slack SDK
 - **Frontend**: planned: a dashboard in plain HTML and JavaScript, served by the API
@@ -52,7 +52,7 @@ PulseCheck aims to help businesses and individuals maintain their online presenc
 PulseCheck uses a modular architecture to ensure scalability and reliability:
 
 - **Monitoring Service**: Uses `socket` to check SSL status and logs results in PostgreSQL.
-- **Task Scheduler**: Celery runs periodic SSL checks daily at midnight, managed via RabbitMQ for queuing.
+- **Task Scheduler**: Celery beat queues uptime checks every 5 minutes and SSL checks daily at midnight, through Redis.
 - **API Layer**: FastAPI exposes endpoints for SSL checks and log retrieval.
 - **Database**: Stores website data and SSL logs (e.g., `SSLLog` table).
 - **Notification Service** (Planned): Integrates with Twilio, SES, and Slack for alerts.
@@ -67,7 +67,7 @@ graph TD
     subgraph Backend
         B -->|Periodic Tasks| C[Celery Worker]
         B -->|Database Ops| D[PostgreSQL]
-        C -->|Task Queue| E[RabbitMQ]
+        C -->|Task Queue| E[Redis]
     end
 
     subgraph Monitoring
@@ -97,7 +97,7 @@ graph TD
 
 ### Flow
 1. Users register websites via the API (planned UI).
-2. Celery schedules daily SSL checks at midnight using RabbitMQ.
+2. Celery beat schedules uptime checks every 5 minutes and SSL checks daily at midnight, through Redis.
 3. SSL status is checked with `socket`, logged in `SSLLog` model, and triggers notifications if needed.
 4. API retrieves logs with pagination and filtering.
 
@@ -119,8 +119,7 @@ Not built yet: alerts (email, Slack, SMS), incidents, and the dashboard.
 ## Getting Started
 ### Prerequisites
 - Docker and Docker Compose
-- Python 3.11+
-- RabbitMQ Message broker for Celery tasks (e.g., via `docker run -d -p 5672:5672 rabbitmq:3`)
+- Python 3.10 (only to run the tests outside Docker)
 - PostgreSQL Production database, with the `uuid-ossp` extension enabled for UUID generation (required for schema)
 
 ### Installation
