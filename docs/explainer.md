@@ -29,8 +29,9 @@ it getting slower, when does the certificate need renewing.
 
 You log in with email and password and get two things: a short-lived **access token** (30 minutes)
 that you send with each request, and a **refresh token** (7 days) kept in a cookie that only the
-browser can see, used to get a new access token without logging in again. Scripts use an **API key**
-instead.
+browser can see, used to get a new access token without logging in again. The database keeps only a
+fingerprint (a SHA-256 hash) of each refresh token, so a leaked database can't be used to log in.
+Logging out deletes it. Scripts use an **API key** instead.
 
 ## How we know it works
 

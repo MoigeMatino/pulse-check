@@ -1,8 +1,8 @@
 # PulseCheck - Uptime Monitoring and SSL Management System
 
 > **Status, 29 December 2026: being revamped.** The API, login and the checks work: uptime checks
-> run every 5 minutes and certificates are checked daily, with every result saved. Next: fixes to
-> login and to how users are kept apart, then alerts, then a dashboard. The plan is in
+> run every 5 minutes and certificates are checked daily, with every result saved. Next: keeping
+> users apart and refusing internal addresses, then alerts, then a dashboard. The plan is in
 > [docs/build-log/00-revamp-plan.md](docs/build-log/00-revamp-plan.md).
 
 ## Contents
@@ -108,9 +108,8 @@ How a check decides: an HTTP check follows redirects and counts any final answer
 A timeout is retried, with backoff, before the site is recorded as down. Certificates are read
 with a 10-second timeout, and an untrusted certificate is recorded as invalid with the reason.
 
-Known bugs still open (build log 00): refresh tokens work for one user at most, `/user/me` isn't
-registered, URLs are unique across all users instead of per user, and checks can reach internal
-addresses.
+Known bugs still open (build log 00): URLs are unique across all users instead of per user, and
+checks can reach internal addresses.
 
 Not built yet: alerts (email, Slack, SMS), incidents, and the dashboard.
 
