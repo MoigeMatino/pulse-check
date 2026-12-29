@@ -1,127 +1,117 @@
 import logging
 import socket
 import ssl
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
+from urllib.parse import urlparse
 from uuid import UUID
 
 from cryptography import x509
-from cryptography.hazmat.backends import default_backend
 from sqlmodel import select
 
 from app.api.v1.models import AdHocSSLLog, SSLLog, Website
-from app.api.v1.schemas import SSLStatusResponse
 from app.core.worker import celery_app
 from app.dependencies.db import SessionLocal
 from app.utils.generic import validate_url
 
 logger = logging.getLogger(__name__)
 
+# How long to wait for the connection and the TLS handshake. Without a limit,
+# one host that never answers would hold a worker forever.
+SSL_TIMEOUT_SECONDS = 10
+DEFAULT_WARNING_DAYS = 30
+
+
+def read_certificate(url: str) -> tuple[datetime, str]:
+    """Open a TLS connection to the URL's host and return (expiry, issuer).
+
+    Raises on any failure, including a certificate the system does not trust
+    (expired, self-signed, wrong host name): those are exactly what we report.
+    """
+    validate_url(url)
+    parsed = urlparse(url)
+    host, port = parsed.hostname, parsed.port or 443
+    context = ssl.create_default_context()
+    with socket.create_connection((host, port), timeout=SSL_TIMEOUT_SECONDS) as sock:
+        with context.wrap_socket(sock, server_hostname=host) as tls:
+            der = tls.getpeercert(binary_form=True)
+    cert = x509.load_der_x509_certificate(der)
+    issuer = cert.issuer.get_attributes_for_oid(x509.NameOID.COMMON_NAME)[0].value
+    return cert.not_valid_after_utc, issuer
+
+
+def _save(
+    url: str,
+    website_id: Optional[UUID],
+    api_key_id: Optional[UUID],
+    *,
+    is_valid: bool,
+    valid_until: Optional[datetime] = None,
+    issuer: Optional[str] = None,
+    error: Optional[str] = None,
+) -> None:
+    """Record one check: in SSLLog for a saved website, AdHocSSLLog otherwise."""
+    fields = dict(
+        valid_until=valid_until, issuer=issuer, is_valid=is_valid, error=error
+    )
+    with SessionLocal() as db:
+        if website_id:
+            db.add(SSLLog(website_id=website_id, **fields))
+            website = db.get(Website, website_id)
+            if website:
+                website.ssl_last_checked = datetime.now(timezone.utc)
+                if valid_until:
+                    website.ssl_expiry_date = valid_until
+                db.add(website)
+        else:
+            db.add(AdHocSSLLog(url=url, api_key_id=api_key_id, **fields))
+        db.commit()
+
 
 @celery_app.task
 def check_ssl_status_task(
     url: str, website_id: Optional[str] = None, api_key_id: Optional[str] = None
-) -> SSLStatusResponse:
+) -> dict:
     """
-    Celery task to check SSL certificate status for a given website or URL
+    Check the certificate of a saved website (website_id) or of any URL
+    (a one-off check, optionally made with an API key), record the result,
+    and return it in the shape of SSLStatusResponse.
     """
     # Celery sends arguments as JSON, so ids arrive as strings.
     website_id = UUID(str(website_id)) if website_id else None
     api_key_id = UUID(str(api_key_id)) if api_key_id else None
+
     try:
-        # Validate and extract domain from URL
-        domain = validate_url(url)
-
-        # Create SSL context
-        context = ssl.create_default_context()
-
-        # Establish a TCP connection
-        with socket.create_connection((domain, 443)) as sock:
-            with context.wrap_socket(sock, server_hostname=domain) as ssock:
-                cert_binary = ssock.getpeercert(binary_form=True)
-                cert = x509.load_der_x509_certificate(cert_binary, default_backend())
-
-                expiry_date = cert.not_valid_after
-                days_remaining = (expiry_date - datetime.now()).days
-                issuer = cert.issuer.get_attributes_for_oid(x509.NameOID.COMMON_NAME)[
-                    0
-                ].value
-
-                result = {
-                    "valid": True,
-                    "expiry_date": expiry_date.isoformat(),
-                    "days_remaining": days_remaining,
-                    "issuer": issuer,
-                    "needs_renewal": days_remaining <= 30,  # Example threshold
-                    "error": None,
-                }
-
-                # Log the result to the database (if website_id is provided)
-                with SessionLocal() as db:
-                    if website_id:
-                        ssl_log = SSLLog(
-                            website_id=website_id,
-                            valid_until=expiry_date,
-                            issuer=issuer,
-                            is_valid=True,
-                            error=None,
-                        )
-                        db.add(ssl_log)
-                    else:
-                        adhoc_ssl_log = AdHocSSLLog(
-                            url=url,
-                            api_key_id=api_key_id,
-                            valid_until=expiry_date,
-                            issuer=issuer,
-                            is_valid=True,
-                            error=None,
-                        )
-                    db.add(adhoc_ssl_log)
-                db.commit()
-                return result
-
+        expiry, issuer = read_certificate(url)
     except Exception as e:
-        logger.error(f"Error checking SSL status for {url}: {e}")
-        result = {
+        error = str(e) or type(e).__name__
+        logger.warning(f"SSL check failed for {url}: {error}")
+        _save(url, website_id, api_key_id, is_valid=False, error=error)
+        return {
             "valid": False,
             "expiry_date": None,
             "days_remaining": None,
             "issuer": None,
             "needs_renewal": None,
-            "error": str(e),
+            "error": error,
         }
 
-        # Log the error to the database (if website_id is provided)
-        with SessionLocal() as db:
-            if website_id:
-                ssl_log = SSLLog(
-                    website_id=website_id,
-                    valid_until=None,
-                    issuer=None,
-                    is_valid=False,
-                    error=str(e),
-                )
-                db.add(ssl_log)
-            else:
-                adhoc_ssl_log = AdHocSSLLog(
-                    url=url,
-                    api_key_id=api_key_id,
-                    valid_until=None,
-                    issuer=None,
-                    is_valid=False,
-                    error=str(e),
-                )
-            db.commit()
-        return result
+    days_remaining = (expiry - datetime.now(timezone.utc)).days
+    _save(url, website_id, api_key_id, is_valid=True, valid_until=expiry, issuer=issuer)
+    return {
+        "valid": True,
+        "expiry_date": expiry.isoformat(),
+        "days_remaining": days_remaining,
+        "issuer": issuer,
+        "needs_renewal": days_remaining <= DEFAULT_WARNING_DAYS,
+        "error": None,
+    }
 
 
 @celery_app.task
 def periodic_ssl_check():
     """
-    Periodic task to check SSL status for all websites in the database
-    Works well when the number of websites to be checked is small
-    If the number of website grows, might be better to check the active
-    websites only
+    Check the certificate of every active website with SSL checks switched on.
     """
     with SessionLocal() as db:
         websites = db.exec(
@@ -130,4 +120,4 @@ def periodic_ssl_check():
             )
         ).all()
         for website in websites:
-            check_ssl_status_task.delay(website.url, website.id)
+            check_ssl_status_task.delay(website.url, str(website.id))

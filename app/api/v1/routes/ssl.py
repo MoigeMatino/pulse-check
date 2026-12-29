@@ -42,7 +42,7 @@ def check_website_ssl(
             detail=f"Website {website_id} is inactive",
         )
     # Trigger SSL check asynchronously
-    check_ssl_status_task.delay(website.url, website.id)
+    check_ssl_status_task.delay(website.url, str(website.id))
 
     return {"message": "SSL check initiated. Results will be available in logs."}
 
@@ -52,7 +52,7 @@ def check_website_ssl(
     response_model=SSLStatusResponse,
     dependencies=[Depends(get_api_key_rate_limiter())],
 )
-async def check_ssl(
+def check_ssl(
     url: str,
     api_key: APIKey = Depends(validate_api_key),
 ) -> SSLStatusResponse:
@@ -64,6 +64,8 @@ async def check_ssl(
     and not the actual ssl check result
     Also, if we used delay, clients would need to poll for results, adding
     complexity to the frontend/API consumer
+    It is a plain def, not async: the check blocks on the network for up to
+    10 seconds, so FastAPI runs it in a worker thread, not on the event loop.
     """
     return check_ssl_status_task(url, api_key_id=str(api_key.id))
 
