@@ -1,0 +1,74 @@
+from datetime import datetime, timezone
+from typing import Optional
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlmodel import Session, select
+
+from app.api.v1.models import Incident, User, Website
+from app.api.v1.schemas import IncidentList, IncidentRead
+from app.auth import get_current_user
+from app.dependencies.db import get_db
+from app.incidents import state_of
+from app.utils.crud import get_website_by_id
+from app.utils.generic import as_utc
+
+router = APIRouter(tags=["incidents"])
+
+
+def to_read(incident: Incident, website: Website) -> IncidentRead:
+    until = incident.recovered_at or datetime.now(timezone.utc)
+    return IncidentRead(
+        **incident.model_dump(),
+        website_name=website.name,
+        website_url=website.url,
+        state=state_of(incident),
+        duration_seconds=int(
+            (as_utc(until) - as_utc(incident.started_at)).total_seconds()
+        ),
+    )
+
+
+def newest_first(statement, active_only: bool, limit: int):
+    if active_only:
+        statement = statement.where(Incident.resolved_at.is_(None))
+    # Unresolved first, then the most recent.
+    return statement.order_by(
+        Incident.resolved_at.is_not(None), Incident.started_at.desc()
+    ).limit(limit)
+
+
+@router.get("/incidents", response_model=IncidentList)
+def list_incidents(
+    active_only: bool = Query(False, description="Only open and recovering ones"),
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> IncidentList:
+    """Incidents across all your websites, unresolved first."""
+    statement = (
+        select(Incident, Website)
+        .join(Website, Website.id == Incident.website_id)
+        .where(Website.user_id == current_user.id)
+    )
+    rows = db.exec(newest_first(statement, active_only, limit)).all()
+    return IncidentList(data=[to_read(incident, site) for incident, site in rows])
+
+
+@router.get("/websites/{website_id}/incidents", response_model=IncidentList)
+def list_website_incidents(
+    website_id: UUID,
+    active_only: bool = Query(False),
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> IncidentList:
+    """One website's incidents, unresolved first."""
+    website: Optional[Website] = get_website_by_id(db, website_id, current_user.id)
+    if not website:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Website not found"
+        )
+    statement = select(Incident).where(Incident.website_id == website_id)
+    incidents = db.exec(newest_first(statement, active_only, limit)).all()
+    return IncidentList(data=[to_read(incident, website) for incident in incidents])
