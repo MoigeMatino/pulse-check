@@ -54,10 +54,13 @@ for 10 sites; counting where the data lives takes under half a second, with iden
 
 ## The dashboard page
 
-Open PulseCheck in a browser and you get one screen: how many sites are up, a chart of how fast
-they answer (the same hours a week earlier drawn dashed behind it), a card per site with a dot for
-each of its last 48 checks, and on the right what needs you and what happened today. Pick a day to
-see it; the page refreshes every minute. `/?demo` shows recorded sample data, played through the
+Open PulseCheck in a browser and the first line answers the question you came with: "Shop is
+down. Your other 3 sites are answering." Below it, a chart of how fast your sites answer (the same
+hours a week earlier drawn dashed behind it), and two sentences: is speed normal, and where the
+downtime went. A card per site has its own small response-time graph and says how many of its
+last 48 checks failed; paused sites are one line with a "Resume checks" button. On the right:
+what needs you, which sites got much slower or faster, and what happened today. The page
+refreshes every minute. `/?demo` shows recorded sample data, played through the
 real incident and alert code, so anyone can try it without an account.
 
 Click a site for its own page: its chart, its failed checks with their errors and its incidents,

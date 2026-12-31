@@ -263,3 +263,15 @@ answer makes every explanation auditable.
 **Cost.** A new dependency (`anthropic`, which also moved `httpcore` to 1.0.9). The benchmark's
 cases are hand-written, not recorded from production, and the rule-based baseline already gets
 the category right on all of them: the model must win on unclear cases and on usefulness.
+
+## 022. The overview answers in sentences, worked out in the browser (31 December 2026)
+
+**Decision.** The overview opens with one sentence on what needs you, and says under its chart
+whether speed is normal and where the downtime went. Downtime comes from the down incidents that
+overlap the range; a speed change counts at 20% and 20 ms. The day buttons and the uptime tile
+are removed. All of it is computed in the page from data it already loads.
+**Why.** People open a monitoring page to learn whether anything is wrong; a chart makes them
+work that out. With a handful of sites a sentence with a name and a number says more than a
+small chart. Computing in the page adds no endpoint and no second copy of the facts.
+**Cost.** The page holds wording rules that an email digest or an app would have to repeat; they
+move to the API if that happens. Downtime relies on the newest 200 incidents, enough for now.

@@ -1,6 +1,6 @@
 # PulseCheck - Uptime Monitoring and SSL Management System
 
-> **Status, 29 December 2026: being revamped.** The API, login and the checks work: uptime checks
+> **Status, 31 December 2026: being revamped.** The API, login and the checks work: uptime checks
 > run every 5 minutes and certificates are checked daily, with every result saved. Each user's
 > websites are kept apart, and checks refuse private addresses. Redis is the only queue, and the
 > whole stack has been run end to end. Failed checks are grouped into incidents, which alert by
@@ -47,8 +47,10 @@ PulseCheck aims to help businesses and individuals maintain their online presenc
    - Switch email or Slack on or off and set how long to wait (0 alerts on the first failed check), with
      `/notification-preferences`.
 6. **Dashboard**:
-   - A page at `/`: sign in, see how many sites are up, response time across them (a day, a week
-     or a month, with the period before for comparison), a card per site with its last 48 checks,
+   - A page at `/`: sign in, and the first line says what needs you ("Shop is down. Your other 3
+     sites are answering."). Then response time across your sites (a day, a week or a month, with
+     the period before dashed behind it), a sentence on whether speed is normal and one on where
+     the downtime went, a card per site with its own graph, which sites got much slower or faster,
      what needs you and what happened today; add a site. Refreshes every minute. `/?demo` shows
      recorded sample data.
    - `GET /dashboard?range=24h|7d|30d&until=` gives every panel in one call: each site's status
