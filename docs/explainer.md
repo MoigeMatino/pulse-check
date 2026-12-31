@@ -79,7 +79,19 @@ The access token is kept in memory only; a reload signs you in again with the re
 - **Redis.** Carries the background jobs, keeps their results, and counts requests for rate
   limiting on the public one-off SSL check.
 
-## Keeping users apart
+## Explaining incidents
+
+When a site has failed twice in a row (or its certificate fails), PulseCheck gathers what it
+recorded about it and numbers each piece: E1 the incident, E2 the last good check, E3 the first
+failed check, and so on. Claude Haiku 5.5 reads only that, and answers in a fixed shape: what
+happened, the likely cause, what to check first, which pieces it relied on, and how sure it is.
+PulseCheck then checks that every piece it cited was really given to it; if not, the answer is
+thrown away. The card on the incidents page shows the answer, and the pieces it relied on.
+
+To know whether this is any good, 18 incidents with known causes are graded by code, next to a
+few pattern-matching rules that cost nothing. The rules already name the cause right on these
+cases, so the model has to earn its place on the unclear ones and on advice a person can act on.
+
 
 Everyone's websites live in the same tables, and each row says whose it is. Every request that
 touches a website asks for "this website *of this user*", so someone else's website looks exactly

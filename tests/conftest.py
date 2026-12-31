@@ -57,6 +57,20 @@ def no_real_queue(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def explainer_off(monkeypatch):
+    """The explainer is off unless a test switches it on, whatever .env says,
+    and no test can reach Claude: building a real client fails the test."""
+    from app.dependencies.settings import get_settings
+
+    monkeypatch.setattr(get_settings(), "anthropic_api_key", None)
+
+    def refuse():
+        raise AssertionError("A test tried to reach Claude; patch make_client")
+
+    monkeypatch.setattr("app.tasks.explainer.make_client", refuse)
+
+
+@pytest.fixture(autouse=True)
 def queued_sends(monkeypatch):
     """Nothing reaches a real queue: notification ids that would have been
     queued for sending are collected here instead."""
@@ -80,6 +94,7 @@ def test_db(monkeypatch):
     monkeypatch.setattr("app.tasks.ssl_checker.SessionLocal", TestSessionLocal)
     monkeypatch.setattr("app.tasks.uptime_monitor.SessionLocal", TestSessionLocal)
     monkeypatch.setattr("app.tasks.notifier.SessionLocal", TestSessionLocal)
+    monkeypatch.setattr("app.tasks.explainer.SessionLocal", TestSessionLocal)
     session = Session(engine)
     try:
         yield session

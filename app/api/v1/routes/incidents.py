@@ -5,11 +5,20 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlmodel import Session, select
 
-from app.api.v1.models import Incident, Notification, User, Website
-from app.api.v1.schemas import AlertRead, IncidentList, IncidentRead
+from app.api.v1.models import Incident, IncidentExplanation, Notification, User, Website
+from app.api.v1.schemas import (
+    AlertRead,
+    EvidenceRead,
+    ExplanationRead,
+    IncidentList,
+    IncidentRead,
+)
 from app.auth import get_current_user
 from app.dependencies.db import get_db
+from app.explainer import enabled as explainer_enabled
+from app.explainer import latest_explanation, request_explanation
 from app.incidents import ended_by, state_of
+from app.tasks import explainer
 from app.utils.crud import get_website_by_id
 from app.utils.generic import as_utc
 
@@ -27,6 +36,7 @@ def to_read(incident: Incident, website: Website, db: Session) -> IncidentRead:
     return IncidentRead(
         **incident.model_dump(),
         alerts=[AlertRead(**a.model_dump()) for a in alerts],
+        explanation=explanation_read(latest_explanation(db, incident.id)),
         website_name=website.name,
         website_url=website.url,
         state=state_of(incident),
@@ -34,6 +44,30 @@ def to_read(incident: Incident, website: Website, db: Session) -> IncidentRead:
         duration_seconds=int(
             (as_utc(until) - as_utc(incident.started_at)).total_seconds()
         ),
+    )
+
+
+def explanation_read(row: Optional[IncidentExplanation]) -> Optional[ExplanationRead]:
+    if row is None:
+        return None
+    answer = row.result or {}
+    texts = {e["id"]: e["text"] for e in row.evidence}
+    return ExplanationRead(
+        status=row.status,
+        created_at=row.created_at,
+        model=row.model,
+        error=row.error,
+        what_happened=answer.get("what_happened"),
+        likely_cause=answer.get("likely_cause"),
+        cause=answer.get("cause"),
+        check_first=answer.get("check_first", []),
+        confidence=answer.get("confidence"),
+        unsure_because=answer.get("unsure_because") or None,
+        cited=[
+            EvidenceRead(id=i, text=texts[i])
+            for i in answer.get("evidence", [])
+            if i in texts
+        ],
     )
 
 
@@ -60,7 +94,10 @@ def list_incidents(
         .where(Website.user_id == current_user.id)
     )
     rows = db.exec(newest_first(statement, active_only, limit)).all()
-    return IncidentList(data=[to_read(incident, site, db) for incident, site in rows])
+    return IncidentList(
+        data=[to_read(incident, site, db) for incident, site in rows],
+        explainer_enabled=explainer_enabled(),
+    )
 
 
 @router.get("/websites/{website_id}/incidents", response_model=IncidentList)
@@ -79,4 +116,44 @@ def list_website_incidents(
         )
     statement = select(Incident).where(Incident.website_id == website_id)
     incidents = db.exec(newest_first(statement, active_only, limit)).all()
-    return IncidentList(data=[to_read(incident, website, db) for incident in incidents])
+    return IncidentList(
+        data=[to_read(incident, website, db) for incident in incidents],
+        explainer_enabled=explainer_enabled(),
+    )
+
+
+@router.post(
+    "/incidents/{incident_id}/explain",
+    response_model=ExplanationRead,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def explain_again(
+    incident_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> ExplanationRead:
+    """Ask the AI explainer (again) about one of your incidents. The answer
+    is written in the background; read it from the incident."""
+    row = db.exec(
+        select(Incident)
+        .join(Website, Website.id == Incident.website_id)
+        .where(Incident.id == incident_id, Website.user_id == current_user.id)
+    ).first()
+    if row is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Incident not found"
+        )
+    if not explainer_enabled():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The explainer is off on this server",
+        )
+    explanation_id = request_explanation(db, row)
+    if explanation_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An explanation is already being written",
+        )
+    db.commit()
+    explainer.queue(explanation_id)
+    return explanation_read(db.get(IncidentExplanation, explanation_id))

@@ -56,6 +56,12 @@ PulseCheck aims to help businesses and individuals maintain their online presenc
      incidents, chart points and latest checks.
    - A page per site (its chart, failed checks and incidents; rename, pause, delete), an incidents
      page with each one's timeline and alerts, and alert settings (email, Slack, how long to wait).
+7. **AI incident explainer**:
+   - Claude Haiku 5.5 says what probably went wrong and what to check first, citing the checks it
+     relied on; an answer that cites anything it wasn't shown is discarded. Off unless
+     `ANTHROPIC_API_KEY` is set (`ant auth login` also works for the benchmark).
+   - `python scripts/benchmark_explainer.py` grades it on 18 incidents with known causes, next to
+     a free rule-based baseline (`--claude` adds the model; it costs well under a cent).
 
 ## Technology Stack
 - **Backend**: FastAPI (Python 3.10, as in the Dockerfile)
@@ -132,9 +138,10 @@ is scoped to that user. A website that isn't yours answers 404, like one that do
 `tests/test_isolation.py` tries every website route as the wrong user. Checks refuse hosts that
 point to private, loopback or reserved addresses (protection against server-side request forgery).
 
-Also built: incidents, email and Slack alerts, and the dashboard page.
+Also built: incidents, email and Slack alerts, the dashboard pages, and the AI incident explainer
+(its benchmark against Claude waits on an API key).
 
-Not built yet: SMS alerts, and the AI incident explainer (next).
+Not built yet: SMS alerts.
 
 ## Getting Started
 ### Prerequisites

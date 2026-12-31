@@ -250,3 +250,16 @@ kept counting in the badge. A "back up" alert would be a guess, so none is sent,
 code refuses one for any incident that never recovered.
 **Cost.** The end reason is read from the times (resolved without recovering) rather than
 stored. If another way of ending without recovery is ever added, it will need its own column.
+
+## 021. The incident explainer: Claude Haiku 5.5, evidence from the database only, citations checked (29 December 2026)
+
+**Decision.** One structured-output call to Claude Haiku 5.5 per incident, from a Celery task,
+on the second failed check (certificates at once) and on request. The model sees only numbered
+evidence PulseCheck recorded and must cite it; an answer citing anything else is stored as a
+failure, not shown. Off without `ANTHROPIC_API_KEY`.
+**Why.** The owner chose Haiku for cost; the job is short and everything it needs is in the
+prompt. Checked citations make "it made that up" detectable, and storing the evidence with the
+answer makes every explanation auditable.
+**Cost.** A new dependency (`anthropic`, which also moved `httpcore` to 1.0.9). The benchmark's
+cases are hand-written, not recorded from production, and the rule-based baseline already gets
+the category right on all of them: the model must win on unclear cases and on usefulness.

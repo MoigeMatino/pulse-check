@@ -3,7 +3,7 @@
 
 import * as data from "./data.js";
 import {
-  alertLine, escapeHtml as e, formatDuration, formatMs, formatPercent, INCIDENT_STATE_WORDS,
+  alertLine, escapeHtml as e, explanationView, formatDuration, formatMs, formatPercent, INCIDENT_STATE_WORDS,
   incidentTimeline, preferencesBody, sortIncidents, statusPill, when,
 } from "./lib.js";
 import { $, avatar, drawChart, RANGE_WORDS, TONE } from "./ui.js";
@@ -21,6 +21,28 @@ function incidentTitle(incident) {
 }
 
 /** One incident: what happened, its timeline and the alerts it sent. */
+/** The AI explanation, when there is one or one can be asked for. */
+function explanationBlock(incident) {
+  const view = explanationView(incident.explanation, data.explainerEnabled());
+  if (!view) return "";
+  const button = view.action
+    ? `<button class="ghost small" type="button" data-explain="${e(incident.id)}">${e(view.action)}</button>` : "";
+  if (view.state !== "done") {
+    return `<div class="explain">${view.text ? `<p class="muted small">${e(view.text)}</p>` : ""}${button}</div>`;
+  }
+  const checks = view.checks.map((c) => `<li>${e(c)}</li>`).join("");
+  const cited = view.cited.map((c) => `<li><span class="num">${e(c.id)}</span> ${e(c.text)}</li>`).join("");
+  return `<div class="explain">
+    <h3>Likely cause</h3>
+    <p class="explain-cause">${e(view.cause)}</p>
+    <p class="small">${e(view.happened)}</p>
+    ${checks ? `<p class="small"><b>Check first</b></p><ul class="small">${checks}</ul>` : ""}
+    <p class="muted small">${e(view.sure)} · written by Claude from the checks below</p>
+    <details class="small"><summary>The checks it relied on</summary><ul class="cited">${cited}</ul></details>
+    ${button}
+  </div>`;
+}
+
 function incidentCard(incident, now, { linkSite = true } = {}) {
   const site = { name: incident.website_name, status: incident.state === "resolved" ? "paused" : incident.state === "open" ? "down" : "recovering" };
   const error = incident.last_error ? e(errorText(incident.last_error, incident.last_status_code)) : "";
@@ -36,6 +58,7 @@ function incidentCard(incident, now, { linkSite = true } = {}) {
       <span class="muted small num">${e(formatDuration(incident.duration_seconds))}${incident.kind !== "ssl" ? ` · ${incident.failed_checks} failed checks` : ""}</span>
     </div></div>
     ${error ? `<p class="incident-error">${error}</p>` : ""}
+    ${explanationBlock(incident)}
     <div class="incident-body">
       <div><h3>What happened</h3><ol class="timeline">${steps}</ol></div>
       <div><h3>Alerts</h3>${alerts}</div>
@@ -213,6 +236,24 @@ export function setupAlerts({ reloadPrefs }) {
       $("prefs-saved").textContent = "Webhook removed: Slack alerts are off until a new one is set.";
     } catch (failure) {
       $("prefs-error").textContent = failure.message;
+    }
+  });
+}
+
+// --- Explanations ---------------------------------------------------------------------
+
+/** "Explain again" on any incident card, wherever the card is drawn. */
+export function setupExplain({ reload }) {
+  document.addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-explain]");
+    if (!button) return;
+    button.disabled = true;
+    try {
+      await data.explain(button.dataset.explain);
+      await reload();
+    } catch (error) {
+      button.disabled = false;
+      button.insertAdjacentHTML("afterend", `<p class="error small">${e(error.message)}</p>`);
     }
   });
 }

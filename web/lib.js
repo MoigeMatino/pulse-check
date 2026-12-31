@@ -298,3 +298,32 @@ export function preferencesBody(values) {
   }
   return { body };
 }
+
+// How sure the explainer is, in words: no scores, no colours.
+export const CONFIDENCE_WORDS = { high: "Fairly sure", medium: "Probably", low: "A guess" };
+
+/** What an incident card says about its AI explanation. `explanation` is the
+ * API's (or null); `enabled` is whether the server can write one. Returns
+ * null when there is nothing to show at all. */
+export function explanationView(explanation, enabled) {
+  if (!explanation) {
+    return enabled ? { state: "none", action: "Explain this incident" } : null;
+  }
+  const again = enabled ? "Explain again" : null;
+  if (explanation.status === "pending") {
+    return { state: "pending", text: "Claude is reading the checks…", action: null };
+  }
+  if (explanation.status === "failed") {
+    return { state: "failed", text: `No explanation this time: ${explanation.error}.`, action: again };
+  }
+  const sure = CONFIDENCE_WORDS[explanation.confidence] ?? "";
+  return {
+    state: "done",
+    cause: explanation.likely_cause,
+    happened: explanation.what_happened,
+    checks: explanation.check_first,
+    sure: explanation.unsure_because ? `${sure}. ${explanation.unsure_because}` : sure,
+    cited: explanation.cited,
+    action: again,
+  };
+}

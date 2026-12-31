@@ -13,7 +13,9 @@ from app.alerts import alerts_for_incident, expiry_reminders
 from app.api.v1.models import AdHocSSLLog, IncidentKind, SSLLog, Website
 from app.core.worker import celery_app
 from app.dependencies.db import SessionLocal
+from app.explainer import request_explanation, wants_explanation
 from app.incidents import record_check
+from app.tasks import explainer
 from app.tasks.notifier import dispatch, ids_of
 from app.utils.generic import validate_url
 from app.utils.network import public_addresses
@@ -62,7 +64,7 @@ def _save(
     fields = dict(
         valid_until=valid_until, issuer=issuer, is_valid=is_valid, error=error
     )
-    queued, queued_ids = [], []
+    queued, queued_ids, to_explain = [], [], None
     with SessionLocal() as db:
         if website_id:
             checked_at = datetime.now(timezone.utc)
@@ -84,6 +86,8 @@ def _save(
             if incident:
                 db.flush()  # gives a new incident its id
                 queued += alerts_for_incident(db, incident, checked_at)
+                if wants_explanation(db, incident, ok=is_valid):
+                    to_explain = request_explanation(db, incident)
             if website and is_valid and valid_until:
                 queued += expiry_reminders(db, website, valid_until, issuer, checked_at)
         else:
@@ -91,6 +95,7 @@ def _save(
         queued_ids = ids_of(queued, db)
         db.commit()
     dispatch(queued_ids)
+    explainer.queue(to_explain)
 
 
 @celery_app.task

@@ -7,6 +7,7 @@ import {
   chartPoints,
   dayChips,
   escapeHtml,
+  explanationView,
   failedSpans,
   formatPercent,
   lasted,
@@ -224,4 +225,22 @@ test("an incident ended by pausing says so, not that it recovered", () => {
     NOW
   );
   assert.deepEqual(steps.map((s) => s.text), ["Stopped answering", "Checks paused: ended without seeing it come back"]);
+});
+
+test("an explanation is shown in words, with what it relied on", () => {
+  const done = explanationView({
+    status: "done", likely_cause: "The server is returning errors.", what_happened: "It stopped answering.",
+    check_first: ["The error log"], confidence: "medium", unsure_because: "One check is not much to go on",
+    cited: [{ id: "E3", text: "Failed check: HTTP 503" }],
+  }, true);
+  assert.equal(done.sure, "Probably. One check is not much to go on");
+  assert.equal(done.cited[0].id, "E3");
+  assert.equal(done.action, "Explain again");
+
+  assert.equal(explanationView(null, false), null); // explainer off: say nothing
+  assert.equal(explanationView(null, true).action, "Explain this incident");
+  assert.equal(explanationView({ status: "pending" }, true).action, null); // one at a time
+  const failed = explanationView({ status: "failed", error: "The model declined to answer" }, false);
+  assert.equal(failed.text, "No explanation this time: The model declined to answer.");
+  assert.equal(failed.action, null);
 });
