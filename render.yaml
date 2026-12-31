@@ -1,0 +1,34 @@
+# Render Blueprint for the free deployment (decision 023, runbook in docs/deploy.md).
+# Render reads this when the repository is connected as a Blueprint; changing it here changes the
+# service. There's no always-on worker on the free plan: a GitHub Actions schedule
+# (.github/workflows/scheduled-checks.yml) calls POST /api/v1/internal/run instead of Celery beat,
+# and CELERY_EAGER runs the tasks in the web process, so no Redis is needed either.
+services:
+  - type: web
+    name: pulsecheck
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerCommand: sh -c "alembic upgrade head && uvicorn app:app --host 0.0.0.0 --port ${PORT:-8000}"
+    plan: free            # sleeps after 15 idle minutes; the 5-minute schedule keeps it awake
+    region: frankfurt     # closest Render region to Kenya
+    healthCheckPath: /
+    autoDeployTrigger: checksPass   # deploy a commit on main only after CI passes
+    envVars:
+      - key: DATABASE_URL
+        sync: false       # Neon's connection string, with ?sslmode=require; never in git
+      - key: CRON_TOKEN
+        sync: false       # the same value as the CRON_TOKEN secret in GitHub Actions
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ENCRYPTION_ALGO
+        value: HS256
+      - key: CELERY_EAGER
+        value: "true"
+      - key: ANTHROPIC_API_KEY
+        sync: false       # optional: the incident explainer is off without it
+      - key: SMTP_HOST
+        sync: false       # optional: email alerts are recorded as failed without it; Slack works
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
