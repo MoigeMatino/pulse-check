@@ -5,7 +5,13 @@ import { test } from "node:test";
 import {
   areaPath,
   chartPoints,
-  dayChips,
+  downtimeSummary,
+  minutesWords,
+  overviewStatus,
+  recentWords,
+  sparkline,
+  speedChanges,
+  speedSummary,
   escapeHtml,
   explanationView,
   failedSpans,
@@ -79,23 +85,81 @@ test("failed spans are runs of buckets where every check failed", () => {
   assert.deepEqual(failedSpans([p(2, 0), p(2, 2), p(1, 1), p(0, 0), p(3, 3), p(2, 1)]), [[1, 2], [4, 4]]);
 });
 
-test("day chips mark the worst incident of each day", () => {
-  const at = (d, h) => new Date(2026, 11, d, h).toISOString();
-  const chips = dayChips(
-    [
-      { kind: "ssl", started_at: at(22, 9) },
-      { kind: "down", started_at: at(22, 10) },
-      { kind: "ssl", started_at: at(26, 9) },
-    ],
-    NOW
-  );
-  assert.equal(chips.length, 13);
-  assert.equal(chips[0].num, 17);
-  assert.equal(chips[12].num, 29);
-  assert.ok(chips[12].today);
-  assert.equal(chips.find((c) => c.num === 22).incident, "down");
-  assert.equal(chips.find((c) => c.num === 26).incident, "ssl");
-  assert.equal(chips.find((c) => c.num === 27).incident, null);
+const site = (name, status, extra = {}) => ({
+  id: name.toLowerCase(), name, status, status_since: new Date(2026, 11, 29, 14, 1).toISOString(),
+  last_error: null, response_ms_p50: 100, ...extra,
+});
+
+test("the overview leads with the site that's down", () => {
+  const sites = [site("Shop", "down", { last_error: "HTTP 503" }), site("Blog", "recovering"), site("Docs", "up"), site("Old", "paused")];
+  const incidents = [{ website_id: "shop", kind: "down", state: "open",
+    alerts: [{ status: "sent", kind: "down", channel: "email", sent_at: new Date(2026, 11, 29, 14, 6).toISOString() }] }];
+  const status = overviewStatus(sites, incidents, NOW);
+  assert.equal(status.head, "Shop is down. Your other 2 sites are answering.");
+  assert.match(status.body, /^Down 12 min, since .*\. HTTP 503\. We emailed you at /);
+  assert.equal(status.href, "#/sites/shop");
+});
+
+test("the overview names every site that's down, and says when all is well", () => {
+  const two = overviewStatus([site("Shop", "down"), site("Blog", "down"), site("Docs", "up")], [], NOW);
+  assert.equal(two.head, "2 sites are down. Your other site is answering.");
+  assert.equal(two.body, "Shop and Blog stopped answering.");
+  const calm = overviewStatus([site("Docs", "up"), site("API", "up"), site("Old", "paused")], [], NOW);
+  assert.equal(calm.head, "All 2 sites are answering.");
+  assert.equal(calm.body, "");
+  assert.equal(overviewStatus([site("Old", "paused")], [], NOW), null);
+});
+
+test("speed counts as changed only past 20% and 20 ms", () => {
+  const now = [site("A", "up", { response_ms_p50: 180 })];
+  assert.equal(speedSummary(now, [site("A", "up", { response_ms_p50: 170 })], "Days").head, "Speed is normal.");
+  assert.equal(speedSummary(now, [site("A", "up", { response_ms_p50: 120 })], "Weeks").head, "Slower than usual.");
+  assert.equal(speedSummary(now, [site("A", "up", { response_ms_p50: 120 })], "Weeks").body,
+    "Typical 180 ms in the last 7 days, against 120 ms in the week before.");
+  // 30 → 45 ms is +50% but only 15 ms: not news.
+  assert.equal(speedSummary([site("A", "up", { response_ms_p50: 45 })], [site("A", "up", { response_ms_p50: 30 })], "Days").head, "Speed is normal.");
+  assert.match(speedSummary(now, [], "Days").body, /Nothing earlier to compare/);
+});
+
+test("downtime adds up the overlap of each outage with the range", () => {
+  const at = (d, h, m = 0) => new Date(2026, 11, d, h, m).toISOString();
+  const incidents = [
+    { website_id: "shop", website_name: "Shop", kind: "down", started_at: at(28, 23, 50), recovered_at: at(29, 0, 20) },
+    { website_id: "shop", website_name: "Shop", kind: "down", started_at: at(29, 14, 1), recovered_at: null, resolved_at: null },
+    { website_id: "blog", website_name: "Blog", kind: "down", started_at: at(29, 12, 52), recovered_at: at(29, 13, 1) },
+    { website_id: "blog", website_name: "Blog", kind: "ssl", started_at: at(29, 9), recovered_at: at(29, 10) },
+  ];
+  // The range runs to 14:30, the end of its last bucket; it's 14:13 now.
+  const sum = downtimeSummary(incidents, at(29, 0), at(29, 14, 30), "Days", NOW);
+  // Shop: 20 min after midnight + 12 still going; Blog: 9. The certificate problem isn't downtime.
+  assert.equal(sum.head, "Down 41 minutes in the last 24 hours.");
+  assert.equal(sum.body, "Most of it was Shop: 32 minutes over 2 outages, and still going. Blog 9 minutes.");
+  assert.equal(sum.href, "#/sites/shop");
+  assert.equal(downtimeSummary([], at(29, 0), at(29, 14), "Days", NOW).head, "No downtime in the last 24 hours.");
+  assert.equal(minutesWords(125), "2 h 5 min");
+});
+
+test("changes list only real speed changes, biggest first", () => {
+  const now = [site("Blog", "up", { response_ms_p50: 240 }), site("API", "up", { response_ms_p50: 130 }),
+    site("Docs", "up", { response_ms_p50: 95 }), site("Old", "paused", { response_ms_p50: 500 })];
+  const before = [site("Blog", "up", { response_ms_p50: 178 }), site("API", "up", { response_ms_p50: 160 }),
+    site("Docs", "up", { response_ms_p50: 90 }), site("Old", "up", { response_ms_p50: 100 })];
+  const changes = speedChanges(now, before);
+  assert.deepEqual(changes.map((c) => c.title), ["Blog got slower"]); // API is -19%: under the bar
+  assert.equal(changes[0].amount, "+35%");
+  assert.equal(changes[0].detail, "Typical 240 ms, up from 178 ms");
+});
+
+test("a card's graph breaks where checks failed, and says what it spans", () => {
+  const series = [{ avg_ms: 100 }, { avg_ms: 140 }, { avg_ms: null }, { avg_ms: 120 }, { avg_ms: 110 }];
+  const graph = sparkline(series);
+  assert.equal(graph.low, 100);
+  assert.equal(graph.high, 140);
+  assert.equal((graph.line.match(/M/g) ?? []).length, 2);
+  assert.equal(sparkline([{ avg_ms: null }]), null);
+  assert.equal(recentWords([true, false, true]), "1 of the last 3 checks failed");
+  assert.equal(recentWords([true, true]), "All of the last 2 checks passed");
+  assert.equal(recentWords([]), "No checks yet");
 });
 
 test("today's events: problems, recoveries and alerts sent, newest first", () => {

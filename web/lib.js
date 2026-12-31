@@ -147,28 +147,6 @@ function localDay(date) {
   return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
 }
 
-/** The last `count` days, oldest first, each marked with the worst incident
- * that started on it: "down" beats "ssl". */
-export function dayChips(incidents, now, count = 13) {
-  const worst = new Map();
-  for (const incident of incidents) {
-    const key = localDay(parseTime(incident.started_at));
-    if (worst.get(key) !== "down") worst.set(key, incident.kind);
-  }
-  return Array.from({ length: count }, (_, i) => {
-    const day = new Date(now);
-    day.setHours(0, 0, 0, 0);
-    day.setDate(day.getDate() - (count - 1 - i));
-    return {
-      date: day,
-      num: day.getDate(),
-      dow: day.toLocaleDateString([], { weekday: "short" }),
-      incident: worst.get(localDay(day)) ?? null,
-      today: i === count - 1,
-    };
-  });
-}
-
 /** What happened today, newest first: problems starting, sites coming back,
  * and the alerts sent about them. */
 export function todayEvents(incidents, now) {
@@ -218,6 +196,153 @@ export function needsYou(sites, now) {
     }
   }
   return items;
+}
+
+// --- The overview's sentences -------------------------------------------------
+
+export const SPAN_WORDS = { Days: "in the last 24 hours", Weeks: "in the last 7 days", Months: "in the last 30 days" };
+export const COMPARE_WORDS = { Days: "the same hours a week earlier", Weeks: "the week before", Months: "the 30 days before" };
+
+/** "Shop", "Shop and Blog", "Shop, Blog and Docs". */
+export function listWords(names) {
+  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
+
+/** "1 minute", "53 minutes", "2 h 5 min". */
+export function minutesWords(minutes) {
+  const m = Math.max(1, Math.round(minutes));
+  if (m < 60) return `${m} minute${m === 1 ? "" : "s"}`;
+  return m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`;
+}
+
+const siteHref = (site) => `#/sites/${encodeURIComponent(site.id)}`;
+
+/** The one-line answer at the top of the overview: what needs you now, or
+ * that nothing does. Null when no site is being checked. */
+export function overviewStatus(sites, incidents, now) {
+  const watched = sites.filter((s) => s.status !== "paused");
+  if (!watched.length) return null;
+  const down = watched.filter((s) => s.status === "down");
+  const answering = watched.filter((s) => s.status === "up" || s.status === "recovering");
+  if (down.length) {
+    const others = watched.length - down.length;
+    const rest = !others ? ""
+      : answering.length === others ? (others === 1 ? " Your other site is answering." : ` Your other ${others} sites are answering.`)
+      : ` ${answering.length} of your other ${others} are answering.`;
+    if (down.length > 1) {
+      return { tone: "down", head: `${down.length} sites are down.${rest}`,
+        body: `${listWords(down.map((s) => s.name))} stopped answering.`, href: "#/incidents", link: "See the incidents" };
+    }
+    const site = down[0];
+    const open = incidents.find((i) => i.website_id === site.id && i.kind === "down" && i.state === "open");
+    const alert = open?.alerts?.find((a) => a.status === "sent" && a.kind === "down");
+    const told = alert ? ` We ${alert.channel === "slack" ? "posted to Slack" : "emailed you"} at ${clock(alert.sent_at)}.` : "";
+    const since = site.status_since ? `Down ${lasted(site.status_since, now)}, since ${clock(site.status_since)}` : "Down";
+    const error = site.last_error ? ` ${site.last_error.replace(/\.?$/, ".")}` : "";
+    return { tone: "down", head: `${site.name} is down.${rest}`,
+      body: `${since}.${error}${told}`, href: siteHref(site), link: `Open ${site.name}` };
+  }
+  const head = answering.length === watched.length
+    ? (watched.length === 1 ? "Your site is answering." : `All ${watched.length} sites are answering.`)
+    : `${answering.length} of ${watched.length} sites are answering.`;
+  const notes = [];
+  const settling = watched.filter((s) => s.status === "recovering");
+  if (settling.length) {
+    notes.push(`${listWords(settling.map((s) => s.name))} ${settling.length > 1 ? "are" : "is"} back up; we watch for 30 minutes before calling it over.`);
+  }
+  const waiting = watched.filter((s) => s.status === "waiting");
+  if (waiting.length) notes.push(`${listWords(waiting.map((s) => s.name))}: the first check runs within 5 minutes.`);
+  return { tone: settling.length ? "warn" : "up", head, body: notes.join(" "),
+    ...(settling.length === 1 ? { href: siteHref(settling[0]), link: `Open ${settling[0].name}` } : {}) };
+}
+
+/** The middle of the sites' typical response times: the "typical site". */
+export function typicalSite(sites) {
+  const values = sites.map((s) => s.response_ms_p50).filter((v) => v != null).sort((a, b) => a - b);
+  return values.length ? values[Math.floor((values.length - 1) / 2)] : null;
+}
+
+// A change counts when it's at least 20% and at least 20 ms: small sites
+// wobble by a few milliseconds, and that isn't news.
+const isChange = (now, before) => Math.abs(now - before) >= 20 && Math.abs(now - before) / before >= 0.2;
+
+/** Is speed normal? The typical site now against the comparison period. */
+export function speedSummary(sites, before, view) {
+  const now = typicalSite(sites);
+  if (now == null) return null;
+  const then = typicalSite(before);
+  if (then == null) return { head: "Speed:", body: `typical ${now} ms ${SPAN_WORDS[view]}. Nothing earlier to compare it with yet.` };
+  const head = !isChange(now, then) ? "Speed is normal." : now > then ? "Slower than usual." : "Faster than usual.";
+  return { head, body: `Typical ${now} ms ${SPAN_WORDS[view]}, against ${then} ms in ${COMPARE_WORDS[view]}.` };
+}
+
+/** Where the downtime went: minutes down per site inside [start, end], from
+ * the down incidents that overlap it. A site still down counts until now: the
+ * range can end later, at the close of its last time bucket. */
+export function downtimeSummary(incidents, start, end, view, now) {
+  const from = +parseTime(start), to = Math.min(+parseTime(end), +now);
+  const bySite = new Map();
+  for (const i of incidents) {
+    if (i.kind !== "down") continue;
+    const stop = i.recovered_at ?? i.resolved_at;
+    const a = Math.max(+parseTime(i.started_at), from);
+    const b = Math.min(stop ? +parseTime(stop) : to, to);
+    if (b <= a) continue;
+    const site = bySite.get(i.website_id) ?? { id: i.website_id, name: i.website_name, minutes: 0, outages: 0, ongoing: false };
+    site.minutes += (b - a) / 60000;
+    site.outages += 1;
+    site.ongoing ||= !stop;
+    bySite.set(i.website_id, site);
+  }
+  const sites = [...bySite.values()].sort((x, y) => y.minutes - x.minutes);
+  if (!sites.length) return { head: `No downtime ${SPAN_WORDS[view]}.`, body: "" };
+  const total = sites.reduce((sum, s) => sum + s.minutes, 0);
+  const [top, ...rest] = sites;
+  const outages = top.outages > 1 ? ` over ${top.outages} outages` : "";
+  const still = top.ongoing ? ", and still going" : "";
+  const body = !rest.length
+    ? `All of it ${top.name}${outages}${still}.`
+    : `${top.minutes > total / 2 ? "Most of it was" : "The most was"} ${top.name}: ${minutesWords(top.minutes)}${outages}${still}. `
+      + `${rest.map((s) => `${s.name} ${minutesWords(s.minutes)}`).join(", ")}.`;
+  return { head: `Down ${minutesWords(total)} ${SPAN_WORDS[view]}.`, body, href: siteHref(top), link: `Open ${top.name}` };
+}
+
+/** The sites whose typical speed changed most against the comparison period,
+ * biggest change first. */
+export function speedChanges(sites, before, limit = 3) {
+  const then = new Map(before.map((s) => [s.id, s.response_ms_p50]));
+  return sites
+    .filter((s) => s.status !== "paused" && s.response_ms_p50 != null && then.get(s.id) != null)
+    .map((s) => ({ site: s, now: s.response_ms_p50, then: then.get(s.id) }))
+    .filter((c) => isChange(c.now, c.then))
+    .map((c) => {
+      const change = (c.now - c.then) / c.then;
+      const slower = change > 0;
+      return { site: c.site, slower, change,
+        title: `${c.site.name} got ${slower ? "slower" : "faster"}`,
+        detail: `Typical ${c.now} ms, ${slower ? "up" : "down"} from ${c.then} ms`,
+        amount: `${slower ? "+" : "−"}${Math.round(Math.abs(change) * 100)}%` };
+    })
+    .sort((a, b) => Math.abs(b.change) - Math.abs(a.change))
+    .slice(0, limit);
+}
+
+/** A site card's small graph: its response time over the range, broken where
+ * no check succeeded. Null when there's nothing to draw. */
+export function sparkline(series, width = 270, height = 56) {
+  const values = series.map((p) => p.avg_ms).filter((v) => v != null);
+  if (!values.length) return null;
+  const pad = 3;
+  const points = chartPoints(series, width, height - 2 * pad, Math.max(...values) * 1.1)
+    .map((p) => p && [p[0], p[1] + pad]);
+  return { line: smoothPath(points), area: areaPath(points, height), low: Math.min(...values), high: Math.max(...values) };
+}
+
+/** "3 of the last 48 checks failed", "All of the last 48 checks passed". */
+export function recentWords(recent) {
+  if (!recent.length) return "No checks yet";
+  const failed = recent.filter((ok) => !ok).length;
+  return failed ? `${failed} of the last ${recent.length} checks failed` : `All of the last ${recent.length} checks passed`;
 }
 
 // --- Pages beyond the overview ----------------------------------------------------
