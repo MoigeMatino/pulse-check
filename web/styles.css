@@ -48,7 +48,8 @@ h2 { font-size: 22px; margin-bottom: 12px; }
   padding: 22px 28px 30px;
   box-shadow: 0 30px 80px rgba(0, 40, 30, 0.25);
 }
-.wordmark { font-size: 26px; font-weight: 800; letter-spacing: -0.04em; color: var(--accent); }
+.wordmark { display: flex; align-items: center; gap: 8px; font-size: 26px; font-weight: 800; letter-spacing: -0.04em; color: var(--accent); }
+.wordmark .mark { width: 32px; height: 32px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Sign in */
 .signin { max-width: 440px; margin-top: 8vh; padding: 36px; display: flex; flex-direction: column; gap: 14px; }
