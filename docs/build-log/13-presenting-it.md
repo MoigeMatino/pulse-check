@@ -29,6 +29,18 @@ then leads with those numbers, a short video and one diagram.
 - **Why A:** it reads at 16 px, where the tick in B blurred into the beat, and everybody knows what
   a heartbeat trace means without being told.
 
+## Demo video (#155, first part)
+
+- **What:** a 47-second walk through the recorded demo, with a visible pointer: the answer line,
+  speed and downtime in words, the Weeks view, the site cards, one site, the incidents timeline
+  and the alert settings. `make video` re-records it into `docs/demo/` as an MP4 (1.2 MB), a GIF
+  for the README (3.3 MB) and a poster image for the portfolio site.
+- **How:** `scripts/record-video.mjs` is Second look's recorder, adapted. Headless Chrome saves
+  screencast frames over the DevTools protocol, each frame lasts until the next one, and ffmpeg
+  joins them. No npm packages: Node 20 needs `--experimental-websocket`, which is built in from 22.
+- **Not in it yet:** an AI explanation. The demo data has none until the benchmark runs with the
+  key (#154); the video is re-recorded then, with the same command.
+
 ## Questions you could be asked
 
 - **Why plain SVG and no icon library?** One path, a few hundred bytes, no dependency, and it

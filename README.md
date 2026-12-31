@@ -8,7 +8,9 @@
 > `/` after starting the stack, or `/?demo` for recorded sample data. The plan is in
 > [docs/build-log/00-revamp-plan.md](docs/build-log/00-revamp-plan.md).
 
-![The PulseCheck dashboard, showing recorded sample data](docs/images/dashboard.png)
+[![A 47-second walk through the PulseCheck demo: the overview, a site, incidents and alert settings](docs/demo/pulsecheck-demo.gif)](docs/demo/pulsecheck-demo.mp4)
+
+*Recorded sample data. [Watch the MP4](docs/demo/pulsecheck-demo.mp4), or see a [still of the overview](docs/images/dashboard.png).*
 
 ## Contents
 

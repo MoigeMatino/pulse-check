@@ -1,4 +1,4 @@
-.PHONY: install test test-web lint check demo-data
+.PHONY: install test test-web lint check demo-data video
 
 # Python 3.10, as in the Dockerfile.
 install:
@@ -25,3 +25,10 @@ lint:
 	pre-commit run --all-files
 
 check: lint test test-web
+
+# The demo video, GIF and poster into docs/demo/ (#155). Serves web/ on :8765 for the recording.
+# Needs Node 20.10+, google-chrome and ffmpeg.
+video:
+	cd web && python3 -m http.server 8765 >/dev/null 2>&1 & pid=$$!; sleep 1; \
+	node --experimental-websocket scripts/record-video.mjs $(or $(URL),http://localhost:8765/?demo) docs/demo; \
+	status=$$?; kill $$pid; exit $$status
