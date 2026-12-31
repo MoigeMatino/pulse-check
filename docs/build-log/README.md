@@ -15,4 +15,5 @@ learned.
 | 07 | [Alerts by email and Slack](07-alerts.md) | merged (#133, #135) |
 | 08 | [The dashboard API](08-dashboard-api.md) | merged (#137) |
 | 09 | [The dashboard page](09-dashboard-page.md) | merged (#140) |
-| 10 | [Site pages, incidents and alert settings](10-site-incident-alert-pages.md) | in review |
+| 10 | [Site pages, incidents and alert settings](10-site-incident-alert-pages.md) | merged (#143, #144) |
+| 11 | [The AI incident explainer, with a benchmark](11-incident-explainer.md) | in review |
