@@ -60,6 +60,10 @@ then leads with those numbers, a short video and one diagram.
   `render.yaml` calls `sh scripts/start.sh`, and the test runs the container exactly as Render
   does: the command as plain arguments, no shell in between. Lesson: test the way the platform
   runs it, not a convenient version of it.
+- **QA found (#165):** certificates were checked only in the daily run, so a site added in the
+  afternoon showed no certificate until 03:07 the next morning. Now adding a site, resuming it,
+  changing its address or switching certificate checks back on checks the certificate at once,
+  after the answer is sent. True on every host, not only the free one.
 - **Learned:** the whole deployment model changed through one setting and one route, because the
   tasks never assumed how they would be started.
 
