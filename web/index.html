@@ -49,9 +49,14 @@
     </nav>
 
     <main class="main" data-page="overview">
+      <section class="answer" id="status" aria-labelledby="status-head" hidden>
+        <h1 id="status-head"></h1>
+        <p id="status-body"></p>
+      </section>
+
       <section aria-labelledby="chart-title">
         <div class="section-head">
-          <h1 id="chart-title">Response time</h1>
+          <h2 id="chart-title">Response time</h2>
           <span class="muted small" id="chart-scope"></span>
           <div class="views" role="group" aria-label="Time range">
             <button type="button" data-view="Days">Days</button>
@@ -60,7 +65,6 @@
           </div>
           <p class="muted small chart-stats" id="chart-stats"></p>
         </div>
-        <div class="days" id="days" role="group" aria-label="Day"></div>
         <figure class="chart">
           <div class="chart-plot">
             <div class="y-labels num" id="y-labels" aria-hidden="true"></div>
@@ -73,11 +77,14 @@
             <span><i class="key-fail"></i> checks failed</span>
           </figcaption>
         </figure>
+        <div class="summary" id="summary"></div>
       </section>
 
       <section aria-labelledby="sites-title">
         <h2 id="sites-title">Your sites</h2>
         <div class="cards" id="cards"></div>
+        <div id="paused"></div>
+        <p class="form-error" id="paused-error" role="alert"></p>
       </section>
     </main>
 
@@ -86,13 +93,14 @@
         <h2 id="needs-title">Needs you</h2>
         <div class="list" id="needs"></div>
       </section>
+      <section aria-labelledby="changes-title">
+        <h2 id="changes-title">What changed</h2>
+        <p class="muted small scope" id="changes-scope"></p>
+        <div class="list" id="changes"></div>
+      </section>
       <section aria-labelledby="today-title">
         <h2 id="today-title">Today</h2>
         <div class="list" id="today"></div>
-      </section>
-      <section class="highlight" aria-labelledby="uptime-label">
-        <div class="highlight-number num" id="uptime-number"></div>
-        <div id="uptime-label" class="highlight-label"></div>
       </section>
     </aside>
 
