@@ -1,0 +1,10 @@
+{
+  "redirects": [
+    {
+      "source": "/",
+      "missing": [{ "type": "query", "key": "demo" }],
+      "destination": "/?demo",
+      "permanent": false
+    }
+  ]
+}
