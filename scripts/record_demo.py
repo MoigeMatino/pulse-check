@@ -121,9 +121,9 @@ MAIN_VIEWS = ("24h", "7d", "30d")
 
 
 def trim(dashboards):
-    """Keep the three main views whole, as the API answers them. The past days
-    and comparisons feed only the chart and its stats, so their per-site
-    series and recent checks are dropped: that keeps the file small."""
+    """Keep the three main views whole, as the API answers them. The
+    comparisons feed only the dashed line and the speed sentences, so their
+    per-site series and recent checks are dropped: that keeps the file small."""
     for key, view in dashboards.items():
         if key in MAIN_VIEWS:
             continue
@@ -231,11 +231,6 @@ def main():
                 range_name,
                 NOW - timedelta(days=7 if span == 1 else span),
             )
-        midnight = NOW.replace(hour=0, minute=0)
-        for back in range(1, 13):
-            end = midnight - timedelta(days=back - 1)
-            record(f"24h-day-{back}", "24h", end)
-            record(f"24h-day-{back}-before", "24h", end - timedelta(days=7))
 
         incidents = db.exec(
             select(Incident, Website)
