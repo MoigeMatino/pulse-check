@@ -1,4 +1,4 @@
-# PulseCheck - Uptime Monitoring and SSL Management System
+# <img src="web/brand/line.svg" width="34" alt=""> PulseCheck: Uptime Monitoring and SSL Management System
 
 > **Status, 31 December 2026: being revamped.** The API, login and the checks work: uptime checks
 > run every 5 minutes and certificates are checked daily, with every result saved. Each user's
