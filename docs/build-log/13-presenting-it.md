@@ -54,6 +54,12 @@ then leads with those numbers, a short video and one diagram.
 - **Checked:** the Docker image with Postgres 17, only `DATABASE_URL`, `CELERY_EAGER` and
   `CRON_TOKEN` set: migrations ran, a missing or wrong token got 401, and a run checked
   example.com (up, 692 ms) and its certificate (valid, 53 days left), with no worker or Redis.
+- **First deploy failed (#161):** Render passed the quoted `sh -c "..."` start command to `sh` as
+  one word, so it looked for a program called "alembic upgrade head && uvicorn ..." (exit 127).
+  The local test had run the same text through a shell, which removed the quotes. Now
+  `render.yaml` calls `sh scripts/start.sh`, and the test runs the container exactly as Render
+  does: the command as plain arguments, no shell in between. Lesson: test the way the platform
+  runs it, not a convenient version of it.
 - **Learned:** the whole deployment model changed through one setting and one route, because the
   tasks never assumed how they would be started.
 

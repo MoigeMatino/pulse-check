@@ -8,7 +8,7 @@ services:
     name: pulsecheck
     runtime: docker
     dockerfilePath: ./Dockerfile
-    dockerCommand: sh -c "alembic upgrade head && uvicorn app:app --host 0.0.0.0 --port ${PORT:-8000}"
+    dockerCommand: sh scripts/start.sh   # migrate, then serve on $PORT
     plan: free            # sleeps after 15 idle minutes; the 5-minute schedule keeps it awake
     region: frankfurt     # closest Render region to Kenya
     healthCheckPath: /
