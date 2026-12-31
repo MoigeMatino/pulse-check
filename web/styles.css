@@ -35,19 +35,11 @@ h2 { font-size: 22px; margin-bottom: 12px; }
 .accent { color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.backdrop {
-  min-height: 100vh;
-  padding: 28px;
-  background: radial-gradient(120% 90% at 85% 100%, #a9eedd 0%, #cfeee6 35%, #e4efe9 70%);
-}
-.app, .signin {
-  max-width: 1400px;
-  margin: 0 auto;
-  background: var(--frame);
-  border-radius: 36px;
-  padding: 22px 28px 30px;
-  box-shadow: 0 30px 80px rgba(0, 40, 30, 0.25);
-}
+/* The app fills the screen, dark edge to edge. */
+html, body { background: var(--frame); }
+.backdrop { min-height: 100vh; background: var(--frame); }
+.app { min-height: 100vh; padding: 22px 32px 32px; }
+.signin { margin: 0 auto; background: #101311; border: 1px solid var(--line); border-radius: 28px; }
 .wordmark { display: flex; align-items: center; gap: 8px; font-size: 26px; font-weight: 800; letter-spacing: -0.04em; color: var(--accent); }
 .wordmark .mark { width: 32px; height: 32px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -224,8 +216,8 @@ label.check input { width: 20px; height: 20px; min-height: 0; accent-color: var(
 dialog > h2, dialog > p { margin: 0 0 12px; }
 
 @media (max-width: 720px) {
-  .backdrop { padding: 10px; }
-  .app { padding: 16px; border-radius: 24px; }
+  .app { padding: 16px; }
+  .signin { margin: 4vh 12px 0; }
   .sidenav { flex-direction: row; flex-basis: 100%; justify-content: center; }
   .account { margin-left: 0; }
   .x-labels span:nth-child(even) { display: none; } /* four labels fit a phone */
