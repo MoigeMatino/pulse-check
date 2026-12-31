@@ -57,6 +57,18 @@ def no_real_queue(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def certificate_checks(monkeypatch):
+    """The certificate checks the website routes start, recorded as
+    (url, website_id) instead of run: no test reaches a real site."""
+    started = []
+    monkeypatch.setattr(
+        "app.api.v1.routes.website.check_ssl_status_task.delay",
+        lambda url, website_id: started.append((url, website_id)),
+    )
+    return started
+
+
+@pytest.fixture(autouse=True)
 def explainer_off(monkeypatch):
     """The explainer is off unless a test switches it on, whatever .env says,
     and no test can reach Claude: building a real client fails the test."""

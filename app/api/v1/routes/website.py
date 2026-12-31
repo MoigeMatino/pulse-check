@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
 
@@ -18,6 +18,7 @@ from app.api.v1.schemas import (
 from app.auth import get_current_user
 from app.dependencies.db import get_db
 from app.incidents import end_unwatched
+from app.tasks.ssl_checker import check_ssl_status_task
 from app.utils.crud import (
     create_website,
     delete_website,
@@ -45,9 +46,21 @@ def ensure_checkable(url: str) -> None:
         )
 
 
+def check_certificate_soon(background: BackgroundTasks, website) -> None:
+    """Check the certificate now instead of at the next daily run, which can be
+    a day away. After the answer is sent, so adding a site stays fast."""
+    if (
+        website.is_active
+        and website.ssl_check_enabled
+        and website.url.startswith("https:")
+    ):
+        background.add_task(check_ssl_status_task.delay, website.url, str(website.id))
+
+
 @router.post("/", response_model=WebsiteRead, status_code=status.HTTP_201_CREATED)
 def create_website_endpoint(
     website: WebsiteCreate,
+    background: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> WebsiteRead:
@@ -62,13 +75,15 @@ def create_website_endpoint(
         )
     website.user_id = current_user.id  # Associate the website with the current user
     try:
-        return create_website(db, website)
+        created = create_website(db, website)
     except IntegrityError:
         # Two requests raced past the check; the database constraint caught it.
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail=ALREADY_EXISTS
         )
+    check_certificate_soon(background, created)
+    return created
 
 
 @router.get("/", response_model=PaginatedWebsiteReadResponse)
@@ -141,6 +156,7 @@ def get_uptime_logs(
 def update_website_endpoint(
     website_id: UUID,
     website_update: WebsiteUpdate,
+    background: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> WebsiteRead:
@@ -177,6 +193,14 @@ def update_website_endpoint(
     if stopped and end_unwatched(db, website_id, stopped, datetime.now(timezone.utc)):
         db.commit()
         db.refresh(updated_website)
+    # Checks resumed, certificate checks back on, or a new address: what we
+    # knew about the certificate is stale or missing.
+    if (
+        update_data.get("is_active") is True
+        or update_data.get("ssl_check_enabled") is True
+        or "url" in update_data
+    ):
+        check_certificate_soon(background, updated_website)
     return updated_website
 
 
