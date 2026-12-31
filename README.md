@@ -230,6 +230,7 @@ mode fails the run, and the marker has to come off, so the list of known bugs ca
 - [Decisions](DECISIONS.md): the choices that shape the project, with their reasons.
 - [Explainer](docs/explainer.md): how PulseCheck works, in plain words.
 - [Senior stories](docs/senior-stories.md): the strongest engineering decisions, told as interview stories.
+- [Deploying](docs/deploy.md): the free live deployment (Render, Neon, a GitHub Actions schedule), and how to run it.
 - [Wiki](https://github.com/MoigeMatino/pulse-check/wiki).
 
 ## License

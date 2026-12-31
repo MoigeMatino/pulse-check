@@ -30,6 +30,11 @@ celery_app.conf.update(
     result_expires=3600,
 )
 
+# With no worker running (the free deployment, decision 023), tasks run where
+# they are called instead of going to a queue: no Redis needed.
+if os.getenv("CELERY_EAGER", "").lower() == "true":
+    celery_app.conf.task_always_eager = True
+
 celery_app.conf.beat_schedule = {
     # SSL Check Task (runs daily at midnight)
     "periodic-ssl-check": {

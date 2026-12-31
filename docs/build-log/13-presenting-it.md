@@ -41,6 +41,22 @@ then leads with those numbers, a short video and one diagram.
 - **Not in it yet:** an AI explanation. The demo data has none until the benchmark runs with the
   key (#154); the video is re-recorded then, with the same command.
 
+## A free live deployment (#152)
+
+- **Why:** a background worker costs money, and there's no budget for one yet. A monitor still
+  has to check around the clock.
+- **What:** `POST /api/v1/internal/run?job=checks|ssl`, protected by `CRON_TOKEN` (compared in
+  constant time; the route answers 404 when no token is configured). It starts the same tasks
+  Celery beat starts, after the answer is sent. `CELERY_EAGER=true` runs them in the web
+  process. A GitHub Actions schedule calls it every 5 minutes and daily. `render.yaml` describes
+  the free web service; `DATABASE_URL` takes Neon's connection string. Runbook:
+  [docs/deploy.md](../deploy.md). Decision 023.
+- **Checked:** the Docker image with Postgres 17, only `DATABASE_URL`, `CELERY_EAGER` and
+  `CRON_TOKEN` set: migrations ran, a missing or wrong token got 401, and a run checked
+  example.com (up, 692 ms) and its certificate (valid, 53 days left), with no worker or Redis.
+- **Learned:** the whole deployment model changed through one setting and one route, because the
+  tasks never assumed how they would be started.
+
 ## Questions you could be asked
 
 - **Why plain SVG and no icon library?** One path, a few hundred bytes, no dependency, and it

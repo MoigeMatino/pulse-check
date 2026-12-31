@@ -275,3 +275,20 @@ work that out. With a handful of sites a sentence with a name and a number says 
 small chart. Computing in the page adds no endpoint and no second copy of the facts.
 **Cost.** The page holds wording rules that an email digest or an app would have to repeat; they
 move to the API if that happens. Downtime relies on the newest 200 incidents, enough for now.
+
+## 023. A free deployment: an outside schedule starts the checks (31 December 2026)
+
+**Decision.** The live app runs on a free Render web service with Neon's free Postgres. There is no
+always-on worker or Redis: a GitHub Actions schedule calls `POST /api/v1/internal/run` every 5
+minutes (uptime) and daily (certificates), with a secret token, and `CELERY_EAGER=true` runs the
+same Celery tasks in the web process after the answer is sent. Docker Compose and any paid host
+keep Celery beat, the worker and Redis, unchanged.
+**Why.** The owner has no budget for a background worker yet, and a monitor has to keep checking
+around the clock. Free web services sleep when idle; the 5-minute call keeps this one awake, and
+Render's free hours cover one service all month. Neon, unlike Render's free Postgres, doesn't
+expire after 30 days.
+**Cost.** GitHub runs schedules late when it is busy, so checks land every 5 to 15 minutes, not
+exactly every 5; the live run (#153) measures the real gap. A round of checks runs in one web
+process, which suits dozens of sites, not thousands. Retries of a failed check run at once instead
+of after a delay. GitHub pauses schedules after 60 days without commits. Moving to a paid worker
+means setting `CELERY_EAGER` off and running beat: no code changes.
