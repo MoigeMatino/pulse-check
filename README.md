@@ -229,6 +229,7 @@ mode fails the run, and the marker has to come off, so the list of known bugs ca
 - [Build log](docs/build-log/README.md): the plan before each milestone, then what was done and why.
 - [Decisions](DECISIONS.md): the choices that shape the project, with their reasons.
 - [Explainer](docs/explainer.md): how PulseCheck works, in plain words.
+- [Senior stories](docs/senior-stories.md): the strongest engineering decisions, told as interview stories.
 - [Wiki](https://github.com/MoigeMatino/pulse-check/wiki).
 
 ## License
