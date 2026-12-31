@@ -11,7 +11,16 @@ from app.dependencies.settings import get_settings
 
 
 def database_url(settings: Settings) -> str:
-    """The Postgres URL, port included (DB_PORT was read but never used)."""
+    """The Postgres URL: DATABASE_URL as given, or built from the parts, port
+    included (DB_PORT was once read but never used)."""
+    if settings.database_url:
+        return settings.database_url
+    parts = [settings.postgres_user, settings.postgres_password, settings.db_host]
+    if not all(parts + [settings.db_port, settings.postgres_db]):
+        raise RuntimeError(
+            "Set DATABASE_URL, or POSTGRES_USER, POSTGRES_PASSWORD, "
+            "DB_HOST, DB_PORT and POSTGRES_DB."
+        )
     return (
         f"postgresql://{settings.postgres_user}:{settings.postgres_password}"
         f"@{settings.db_host}:{settings.db_port}/{settings.postgres_db}"

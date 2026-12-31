@@ -2,11 +2,14 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    postgres_db: str
-    postgres_user: str
-    postgres_password: str
-    db_host: str
-    db_port: str
+    # The database: either one URL (hosted Postgres such as Neon gives one,
+    # often with ?sslmode=require), or the parts, as Docker Compose sets them.
+    database_url: str | None = None
+    postgres_db: str | None = None
+    postgres_user: str | None = None
+    postgres_password: str | None = None
+    db_host: str | None = None
+    db_port: str | None = None
     secret_key: str
     encryption_algo: str
     # Optional: without it the app starts and rate limiting is switched off,
@@ -28,6 +31,10 @@ class Settings(BaseSettings):
     anthropic_api_key: str | None = None
     explainer_model: str = "claude-haiku-5-5"
     explainer_effort: str = "medium"
+
+    # Lets a scheduler outside the app start the periodic jobs through
+    # POST /api/v1/internal/run (decision 023). Unset, that route is off.
+    cron_token: str | None = None
 
     # Read from the repository root; Docker Compose passes the same values as
     # environment variables, which take precedence.

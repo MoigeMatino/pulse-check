@@ -25,13 +25,20 @@ if config.config_file_name is not None:
 # ref: https://stackoverflow.com/questions/22178339/is-it-possible-to-store-the-
 # alembic-connect-string-outside-of-alembic-ini
 section = config.config_ini_section
-config.set_section_option(section, "POSTGRES_USER", os.environ.get("POSTGRES_USER"))
-config.set_section_option(
-    section, "POSTGRES_PASSWORD", os.environ.get("POSTGRES_PASSWORD")
-)
-config.set_section_option(section, "DB_HOST", os.environ.get("DB_HOST"))
-config.set_section_option(section, "DB_PORT", os.environ.get("DB_PORT"))
-config.set_section_option(section, "POSTGRES_DB", os.environ.get("POSTGRES_DB"))
+if os.environ.get("DATABASE_URL"):
+    # One URL, as hosted Postgres gives it; % doubled for the ini parser.
+    config.set_main_option(
+        "sqlalchemy.url", os.environ["DATABASE_URL"].replace("%", "%%")
+    )
+else:
+    for name in (
+        "POSTGRES_USER",
+        "POSTGRES_PASSWORD",
+        "DB_HOST",
+        "DB_PORT",
+        "POSTGRES_DB",
+    ):
+        config.set_section_option(section, name, os.environ.get(name))
 # add your model's MetaData object here
 # for 'autogenerate' support
 # from myapp import mymodel
