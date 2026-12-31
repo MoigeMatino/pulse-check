@@ -190,6 +190,15 @@ dialog::backdrop { background: rgba(0, 10, 8, 0.6); }
 .incident { border-radius: var(--radius); padding: 18px; background: linear-gradient(165deg, #191d1f 0%, var(--panel-2) 100%); border: 1px solid #1f2426; display: flex; flex-direction: column; gap: 12px; }
 .incident .status { margin-right: 8px; }
 .incident-error { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--down-soft); color: #ffc7ad; font-size: 13px; overflow-wrap: anywhere; }
+.explain { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--accent-soft); }
+.explain h3 { margin: 0; }
+.explain p, .explain ul { margin: 0; }
+.explain ul { padding-left: 18px; }
+.explain-cause { font-size: 15px; font-weight: 600; }
+.explain details summary { cursor: pointer; color: var(--accent); min-height: 32px; display: flex; align-items: center; }
+.explain .cited { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
+.explain .cited .num { color: var(--muted); margin-right: 6px; }
+.ghost.small { min-height: 40px; font-size: 13px; }
 .incident-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
 .timeline, .alerts { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
 .timeline li { padding-left: 16px; position: relative; }

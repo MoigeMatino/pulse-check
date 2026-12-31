@@ -7,7 +7,7 @@ import {
   clock, dayChips, escapeHtml as e, formatMs, formatPercent, needsYou, parseRoute, parseTime,
   statusPill, todayEvents, when,
 } from "./lib.js";
-import { renderAlerts, renderIncidents, renderSite, setupAlerts, setupSite } from "./pages.js";
+import { renderAlerts, renderIncidents, renderSite, setupAlerts, setupExplain, setupSite } from "./pages.js";
 import { $, avatar, drawChart, RANGE, RANGE_WORDS, TONE } from "./ui.js";
 
 const SPAN_MS = { Days: 864e5, Weeks: 7 * 864e5, Months: 30 * 864e5 };
@@ -289,6 +289,7 @@ setupSite({
   reload: () => load(),
   navigate: (hash) => (location.hash = hash),
 });
+setupExplain({ reload: () => load() });
 setupAlerts({
   reloadPrefs: async () => {
     state.prefs = await data.preferences();

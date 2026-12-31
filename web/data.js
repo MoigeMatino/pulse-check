@@ -91,9 +91,20 @@ export async function dashboard(range, until = null, key = range) {
   return call(`/dashboard?${query}`);
 }
 
+// Whether the server can write AI explanations, as the last incident list said.
+let explainer = false;
+export const explainerEnabled = () => explainer;
+
 export async function incidents() {
-  if (isDemo) return (await recorded("incidents")).data;
-  return (await call("/incidents?limit=200")).data;
+  const list = isDemo ? await recorded("incidents") : await call("/incidents?limit=200");
+  explainer = !isDemo && Boolean(list.explainer_enabled);
+  return list.data;
+}
+
+/** Ask for an incident to be explained (again); the answer comes later. */
+export async function explain(incidentId) {
+  if (isDemo) throw new Error(DEMO_OFF);
+  return call(`/incidents/${encodeURIComponent(incidentId)}/explain`, { method: "POST" });
 }
 
 export async function me() {
