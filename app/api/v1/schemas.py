@@ -330,6 +330,17 @@ class DashboardPoint(BaseModel):
     failed: int
     avg_ms: Optional[int]  # None when there were no successful checks
     max_ms: Optional[int]
+    # Each site's own points only (the summary's combined series has none):
+    median_ms: Optional[int] = None  # the median of the bucket's good checks
+    usual_ms: Optional[int] = None  # the site's usual for these hours of the day
+    ratio: Optional[float] = None  # median / usual; None without enough of either
+
+
+class DashboardSpeed(BaseModel):
+    state: str  # learning (no usual yet), usual or unusual
+    peak_ratio: Optional[float]  # the slowest bucket against its usual
+    peak_at: Optional[datetime]
+    since: Optional[datetime]  # when the current unusual run began; None if over
 
 
 class DashboardCertificate(BaseModel):
@@ -352,7 +363,7 @@ class DashboardSite(BaseModel):
     id: UUID
     name: str
     url: str
-    status: str  # down, recovering, waiting, up or paused
+    status: str  # down, recovering, refusing, waiting, up or paused
     status_since: Optional[datetime]  # None while paused
     last_checked: Optional[datetime]
     last_error: Optional[str]
@@ -363,6 +374,7 @@ class DashboardSite(BaseModel):
     certificate: DashboardCertificate
     open_incidents: List[DashboardIncident]
     series: List[DashboardPoint]
+    speed: DashboardSpeed
     recent_checks: List[bool]  # the latest checks, oldest first; True = good
 
 
