@@ -133,7 +133,15 @@ def uptime_evidence(db: Session, incident: Incident) -> list[str]:
         )
         .order_by(UptimeLog.timestamp)
     ).all()
-    failed = [log for log in since if not log.is_up]
+    failed = [log for log in since if not log.is_up and not log.refused]
+    refused = [log for log in since if log.refused]
+    if refused:
+        codes = sorted({log.status_code for log in refused if log.status_code})
+        lines.append(
+            f"{len(refused)} check(s) since the start were refused "
+            f"(HTTP {', '.join(map(str, codes))}): the site answered but wouldn't serve "
+            "the check, so they show neither up nor down."
+        )
     shown = failed
     if len(failed) > FAILED_CHECKS_SHOWN:
         half = FAILED_CHECKS_SHOWN // 2
