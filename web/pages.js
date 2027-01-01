@@ -1,10 +1,11 @@
-// The pages beyond the overview: one site, incidents, alert settings.
+// The pages beyond the overview: one site, incidents, alert settings, access tokens.
 // Each render takes what app.js loaded; every server value is escaped.
 
 import * as data from "./data.js";
 import {
   alertLine, escapeHtml as e, explanationView, formatDuration, formatMs, formatPercent, INCIDENT_STATE_WORDS,
-  incidentTimeline, preferencesBody, sortIncidents, statusPill, when,
+  incidentTimeline, mcpCommand, parseTime, preferencesBody, sortIncidents, statusPill, tokenLine, visibleTokens,
+  when,
 } from "./lib.js";
 import { $, avatar, drawChart, RANGE_WORDS, TONE } from "./ui.js";
 
@@ -254,6 +255,104 @@ export function setupExplain({ reload }) {
     } catch (error) {
       button.disabled = false;
       button.insertAdjacentHTML("afterend", `<p class="error small">${e(error.message)}</p>`);
+    }
+  });
+}
+
+// --- Access tokens --------------------------------------------------------------------
+
+/** Forget a new token once the person has moved on: it's shown once. */
+export function clearNewToken() {
+  $("token-new").hidden = true;
+  $("token-value").textContent = "";
+  $("token-command").textContent = "";
+}
+
+export function renderTokens({ tokens, now }) {
+  const list = $("token-list");
+  list.replaceChildren();
+  const shown = visibleTokens(tokens, now);
+  for (const token of shown) {
+    const item = document.createElement("li");
+    const expired = token.expires_at && parseTime(token.expires_at) <= now;
+    if (expired) item.classList.add("expired");
+    const words = document.createElement("div");
+    const name = document.createElement("div");
+    name.className = "name";
+    name.textContent = token.name;
+    const meta = document.createElement("p");
+    meta.className = "meta";
+    meta.textContent = tokenLine(token, now);
+    words.append(name, meta);
+    const revoke = document.createElement("button");
+    revoke.type = "button";
+    revoke.className = "ghost";
+    revoke.textContent = "Revoke";
+    revoke.dataset.revoke = token.id;
+    revoke.dataset.name = token.name;
+    revoke.setAttribute("aria-label", `Revoke ${token.name}`);
+    item.append(words, revoke);
+    list.append(item);
+  }
+  $("token-empty").hidden = shown.length > 0;
+  $("token-error").textContent = "";
+  $("token-demo").hidden = !data.isDemo;
+}
+
+async function copy(text, button) {
+  try {
+    await navigator.clipboard.writeText(text);
+    button.textContent = "Copied";
+  } catch {
+    button.textContent = "Select and copy it";
+  }
+  setTimeout(() => (button.textContent = button.dataset.label), 2000);
+}
+
+export function setupTokens({ reload }) {
+  const form = $("token-form");
+  for (const id of ["token-copy", "command-copy"]) $(id).dataset.label = $(id).textContent;
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    $("token-error").textContent = "";
+    $("token-saved").textContent = "";
+    const name = form.name.value.trim();
+    if (!name) return ($("token-error").textContent = "Give the token a name, so you can tell it apart later.");
+    const button = form.querySelector("button[type=submit]");
+    button.disabled = true;
+    try {
+      const made = await data.makeToken({
+        name,
+        scope: form.scope.value,
+        expires_in_days: Number(form.expires.value),
+      });
+      form.reset();
+      $("token-value").textContent = made.key;
+      $("token-command").textContent = mcpCommand(made.key, location.origin);
+      $("token-new").hidden = false;
+      $("token-new").scrollIntoView({ block: "start" });
+      await reload();
+    } catch (failure) {
+      $("token-error").textContent = failure.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+  $("token-copy").addEventListener("click", (e) => copy($("token-value").textContent, e.currentTarget));
+  $("command-copy").addEventListener("click", (e) => copy($("token-command").textContent, e.currentTarget));
+  $("token-done").addEventListener("click", clearNewToken);
+  $("token-list").addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-revoke]");
+    if (!button) return;
+    const sure = confirm(`Revoke "${button.dataset.name}"? Anything using it stops working at once. This can't be undone.`);
+    if (!sure) return;
+    $("token-error").textContent = "";
+    try {
+      await data.revokeToken(button.dataset.revoke);
+      await reload();
+      $("token-saved").textContent = `Revoked "${button.dataset.name}".`;
+    } catch (failure) {
+      $("token-error").textContent = failure.message;
     }
   });
 }

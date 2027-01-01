@@ -236,3 +236,22 @@ dialog > h2, dialog > p { margin: 0 0 12px; }
   .x-labels span:nth-child(even) { display: none; } /* four labels fit a phone */
   .add-card { min-height: 72px; }
 }
+
+/* Access tokens */
+select { min-height: 46px; padding: 0 12px; border-radius: 12px; border: 1px solid #30363a; background: var(--panel-2); color: inherit; font: inherit; }
+.choices { display: flex; flex-direction: column; gap: 2px; }
+.token-new { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 18px; border-radius: 18px; border: 1px solid #2a4a40; background: #12201b; }
+.token-new h2, .token-new p { margin: 0; }
+.secret { display: flex; gap: 10px; align-items: center; }
+.secret code { flex: 1; min-width: 0; overflow-wrap: anywhere; padding: 12px 14px; border-radius: 12px; background: var(--panel-2); font-size: 14px; }
+.command { margin: 8px 0; padding: 12px 14px; border-radius: 12px; background: var(--panel-2); overflow-x: auto; font-size: 13px; line-height: 1.5; }
+.token-new summary { cursor: pointer; color: var(--accent); }
+.token-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.token-list li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; border: 1px solid #22272a; border-radius: 14px; }
+.token-list .name { font-weight: 600; }
+.token-list .meta { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+.token-list li.expired { opacity: 0.6; }
+.choices label.check { align-items: flex-start; padding: 6px 0; }
+.choices label.check input { margin-top: 2px; }
+.choices label.check .muted { display: block; font-weight: 400; margin-top: 2px; }
+#token-saved:empty, #token-error:empty { display: none; }
