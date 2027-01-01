@@ -1,15 +1,27 @@
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Cookie,
+    Depends,
+    HTTPException,
+    Request,
+    Response,
+    status,
+)
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlmodel import Session, select
 
+from app import password_reset
 from app.api.v1.models import APIKey, User
 from app.api.v1.schemas import (
     APIKeyCreate,
     APIKeyRead,
     APIKeyResponse,
+    PasswordResetConfirm,
+    PasswordResetRequest,
     UserCreate,
     UserRead,
 )
@@ -56,7 +68,7 @@ def login_user(
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db),
 ) -> dict:
-    user = db.exec(select(User).where(User.email == form_data.username)).first()
+    user = get_user_by_email(db, form_data.username)
     if not user or not verify_password(form_data.password, user.password_hash):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -183,3 +195,25 @@ def revoke_api_key(
     key.is_active = False
     db.add(key)
     db.commit()
+
+
+@router.post("/password-reset", status_code=status.HTTP_202_ACCEPTED)
+def request_password_reset(
+    body: PasswordResetRequest, background: BackgroundTasks
+) -> dict:
+    """Email a link to choose a new password. The answer is the same whether or
+    not the email has an account; the work happens after it (app/password_reset)."""
+    background.add_task(password_reset.handle_request, body.email)
+    return {"detail": password_reset.ANSWER}
+
+
+@router.post("/password-reset/confirm")
+def confirm_password_reset(
+    body: PasswordResetConfirm, db: Session = Depends(get_db)
+) -> dict:
+    """Set the new password from the emailed link. Every session ends."""
+    try:
+        password_reset.finish(db, body.token, body.password)
+    except password_reset.Spent as spent:
+        raise HTTPException(status_code=400, detail=str(spent))
+    return {"detail": "Password changed. Sign in with the new one."}
