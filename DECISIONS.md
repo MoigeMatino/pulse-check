@@ -349,3 +349,13 @@ our own fixes it later. Brevo shows the same warning on the sender page. If Rend
 too, the fallback is Brevo's HTTPS API (port 443). The answer can't say "no such account", so a person who mistypes their
 email just gets no email. The per-account limit doesn't stop one caller trying many addresses;
 that needs per-address limiting once Redis is back.
+
+## 027. Checks say who they are (1 January 2027)
+
+**Decision.** Every check sends `User-Agent: PulseCheck/1.0 (uptime monitor;
++https://github.com/MoigeMatino/pulse-check)`, redirects included.
+**Why.** Checks went out as httpx's default, `python-httpx/…`, and some sites refuse generic
+clients: Wikipedia answered 403 to it and 200 to a named client, from the same connection. A name
+and a link also let a site's owner see what the requests are and allow them.
+**Cost.** Sites that block monitors by name can now do so. And it doesn't help where the block is
+about the address: Reddit refuses Render's addresses whatever the client says (#176).

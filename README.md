@@ -183,6 +183,9 @@ Not built yet: SMS alerts.
 ### Usage
 Every route is under `/api/v1`. Interactive docs are at http://localhost:8000/docs.
 
+- **What the checks send:** a GET to each site's address (redirects followed, private addresses
+  refused), with `User-Agent: PulseCheck/1.0 (uptime monitor; +https://github.com/MoigeMatino/pulse-check)`,
+  so a site's owner can recognise and allow it.
 - **Forgot password:** `POST /api/v1/auth/password-reset` with `{"email": ...}` emails a link
   (single use, 30 minutes); the page at that link calls `/auth/password-reset/confirm`. The
   answer is the same whether or not the email has an account.
