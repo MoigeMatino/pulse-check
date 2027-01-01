@@ -4,7 +4,7 @@
 
 import * as data from "./data.js";
 import {
-  certificateRows, certificatesOff, certificatesWanted, clock, listWords, downtimeSummary, escapeHtml as e, forYourInformation, formatMs, formatPercent, needsYou,
+  certificateAnswer, certificateFacts, certificateRows, certificatesOff, certificatesWanted, certificateTimeline, clock, comingUp, shorterCertificates, listWords, downtimeSummary, escapeHtml as e, forYourInformation, formatMs, formatPercent, needsYou,
   overviewStatus,
   parseRoute, parseTime, recentWords, sparkline, speedStory, statusPill, usualHover, todayEvents, typicalSite, when,
   resetTokenFrom,
@@ -13,7 +13,7 @@ import {
   clearNewToken, renderAlerts, renderIncidents, renderSite, renderTokens, setupAlerts, setupExplain, setupSite,
   setupTokens,
 } from "./pages.js";
-import { $, avatar, drawUsualChart, RANGE, RANGE_WORDS, setHover, siteColor, TONE, useShades } from "./ui.js";
+import { $, avatar, drawUsualChart, RANGE, RANGE_WORDS, setHover, siteColor, siteShade, TONE, useShades } from "./ui.js";
 
 const REFRESH_MS = 60_000;
 const SHORT_RANGE = { Days: "last 24 hours", Weeks: "last 7 days", Months: "last 30 days" };
@@ -170,7 +170,7 @@ function render(refreshing = false) {
   } else if (page === "alerts" && !refreshing) {
     renderAlerts({ loaded: state.loaded, prefs: state.prefs });
   } else if (page === "certificates") {
-    renderCertificates(main.sites);
+    renderCertificates(main.sites, now);
   } else if (page === "tokens" && !refreshing) {
     renderTokens({ tokens: state.tokens, now: new Date() });
   }
@@ -250,16 +250,60 @@ function renderChart(chart, incidents, now) {
   $("summary").innerHTML = [speed, down].filter(Boolean).map((line) => `<p>${sentence(line)}</p>`).join("");
 }
 
-function renderCertificates(sites) {
+// The Certificates page (#206): the answer, what's coming up, the timeline, a
+// heads-up about shorter certificates, and each certificate's facts.
+function renderCertificates(sites, now) {
   const rows = certificateRows(sites);
   const off = certificatesOff(sites);
   $("certs-empty").hidden = Boolean(rows.length || off.length);
-  $("certs").innerHTML = rows.map((r) => `<div class="row ${r.tone}">
-      <a class="cert-name card-link" href="#/sites/${encodeURIComponent(r.site.id)}">${e(r.site.name)}</a>
-      <span class="bar" aria-hidden="true"><i style="width:${(r.width * 100).toFixed(1)}%"></i></span>
-      <span class="days num">${e(r.label)}</span>
-      <span class="cert-note">${e(r.note)}</span></div>`).join("");
+  $("certs-content").hidden = !rows.length && !off.length;
   $("certs-off").textContent = off.length ? `Certificate checks are off for ${listWords(off)}.` : "";
+  const siteLink = (site) => `<a href="#/sites/${encodeURIComponent(site.id)}">${e(site.name)}</a>`;
+
+  const answer = certificateAnswer(sites, now);
+  $("cert-answer").textContent = answer?.title ?? "";
+  $("cert-answer").className = `cert-answer ${answer?.tone ?? ""}`;
+  $("cert-answer-detail").textContent = answer?.detail ?? "";
+
+  const coming = comingUp(sites, now);
+  $("coming-section").hidden = !coming.length;
+  $("coming").innerHTML = coming.map((item) => `<li class="${item.tone}">
+      <span class="when num">${e(item.at.toLocaleDateString([], { day: "numeric", month: "short" }))}</span>
+      <span><b>${siteLink(item.site)}</b> ${e(item.words)}</span></li>`).join("");
+
+  const drawn = certificateTimeline(sites, now);
+  $("timeline-section").hidden = !drawn;
+  if (drawn) {
+    const pct = (v) => `${(v * 100).toFixed(2)}%`;
+    // The site's own colour; amber and coral only for the certificate itself.
+    const colorOf = (row) => (row.tone === "warn" ? "var(--warn)" : row.tone === "down" ? "var(--down)" : siteShade(row.site));
+    $("cert-timeline").innerHTML = `
+      <div class="tl-over" aria-hidden="true"><i class="tl-today" style="left:${pct(drawn.today)}"><span>today</span></i></div>
+      ${drawn.rows.map((row) => `<div class="tl-row">
+        <span class="tl-name">${siteLink(row.site)}</span>
+        <div class="tl-track" role="img" aria-label="${e(`${row.site.name}: ${row.note}`)}">
+          ${row.bars.map((bar) => `<i class="tl-bar${bar.current ? " current" : ""}" style="left:${pct(bar.from)};width:${pct(bar.to - bar.from)}${bar.current ? `;background:${colorOf(row)}` : ""}"></i>`).join("")}
+          ${row.usualAt == null ? "" : `<i class="tl-usual" style="left:${pct(row.usualAt)}"></i>`}
+        </div>
+        <span class="tl-note ${row.tone}">${e(row.note)}</span></div>`).join("")}
+      <div class="tl-row tl-axis-row" aria-hidden="true"><span></span>
+        <div class="tl-axis">${drawn.months.map((m) => `<span style="left:${pct(m.at)}">${e(m.label)}</span>`).join("")}</div><span></span></div>`;
+  }
+
+  const heads = shorterCertificates(sites);
+  $("cert-heads-up").hidden = !heads.length;
+  $("cert-heads-up").innerHTML = heads.length
+    ? `<b>Shorter certificates are coming.</b> ${heads.map((h) => e(h.text)).join(" ")}` : "";
+
+  const facts = certificateFacts(sites);
+  $("facts-section").hidden = !facts.length;
+  $("cert-facts").innerHTML = facts.map((f) => `<tr>
+      <th scope="row">${siteLink(f.site)}${f.names ? `<div class="cert-names">${e(f.names)}</div>` : ""}</th>
+      <td data-label="Issued by">${e(f.issuer)}</td>
+      <td data-label="Lasts">${e(f.lasts)}</td>
+      <td data-label="Renewed">${e(f.renewed)}</td>
+      <td data-label="Without a valid certificate">${e(f.invalid)}</td>
+      <td data-label="Connection">${e(f.connection)}</td></tr>`).join("");
 }
 
 function renderCards(sites, now) {

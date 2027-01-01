@@ -18,7 +18,7 @@ import math
 import os
 import random
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from uuid import UUID
 
@@ -68,7 +68,14 @@ SITES = [
         "base": 180,
         "spread": 60,
         "expires": NOW + timedelta(days=81),
-        "certificate": (90, 30, "Let's Encrypt R11"),  # lifetime, renewed at, issuer
+        "certificate": (90, 30, "E6"),  # lifetime, renewed at, issuer
+        # What the certificate and connection say (#206)
+        "details": (
+            "Let's Encrypt",
+            "ECDSA P-256",
+            "TLSv1.3",
+            "shop.example, www.shop.example",
+        ),
         # Down since 14:01 today; a 25-minute outage on 26 December.
         "down": [(at(29, 14, 0), NOW + EVERY), (at(26, 10, 0), at(26, 10, 25))],
     },
@@ -78,7 +85,13 @@ SITES = [
         "base": 240,
         "spread": 80,
         "expires": NOW + timedelta(days=64),
-        "certificate": (90, 30, "Let's Encrypt R11"),
+        "certificate": (90, 30, "R11"),
+        "details": (
+            "Let's Encrypt",
+            "RSA 2048",
+            "TLSv1.3",
+            "blog.example, www.blog.example",
+        ),
         # Flapping this afternoon: down, up, down, then back since 13:52.
         "down": [(at(29, 13, 30), at(29, 13, 35)), (at(29, 13, 40), at(29, 13, 50))],
     },
@@ -89,7 +102,8 @@ SITES = [
         "spread": 30,
         "expires": NOW + timedelta(days=12, hours=3),
         # Renewed at 30 days left all year; this time it didn't (#192).
-        "certificate": (90, 30, "Let's Encrypt R10"),
+        "certificate": (90, 30, "E5"),
+        "details": ("Let's Encrypt", "ECDSA P-256", "TLSv1.3", "docs.example"),
         "down": [],
         # Three times its usual speed since 11:20 today: what the overview
         # graph is for (#191).
@@ -100,12 +114,11 @@ SITES = [
         "url": "https://api.example",
         "base": 130,
         "spread": 50,
-        "expires": NOW + timedelta(days=203),
-        "certificate": (
-            365,
-            30,
-            "DigiCert",
-        ),  # yearly: one renewal seen, still learning
+        "expires": NOW + timedelta(days=180),
+        # 199 days: the longest a certificate issued since 15 March 2026 may
+        # last. From 15 March 2027 it's 100, so the page gives a heads-up (#206).
+        "certificate": (199, 30, "Sectigo Public Server Authentication CA DV R36"),
+        "details": ("Sectigo Limited", "RSA 2048", "TLSv1.2", "api.example"),
         # A short outage on 22 December, and a certificate hiccup that day.
         "down": [(at(22, 9, 40), at(22, 9, 55))],
         "ssl_invalid": [at(22, 0, 0)],
@@ -123,6 +136,18 @@ SITES = [
 
 
 CERT_HISTORY = timedelta(days=365)
+
+
+def certificate_details(site, expiry):
+    """The fields a check keeps about the certificate beyond its expiry (#206)."""
+    org, key, tls, names = site["details"]
+    return dict(
+        valid_from=expiry - timedelta(days=site["certificate"][0]),
+        issuer_org=org,
+        key=key,
+        tls_version=tls,
+        names=names,
+    )
 
 
 def expiry_on(site, moment):
@@ -184,13 +209,15 @@ def main():
         while day < START:
             for site, website in websites:
                 if site["expires"]:
+                    expiry = expiry_on(site, day)
                     db.add(
                         SSLLog(
                             website_id=website.id,
                             timestamp=day,
                             is_valid=True,
-                            valid_until=expiry_on(site, day),
+                            valid_until=expiry,
                             issuer=site["certificate"][2],
+                            **certificate_details(site, expiry),
                         )
                     )
             day += timedelta(days=1)
@@ -228,14 +255,16 @@ def main():
                 if moment.hour == 0 and moment.minute < 5 and site["expires"]:
                     bad = moment.replace(minute=0) in site.get("ssl_invalid", [])
                     error = "certificate has expired" if bad else None
+                    expiry = expiry_on(site, moment)
                     db.add(
                         SSLLog(
                             website_id=website.id,
                             timestamp=moment,
                             is_valid=not bad,
                             error=error,
-                            valid_until=None if bad else expiry_on(site, moment),
+                            valid_until=None if bad else expiry,
                             issuer=None if bad else site["certificate"][2],
+                            **({} if bad else certificate_details(site, expiry)),
                         )
                     )
                     ssl = record_check(
@@ -298,7 +327,7 @@ def main():
         prefs = preferences(db, user).model_dump(mode="json")
 
     def encode(value):
-        if isinstance(value, datetime):
+        if isinstance(value, date):  # a datetime is a date too
             return value.isoformat()
         if isinstance(value, UUID):
             return str(value)

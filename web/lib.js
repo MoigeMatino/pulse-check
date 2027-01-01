@@ -241,6 +241,147 @@ export function certificateRows(sites) {
   return rows.sort((a, b) => a.days - b.days || a.site.name.localeCompare(b.site.name));
 }
 
+// --- The Certificates page (#206) --------------------------------------------------
+
+const DAY_MS = 86400000;
+const NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+const numberWord = (n) => NUMBER_WORDS[n] ?? String(n);
+const dayMonthLong = (at) => parseTime(at).toLocaleDateString([], { day: "numeric", month: "long" });
+const dayMonthYear = (at) => parseTime(at).toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" });
+
+/** When a site's current certificate expires: from its timeline, or from days left. */
+export function expiryOf(site, now) {
+  const current = site.certificate.renewal?.certificates?.at(-1);
+  if (current) return parseTime(current.expires);
+  const left = site.certificate.days_left;
+  return left == null ? null : new Date(+now + left * DAY_MS);
+}
+
+/** The page's first line: what needs you, or that nothing does. */
+export function certificateAnswer(sites, now) {
+  const rows = certificateRows(sites);
+  if (!rows.length) return null;
+  const wanted = rows.filter((r) => r.tone !== "calm");
+  const others = rows.length - wanted.length;
+  const detail = others
+    ? `${wanted.length ? `The other ${others === 1 ? "one has" : `${numberWord(others)} have`}` : "Every one has"} time left. PulseCheck checks each certificate every day and learns when it usually renews.`
+    : "PulseCheck checks each certificate every day and learns when it usually renews.";
+  if (!wanted.length) return { title: "Every certificate has time left.", detail, tone: "calm" };
+  if (wanted.length > 1) {
+    return { title: `${numberWord(wanted.length)[0].toUpperCase()}${numberWord(wanted.length).slice(1)} certificates need you: ${listWords(wanted.map((r) => r.site.name))}.`,
+      detail, tone: wanted.some((r) => r.tone === "down") ? "down" : "warn" };
+  }
+  const [{ site, tone }] = wanted;
+  const expiry = expiryOf(site, now);
+  const title = site.certificate.valid === false ? `${site.name} certificate isn't valid.`
+    : site.certificate.renewal?.state === "late" ? `${site.name} hasn't renewed. It expires on ${dayMonthLong(expiry)}.`
+    : `${site.name} certificate expires on ${dayMonthLong(expiry)}.`;
+  return { title, detail, tone };
+}
+
+/** What happens in the next `days` days, soonest first: expected renewals and expiries. */
+export function comingUp(sites, now, days = 60) {
+  const until = +now + days * DAY_MS;
+  const items = [];
+  for (const row of certificateRows(sites)) {
+    const { site } = row;
+    const c = site.certificate, r = c.renewal ?? {};
+    if (c.valid === false || c.days_left == null) continue;
+    const expiry = expiryOf(site, now);
+    if (r.state === "on_track" && r.details?.next_renewal_at) {
+      const at = parseTime(r.details.next_renewal_at);
+      if (+at > until) continue;
+      items.push(+at < +now
+        ? { at: now, site, tone: "calm", words: "is due to renew" }
+        : { at, site, tone: "calm", words: "usually renews" });
+    } else if (+expiry <= until) {
+      items.push({ at: expiry, site, tone: row.tone === "calm" ? "calm" : "warn",
+        words: r.state === "late" ? "expires unless it renews first" : "expires" });
+    }
+  }
+  return items.sort((a, b) => a.at - b.at || a.site.name.localeCompare(b.site.name));
+}
+
+/** The timeline: one row per site with a certificate history, on one calendar.
+ * Positions are 0–1 across the span. Earlier certificates end where the next
+ * one took over; only the current one runs to its expiry. */
+export function certificateTimeline(sites, now) {
+  const rows = certificateRows(sites).filter((r) => r.site.certificate.renewal?.certificates?.length);
+  if (!rows.length) return null;
+  const all = rows.flatMap((r) => r.site.certificate.renewal.certificates);
+  const monthStart = (d) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
+  const earliest = Math.max(Math.min(...all.map((c) => +parseTime(c.seen))), +now - 183 * DAY_MS);
+  const latest = Math.max(...all.map((c) => +parseTime(c.expires)), +now + 60 * DAY_MS);
+  const start = monthStart(new Date(earliest));
+  const last = new Date(latest);
+  const end = new Date(Date.UTC(last.getUTCFullYear(), last.getUTCMonth() + 1, 1));
+  const span = end - start;
+  const at = (d) => Math.min(1, Math.max(0, (parseTime(d) - start) / span));
+  const months = [];
+  for (let m = new Date(start); m <= end; m = new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth() + 1, 1))) {
+    months.push({ at: at(m), label: m.toLocaleDateString([], { month: "short", timeZone: "UTC" }) + (m.getUTCMonth() === 0 ? ` ${m.getUTCFullYear()}` : "") });
+  }
+  return {
+    today: at(now),
+    months,
+    rows: rows.map(({ site, tone, days, label }) => {
+      const r = site.certificate.renewal;
+      const certs = r.certificates;
+      const bars = certs.map((c, i) => {
+        const current = i === certs.length - 1;
+        const to = current ? c.expires : certs[i + 1].seen;
+        return { from: at(c.seen), to: at(to), current };
+      }).filter((b) => b.to > b.from);
+      const expires = certs.at(-1).expires;
+      const usualAt = r.usual_days_left != null && ["on_track", "late"].includes(r.state)
+        ? at(new Date(+parseTime(expires) - r.usual_days_left * DAY_MS)) : null;
+      const note = tone === "down" ? label
+        : r.state === "late" ? `${label} left · usually renews with ${r.usual_days_left} left`
+        : r.state === "on_track" && r.details?.next_renewal_at ? `${label} left · renews about ${dayMonth(r.details.next_renewal_at)}`
+        : r.state === "learning" ? `${label} left · still learning when it renews`
+        : `${label} left`;
+      return { site, tone: r.state === "late" || tone === "down" ? tone : "calm", days, bars, usualAt, note };
+    }),
+  };
+}
+
+/** Heads-ups for sites whose next certificate must be shorter than the ones they have. */
+export function shorterCertificates(sites) {
+  return sites.filter((s) => s.status !== "paused" && s.certificate.renewal?.details?.shorter_limit)
+    .map((s) => {
+      const d = s.certificate.renewal.details, limit = d.shorter_limit;
+      const ratio = d.lifetime_days / limit.days;
+      const often = ratio >= 2.5 ? `about ${numberWord(Math.round(ratio))} times as often`
+        : ratio >= 1.7 ? "about twice as often" : "more often";
+      return { site: s, text: `${s.name} certificates last ${d.lifetime_days} days. Certificates issued from ${dayMonthYear(limit.since)} can last at most ${limit.days} days, so its next one will need renewing ${often}. Worth making sure its renewal is automatic.` };
+    });
+}
+
+const NOT_KNOWN = "Not known yet";
+
+/** "TLSv1.3" → "TLS 1.3". */
+export const tlsWords = (version) => (version ? version.replace(/^TLSv/, "TLS ") : null);
+
+/** The "Each certificate" table: one row of words per site. */
+export function certificateFacts(sites) {
+  return certificateRows(sites).filter((r) => r.site.certificate.renewal?.details).map(({ site }) => {
+    const r = site.certificate.renewal, d = r.details;
+    const issuer = d.issuer_org && d.issuer ? `${d.issuer_org} (${d.issuer})` : d.issuer_org ?? d.issuer ?? NOT_KNOWN;
+    const times = d.renewals_this_year;
+    let renewed;
+    if (!times) renewed = r.certificates?.length === 1 ? "Not yet: one certificate so far" : "Not in the past year";
+    else {
+      const [few, most] = d.renewed_days_left;
+      const count = times === 1 ? "Once" : `${times} times`;
+      renewed = few === most ? `${count} this year, ${times === 1 ? "with" : "always with"} ${few} days left` : `${count} this year, with ${few}–${most} days left`;
+    }
+    const invalid = d.invalid_times ? `${d.invalid_times === 1 ? "Once" : `${d.invalid_times} times`}, for ${formatDuration(d.invalid_seconds)}` : "Never";
+    const connection = [tlsWords(d.tls_version), d.key].filter(Boolean).join(" · ") || NOT_KNOWN;
+    const names = d.names.length > 3 ? `${d.names.slice(0, 3).join(", ")} and ${d.names.length - 3} more` : d.names.join(", ");
+    return { site, names, issuer, lasts: d.lifetime_days ? `${d.lifetime_days} days` : NOT_KNOWN, renewed, invalid, connection };
+  });
+}
+
 /** How many certificates want attention: the Certificates icon's badge. */
 export function certificatesWanted(sites) {
   return certificateRows(sites).filter((r) => r.tone !== "calm").length;
@@ -690,8 +831,11 @@ export function mcpCommand(token, appUrl) {
 // Sites that are up each get a shade from mint to teal, so a page of healthy sites isn't one
 // flat colour. The colours that mean something (coral, amber, grey) stay as they are.
 
-// Alternating light and deep, green to cyan, so neighbours differ clearly.
-export const UP_SHADES = ["#5ee0c8", "#86efac", "#2dd4bf", "#a7f3d0", "#22d3ee", "#34d399", "#99f6e4"];
+// Six colours you can tell apart (every pair at least 20 apart in CIELAB ΔE),
+// all far from the amber and coral that mean something. The first is
+// PulseCheck's own turquoise. The owner found the first set, all greens, too
+// alike (#206).
+export const UP_SHADES = ["#5ee0c8", "#4ade80", "#38bdf8", "#a78bfa", "#f0abfc", "#94a3f8"];
 
 /** A small, stable number from a site's id (FNV-1a). */
 export function idHash(id) {

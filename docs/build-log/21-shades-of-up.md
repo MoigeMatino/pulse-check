@@ -55,3 +55,12 @@ looks varied but calm, and a problem still stands out.
   on every device. Collisions are resolved on the page, in id order.
 - **What if someone can't tell the shades apart?** They don't carry meaning; the name and the
   status pill do. The shades are only there to make a healthy page less flat.
+
+## Follow-up: colours you can tell apart (#206)
+
+The owner found the shades "kinda indistinguishable", and the numbers agreed: the closest two
+were 6.7 apart in CIELAB ΔE, where about 2 is just noticeable and 20 is clearly different. The
+set is now six colours (turquoise, green, sky blue, violet, pink, periwinkle), every pair at least
+20 apart and every one at least 60 from the amber and coral that mean something. The test
+measures ΔE instead of checking a hue range, and keeps the old closest pair as an example of
+what fails. Lesson: "distinct" is measurable, so test it by measuring, not by hue bounds.

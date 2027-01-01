@@ -421,3 +421,24 @@ a yearly one. Daily checks come from the GitHub Actions backup timer, which can 
 renewal only has to be seen once, so that's tolerable. A site whose renewal point varies a lot
 (renewed by hand) gets a usual point that means little; the 5-day margin absorbs small drift
 only.
+
+## 031. A Certificates page built from what each check already reads (1 January 2027)
+
+**Decision.** The Certificates page (#206) opens with one sentence on what needs you, then the
+renewals and expiries due in the next 60 days, a timeline of each site's certificates on one
+calendar (today marked, each certificate from first seen to expiry, its usual renewal point
+ticked), a heads-up for sites whose next certificate must be shorter, and a table of each
+certificate's facts. To fill the table, each daily check now keeps five more things it was
+already reading: the issue date, the issuer's organisation, the key, the names covered and the
+TLS version. Sites that are up get six distinct colours instead of seven greens.
+**Why.** The owner asked for more than a list of days left. Everything on the page comes from the
+certificate in hand or the history PulseCheck already keeps: no extra connections, no new
+dependency. The heads-up follows the CA/Browser Forum's ballot SC-081 (200 days from 15 March
+2026, 100 from 15 March 2027, 47 from 15 March 2029), judged at the site's next expected
+renewal, because that's the certificate the limit applies to. The first colours were all
+greens: their closest pair was 6.7 apart in CIELAB ΔE, barely more than just noticeable; the
+new six are at least 20 apart and at least 60 from amber and coral, and tests hold them to it.
+**Cost.** The new fields are empty for checks before this change, so the table says "Not known
+yet" until the next daily check. The lifetime of a certificate seen mid-life is only known from
+its issue date. The limits are dates in code: if the Forum changes them, the list needs editing.
+A site's colour no longer says "up" by itself; the status pill does that.

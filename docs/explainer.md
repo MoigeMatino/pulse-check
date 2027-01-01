@@ -206,8 +206,25 @@ test passes and the marker must come off. That keeps the list of what's broken h
   usually inside its own network.
 - **Expected failure (xfail):** a test we know fails today, kept on purpose to describe a bug.
 
-## Shades of up
+## Site colours
 
-Each site that's up has its own shade of green or cyan, picked from its id so it stays the same
-(#198). Status colours always win: coral is down, amber is settling or refusing, grey is waiting
+Each site that's up has its own colour, picked from its id so it stays the same (#198): six
+colours that are easy to tell apart (measured: every pair at least 20 apart in CIELAB ΔE). Status colours always win: coral is down, amber is settling or refusing, grey is waiting
 or paused. So the shades make a healthy page less flat without changing what any colour means.
+
+## The Certificates page
+
+One sentence first: what needs you, or that nothing does. Then what's **coming up** in the next
+60 days (expected renewals, expiries), a **timeline** of each site's certificates on one calendar
+(today marked; a tick where each usually renews, so a late one is plain to see), a **heads-up**
+for sites whose next certificate must be shorter, and a table of **each certificate**.
+
+The heads-up comes from the CA/Browser Forum, which sets the rules public certificates follow.
+Its ballot SC-081 shortens the longest a certificate may last: 200 days from 15 March 2026, 100
+from 15 March 2027, 47 from 15 March 2029. Shorter certificates mean more renewals, which only
+works if renewal is automatic. PulseCheck checks the date the site's *next* certificate is due,
+because that's the one the limit applies to.
+
+The table's facts all come from the daily check: the certificate says who issued it, when, until
+when, which names it covers and what key it uses; the connection says the TLS version. Older
+checks didn't keep all of these, so the table says "Not known yet" until the next check.
