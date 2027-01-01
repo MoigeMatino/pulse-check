@@ -85,6 +85,8 @@ only, never into git.
     without commits (re-enable it on the workflow's page).
 - **The app won't start:** the deploy log shows the error. A database error usually means
   `DATABASE_URL` is wrong or lacks `?sslmode=require`.
+- **Debugging queries:** `SQL_ECHO=true` prints every SQL statement with its values. Use it
+  locally only: the values include emails and password hashes, so it stays off on the live app.
 - **Roll back:** Render → pulsecheck → Events → pick the last good deploy → Rollback. Migrations
   only add things (decision 010), so older code runs on a newer database.
 - **Rotate the token:** make a new one and set it in Render and GitHub; the old one stops working
@@ -92,8 +94,10 @@ only, never into git.
 
 ## Locked out of an account
 
-There is no "Forgot password?" yet (it needs an email provider). Until then, whoever
-has the database address sets a password from their own terminal, in the repo:
+First try **Forgot password?** on the sign-in page: it emails a link (see decision 026).
+Render's logs say `Password reset email accepted by the mail server`, or why it failed.
+If email isn't working, whoever has the database address sets a password from their own
+terminal, in the repo:
 
 ```bash
 uv run --no-project -p 3.10 --with-requirements requirements.txt python scripts/set_password.py
