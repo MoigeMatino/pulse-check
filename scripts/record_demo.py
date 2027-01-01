@@ -68,6 +68,7 @@ SITES = [
         "base": 180,
         "spread": 60,
         "expires": NOW + timedelta(days=81),
+        "certificate": (90, 30, "Let's Encrypt R11"),  # lifetime, renewed at, issuer
         # Down since 14:01 today; a 25-minute outage on 26 December.
         "down": [(at(29, 14, 0), NOW + EVERY), (at(26, 10, 0), at(26, 10, 25))],
     },
@@ -77,6 +78,7 @@ SITES = [
         "base": 240,
         "spread": 80,
         "expires": NOW + timedelta(days=64),
+        "certificate": (90, 30, "Let's Encrypt R11"),
         # Flapping this afternoon: down, up, down, then back since 13:52.
         "down": [(at(29, 13, 30), at(29, 13, 35)), (at(29, 13, 40), at(29, 13, 50))],
     },
@@ -86,6 +88,8 @@ SITES = [
         "base": 95,
         "spread": 30,
         "expires": NOW + timedelta(days=12, hours=3),
+        # Renewed at 30 days left all year; this time it didn't (#192).
+        "certificate": (90, 30, "Let's Encrypt R10"),
         "down": [],
         # Three times its usual speed since 11:20 today: what the overview
         # graph is for (#191).
@@ -97,6 +101,11 @@ SITES = [
         "base": 130,
         "spread": 50,
         "expires": NOW + timedelta(days=203),
+        "certificate": (
+            365,
+            30,
+            "DigiCert",
+        ),  # yearly: one renewal seen, still learning
         # A short outage on 22 December, and a certificate hiccup that day.
         "down": [(at(22, 9, 40), at(22, 9, 55))],
         "ssl_invalid": [at(22, 0, 0)],
@@ -111,6 +120,19 @@ SITES = [
         "paused_from": at(2, 9, 0),
     },
 ]
+
+
+CERT_HISTORY = timedelta(days=365)
+
+
+def expiry_on(site, moment):
+    """The expiry date of the certificate the site served at `moment`: walk back
+    from the current one, each renewed `renewed_at` days before it expired."""
+    lifetime, renewed_at, _ = site["certificate"]
+    expires = site["expires"]
+    while moment < expires - timedelta(days=lifetime):
+        expires -= timedelta(days=lifetime - renewed_at)
+    return expires
 
 
 def response_time(rng, site, moment):
@@ -156,6 +178,24 @@ def main():
                 notification.status = "sent"
                 notification.sent_at = moment + timedelta(seconds=20)
 
+        # A year of daily certificate checks before the uptime history starts, so
+        # the demo has renewals to learn from.
+        day = (NOW - CERT_HISTORY).replace(hour=0, minute=1, second=0)
+        while day < START:
+            for site, website in websites:
+                if site["expires"]:
+                    db.add(
+                        SSLLog(
+                            website_id=website.id,
+                            timestamp=day,
+                            is_valid=True,
+                            valid_until=expiry_on(site, day),
+                            issuer=site["certificate"][2],
+                        )
+                    )
+            day += timedelta(days=1)
+        db.commit()
+
         moment = START.replace(minute=1, second=0)
         while moment <= NOW:
             for site, website in websites:
@@ -194,6 +234,8 @@ def main():
                             timestamp=moment,
                             is_valid=not bad,
                             error=error,
+                            valid_until=None if bad else expiry_on(site, moment),
+                            issuer=None if bad else site["certificate"][2],
                         )
                     )
                     ssl = record_check(

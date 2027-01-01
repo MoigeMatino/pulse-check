@@ -41,6 +41,15 @@ Each incident leads to at most a few messages, by email and, if you connect it, 
 - **"back up",** when the incident is over (the site stayed up for 30 minutes);
 - **for certificates,** "not valid" at once, and reminders 30, 7 and 1 day before expiry.
 
+**Has a certificate's renewal stopped?** Most certificates renew themselves at a steady point:
+certbot, for example, replaces a 90-day Let's Encrypt certificate when it has 30 days left.
+PulseCheck checks certificates daily and keeps each day's expiry date, so it sees every renewal
+(the expiry date jumps forward) and how many days were left at the time. After two renewals it
+knows the site's usual point. If a certificate goes 5 days past it without renewing, the
+dashboard says "Shop certificate hasn't renewed" under Needs you, weeks before the expiry
+reminders would. A certificate that renews itself on time doesn't need you until its last week.
+An expiry that goes *backwards* (two servers with different certificates) isn't a renewal.
+
 Every message is saved with a key the database keeps unique, so nothing is sent twice. It's saved
 in the same step as the check that caused it, and sent just after. If something dies in between,
 the scheduler finds it and sends it a few minutes later. In development, Mailpit catches the emails

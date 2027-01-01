@@ -38,6 +38,9 @@ PulseCheck aims to help businesses and individuals maintain their online presenc
 2. **SSL Monitoring**:
    - Validates SSL certificates using socket-based checks.
    - Logs results with pagination and filtering by validity status.
+   - Learns when each certificate usually renews (from the daily history: the expiry date jumps
+     forward) and warns when one is late: a stopped automatic renewal shows weeks before the
+     expiry reminders matter. The dashboard lists every certificate, soonest to expire first.
 3. **Incidents**:
    - Groups failed checks into one incident per problem, from the first failure until the site has
      stayed up for 30 minutes (the flapping window), so a site bouncing up and down is one incident.

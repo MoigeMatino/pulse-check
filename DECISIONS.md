@@ -397,3 +397,26 @@ on an ordinary day. The 100 ms floor keeps tiny sites' wobbles out.
 times: a slowdown at 11:20 shows as "since 11:30" in the day view. The month view's 12-hour
 buckets hide a slowdown of a few hours; the day and week views show it. Hours are UTC, so a
 site whose busy hour moves with daylight saving is off by an hour for part of the year.
+
+## 030. Learn when each certificate renews, and say when one is late (1 January 2027)
+
+**Decision.** From the daily certificate checks, the database gives one row per certificate
+(expiry date, first seen). A renewal is a certificate whose expiry is more than a day later than
+every earlier one; days left at a renewal are rounded to the nearest day. After 2 renewals, a
+site's usual point is their median; a certificate 5 or more days past it is *late*, and Needs you
+says so. A certificate renewing on time drops out of Needs you until its last 7 days. The
+dashboard gets a Certificates section after Your sites (days left, soonest first, with each
+usual renewal point) and each site's page its renewal history.
+**Why.** The owner's question was what the certificate data could tell people. Expiry reminders
+arrive when it's urgent; a broken automatic renewal is visible weeks earlier, from history
+PulseCheck already keeps. "Later than every earlier one" stops load-balanced servers with
+different certificates from looking like renewals. Two renewals, because one could be a manual
+renewal at any time. Rounding, because a certificate replaced at 00:01 with 29 days 23 hours
+left was renewed "at 30 days", as renewal tools say. The Certificates section sits after Your
+sites: it's the detail behind the cards' "Certificate 12 d", and the side column is for what
+needs you.
+**Cost.** Learning takes two renewals: about four months for a 90-day certificate, two years for
+a yearly one. Daily checks come from the GitHub Actions backup timer, which can skip a day; a
+renewal only has to be seen once, so that's tolerable. A site whose renewal point varies a lot
+(renewed by hand) gets a usual point that means little; the 5-day margin absorbs small drift
+only.

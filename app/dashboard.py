@@ -23,6 +23,7 @@ from sqlmodel import Session, select
 
 from app.api.v1.models import Incident, IncidentKind, UptimeLog, Website
 from app.incidents import state_of
+from app.renewals import renewal_watch
 from app.usual_speed import add_speed
 from app.utils.generic import as_utc
 
@@ -189,6 +190,7 @@ def build(
             open_incidents[incident.website_id].append(incident)
 
     p50_p95 = percentiles(db, ids, origin, until) if ids else {}
+    renewal = renewal_watch(db, websites, now)  # issue #192
     sites = []
     all_checks = all_failed = 0
     for website in websites:
@@ -222,6 +224,15 @@ def build(
                 "certificate": {
                     **certificate(website, open_ssl, now),
                     "warning_days": website.warning_threshold_days,
+                    # An invalid certificate isn't renewing late: it's broken,
+                    # and its own incident says so.
+                    "renewal": renewal[website.id]
+                    if open_ssl is None
+                    else {
+                        **renewal[website.id],
+                        "state": "unknown",
+                        "late_by_days": None,
+                    },
                 },
                 "open_incidents": [
                     {
@@ -275,6 +286,9 @@ def build(
             ),
             "open_incidents": sum(len(s["open_incidents"]) for s in sites),
             "certificates_needing_attention": needing_attention,
+            "renewals_late": sum(
+                1 for s in sites if s["certificate"]["renewal"]["state"] == "late"
+            ),
             "series": combined_series(
                 [s["series"] for s in sites], start, count, range_.bucket
             ),

@@ -11,6 +11,9 @@ import {
   recentWords,
   sparkline,
   speedStory,
+  certificateRows,
+  certificatesOff,
+  renewalLines,
   clock,
   ratioTop,
   timesWords,
@@ -439,4 +442,59 @@ test("under the graph: calm, or still learning, never a guess", () => {
     "Still learning New's usual speed.");
   assert.equal(speedStory([speedSite("New", "learning")], "Days").head, "Still learning your sites' usual speed.");
   assert.equal(speedStory([speedSite("Old", "usual", { status: "paused" })], "Days"), null);
+});
+
+// --- certificates (#192) ---
+const certSite = (name, days, renewal = { state: "learning" }, extra = {}) => ({
+  id: name.toLowerCase(), name, url: `https://${name.toLowerCase()}.example`, status: "up", status_since: null, last_error: null,
+  certificate: { valid: true, days_left: days, warning_days: 30, error: null, check_enabled: true,
+    renewal: { usual_days_left: null, late_by_days: null, renewals: [], ...renewal } },
+  ...extra,
+});
+const onTrack = { state: "on_track", usual_days_left: 30 };
+const late = { state: "late", usual_days_left: 30, late_by_days: 6 };
+
+test("a late renewal needs you, in words that say what to check", () => {
+  const [item] = needsYou([certSite("Shop", 24, late)], NOW);
+  assert.equal(item.title, "Shop certificate hasn't renewed");
+  assert.equal(item.detail, "Usually renews with about 30 days left. Check its automatic renewal.");
+  assert.equal(item.pill, "24 d left");
+});
+
+test("a certificate that renews itself on time doesn't need you, until the last week", () => {
+  assert.deepEqual(needsYou([certSite("Blog", 28, onTrack)], NOW), []);
+  assert.equal(needsYou([certSite("Blog", 6, onTrack)], NOW).length, 1);
+  assert.equal(needsYou([certSite("New", 28)], NOW).length, 1); // still learning: the usual reminder
+});
+
+test("the runway lists certificates soonest first, amber only when it matters", () => {
+  const sites = [
+    certSite("Shop", 81, onTrack),
+    certSite("Docs", 24, late),
+    certSite("Blog", 28, onTrack),
+    certSite("New", 12),
+    certSite("Broken", null, {}, { certificate: { valid: false, error: "expired", check_enabled: true, days_left: null, warning_days: 30 } }),
+    certSite("Plain", 50, onTrack, { url: "http://plain.example" }),
+    certSite("Off", 5, onTrack, { certificate: { valid: true, days_left: 5, warning_days: 30, check_enabled: false } }),
+  ];
+  const rows = certificateRows(sites);
+  assert.deepEqual(rows.map((r) => r.site.name), ["Broken", "New", "Docs", "Blog", "Shop"]);
+  assert.deepEqual(rows.map((r) => r.tone), ["down", "warn", "warn", "calm", "calm"]);
+  assert.equal(rows[2].note, "Usually renews with about 30 days left · 6 days late");
+  assert.equal(rows[3].note, "Renews with about 30 days left");
+  assert.equal(rows[1].note, "Still learning when it renews");
+  assert.equal(rows[4].width, 81 / 90);
+  assert.deepEqual(certificatesOff(sites), ["Off"]);
+});
+
+test("renewals read newest first, including one after expiry", () => {
+  const at = (d) => new Date(Date.UTC(2026, 10, d, 12)).toISOString();
+  const lines = renewalLines({ renewals: [
+    { at: at(1), days_left: 30, issuer: "R3" },
+    { at: at(20), days_left: -2, issuer: null },
+  ] });
+  assert.equal(lines.length, 2);
+  assert.match(lines[0], /^Renewed .+, 2 days after it expired$/);
+  assert.match(lines[1], /^Renewed .+ with 30 days left \(R3\)$/);
+  assert.deepEqual(renewalLines(undefined), []);
 });

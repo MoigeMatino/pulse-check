@@ -237,6 +237,13 @@ def test_certificate_days_left_and_warnings(test_db, owner):
         "warning_days": 30,
         "error": None,
         "check_enabled": True,
+        # No daily history yet: nothing to learn the renewal point from.
+        "renewal": {
+            "state": "learning",
+            "usual_days_left": None,
+            "late_by_days": None,
+            "renewals": [],
+        },
     }
     assert certs["b"]["days_left"] == 12
     assert certs["c"]["valid"] is None
@@ -246,6 +253,12 @@ def test_certificate_days_left_and_warnings(test_db, owner):
         "warning_days": 30,
         "error": "certificate has expired",
         "check_enabled": True,
+        "renewal": {
+            "state": "unknown",  # broken, not late: its own incident says so
+            "usual_days_left": None,
+            "late_by_days": None,
+            "renewals": [],
+        },
     }
     assert certs["e"]["check_enabled"] is False
     # b and d. Not e: its checks are off, so 5 days left is old news.
