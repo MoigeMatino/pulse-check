@@ -61,3 +61,16 @@ slowdown has to be big in both senses.
 **How do you know the Postgres SQL is right when tests run on SQLite?**
 The same generated data went through both, and every point matched. It's the method from build
 log 08.
+
+## Follow-up: words on the graph (#200)
+
+The owner couldn't tell what the graph showed: the scale read "4×, 2×, 0", and nothing said what
+a line was. Now a sentence above it says "Each line is one site. Level is its usual speed for
+that hour; higher is slower.", the scale reads "usual", "2× slower", "4× slower" with a guide
+line for each, and a slow site is amber only for its slow stretch (before, the whole line was
+amber, which contradicted the legend). Lesson: a new kind of graph needs its reading
+instructions on the graph, not in the docs.
+
+She also suggested a stacked ribbon graph, like cron-job.org's. Stacking sites would add their
+times into a total that describes no site, so the overview keeps one line per site; the ribbons
+suit a single site's check, split into its phases (#203).

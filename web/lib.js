@@ -358,6 +358,14 @@ export function ratioTop(sites) {
   return [2, 3, 4, 6, 10, 20].find((step) => step >= top * 1.1) ?? Math.ceil(top / 10) * 10;
 }
 
+/** The overview graph's scale in words (#200): "usual" where a site is at its
+ * usual speed, then whole multiples above it, "2× slower" and so on. */
+export function ratioTicks(top) {
+  const middle = top <= 3 ? 2 : top / 2;
+  return [...new Set([1, middle, top])].filter((v) => v <= top)
+    .map((value) => ({ value, label: value === 1 ? "usual" : `${value}× slower` }));
+}
+
 /** 3 → "3×", 3.4 → "3.4×", 12.6 → "13×". */
 export function timesWords(ratio) {
   return `${ratio >= 10 ? Math.round(ratio) : Math.round(ratio * 10) / 10}×`;

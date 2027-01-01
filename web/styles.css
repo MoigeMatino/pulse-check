@@ -133,6 +133,12 @@ input {
 .key-calm { width: 16px; height: 2px; border-radius: 2px; background: #8a918e; }
 .key-slow { width: 16px; height: 3px; border-radius: 2px; background: var(--warn); }
 .chart-area { position: relative; }
+/* The overview graph's scale in words (#200) */
+.chart-explain { margin: 4px 0 12px; font-size: 13px; color: var(--muted); }
+.ratio-chart .chart-plot, .ratio-chart .x-labels { padding-left: 76px; }
+.y-labels.ticks { display: block; width: 70px; }
+.y-labels.ticks span { position: absolute; left: 0; transform: translateY(50%); white-space: nowrap; }
+.y-labels.ticks .usual-tick { color: var(--text); }
 /* Hover, tap or arrow keys over a graph (#195) */
 #chart, #site-chart { touch-action: pan-y; cursor: crosshair; }
 #chart:focus-visible, #site-chart:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
@@ -147,7 +153,6 @@ input {
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .chart-notes { position: absolute; inset: 0; pointer-events: none; }
 .chart-note { position: absolute; font-size: 11px; line-height: 1; white-space: nowrap; }
-.usual-note { right: 0; transform: translateY(-130%); color: var(--faint); }
 .slow-note { transform: translate(-100%, -160%); color: var(--warn); font-weight: 600; }
 .key-fail { width: 12px; height: 12px; border-radius: 3px; background: #4a2c1f; }
 

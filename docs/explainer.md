@@ -79,7 +79,9 @@ worth knowing, and what happened today.
 
 **Each site against its own usual.** An average across sites describes none of them: a 90 ms
 site and a 1,500 ms site average to a number neither has, and one site tripling barely moves it.
-So the graph draws every site as a multiple of *its own* usual time to answer. "Usual" is the
+So the graph draws every site as a multiple of *its own* usual time to answer: one line per
+site, level at "usual", higher meaning slower ("2× slower" takes twice as long). A site's line
+turns amber only for the stretch when it was slower than usual. "Usual" is the
 site's median at that hour of the day over the week before, so a site that's always slow, or
 always busy at 2 PM, isn't news. A site counts as slower than usual at 1.5 times its usual *and*
 100 ms more (40 ms becoming 70 ms is nobody's problem). Until a site has about two days of

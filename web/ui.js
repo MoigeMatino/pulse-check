@@ -1,8 +1,8 @@
 // Pieces the pages share: element lookup, site avatars, the response-time chart.
 
 import {
-  areaPath, bucketAt, chartPoints, clock, escapeHtml as e, failedSpans, hoverSentence, niceMax, parseTime, ratioTop,
-  smoothPath, timesWords,
+  areaPath, bucketAt, chartPoints, clock, escapeHtml as e, failedSpans, hoverSentence, niceMax, parseTime, ratioTicks,
+  ratioTop, smoothPath, timesWords,
 } from "./lib.js";
 
 export const $ = (id) => document.getElementById(id);
@@ -95,21 +95,31 @@ export function drawUsualChart({ svg, yLabels, xLabels, notes }, { sites, failed
   const shading = failedSpans(failed.map((p) => ({ checks: p.failed ? 1 : 0, failed: p.failed ? 1 : 0 })))
     .map(([a, b]) => `<rect x="${Math.max(0, a * width - width / 2)}" y="0" width="${(b - a + 1) * width}" height="${H}" fill="#ff9a6b" opacity="0.16"></rect>`).join("");
   const usualY = H - H / top;
+  const ticks = ratioTicks(top);
+  const guides = ticks.filter((t) => t.value !== 1).map((t) =>
+    `<line x1="0" x2="${W}" y1="${H - (H * t.value) / top}" y2="${H - (H * t.value) / top}" stroke="#1d2123" vector-effect="non-scaling-stroke"></line>`).join("");
   const slow = shown.filter((s) => s.speed?.state === "unusual");
   const calm = shown.filter((s) => s.speed?.state !== "unusual");
+  // Amber only where the site was slower than usual (#200), from the point
+  // before, so the climb itself is amber.
+  const slowStretch = (site) => {
+    const points = pointsOf(site);
+    const flagged = site.series.map((p) => Boolean(p.unusual));
+    const keep = points.map((pt, i) => (flagged[i] || flagged[i + 1] ? pt : null));
+    return `<path d="${smoothPath(keep)}" fill="none" stroke="#f2c25b" stroke-width="2.5" vector-effect="non-scaling-stroke"></path>`;
+  };
   const path = (site, color, widthPx, opacity) =>
     `<path d="${smoothPath(pointsOf(site))}" fill="none" stroke="${color}" stroke-width="${widthPx}" opacity="${opacity}" vector-effect="non-scaling-stroke"></path>`;
   svg.innerHTML = `
     <line x1="0" x2="${W}" y1="${H}" y2="${H}" stroke="#1d2123" vector-effect="non-scaling-stroke"></line>
-    ${shading}
+    ${guides}${shading}
     <line x1="0" x2="${W}" y1="${usualY}" y2="${usualY}" stroke="#9ca3a0" stroke-dasharray="5 6" opacity=".55" vector-effect="non-scaling-stroke"></line>
     ${calm.map((s) => path(s, "#8a918e", 1.5, 0.55)).join("")}
-    ${slow.map((s) => path(s, "#f2c25b", 2.5, 1)).join("")}`;
+    ${slow.map((s) => path(s, "#c9cecb", 1.8, 0.8) + slowStretch(s)).join("")}`;
 
-  // Names at the end of the slow sites' lines, and "usual" on its line.
+  // Names at the end of the slow sites' lines.
   const endOf = (site) => pointsOf(site).filter(Boolean).at(-1);
-  notes.innerHTML = `<span class="chart-note usual-note" style="top:${(usualY / H) * 100}%">usual</span>` +
-    slow.map((site) => {
+  notes.innerHTML = slow.map((site) => {
       const [x, y] = endOf(site);
       return `<span class="chart-note slow-note" style="left:${(x / W) * 100}%;top:${(y / H) * 100}%">${e(site.name)}</span>`;
     }).join("");
@@ -119,7 +129,10 @@ export function drawUsualChart({ svg, yLabels, xLabels, notes }, { sites, failed
       ? `Slower than usual: ${slow.map((s) => `${s.name}, up to ${timesWords(s.speed.peak_ratio)}`).join("; ")}. `
       : "Every site was at its usual speed. ") + (calm.length && slow.length ? `${calm.length} other sites at their usual.` : "")
     : "Not enough history yet to know each site's usual speed."));
-  yLabels.innerHTML = `<span>${top}×</span><span>${top / 2}×</span><span>0</span>`;
+  // The scale in words, each label level with its value (#200).
+  yLabels.classList.add("ticks");
+  yLabels.innerHTML = ticks.map((t) =>
+    `<span class="${t.value === 1 ? "usual-tick" : ""}" style="bottom:${(t.value / top) * 100}%">${t.label}</span>`).join("");
   const from = parseTime(start), to = parseTime(end);
   xLabels.innerHTML = Array.from({ length: 7 }, (_, i) =>
     `<span>${e(axisLabel(new Date(+from + ((to - from) * i) / 6), view))}</span>`).join("");

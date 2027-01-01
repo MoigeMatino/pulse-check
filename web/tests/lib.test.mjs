@@ -11,6 +11,7 @@ import {
   recentWords,
   sparkline,
   speedStory,
+  ratioTicks,
   certificateRows,
   certificatesOff,
   renewalLines,
@@ -547,4 +548,11 @@ test("a site's box gives the average, slowest and checks, or says there were non
     ["none in this time"]);
   assert.equal(hoverSentence({ title: "2 PM–2:30 PM", rows: [{ name: "Average", text: "120 ms" }], note: "1 check failed" }),
     "2 PM–2:30 PM. Average: 120 ms. 1 check failed.");
+});
+
+test("the overview graph's scale says usual and how many times slower (#200)", () => {
+  assert.deepEqual(ratioTicks(2).map((t) => t.label), ["usual", "2× slower"]);
+  assert.deepEqual(ratioTicks(3).map((t) => t.label), ["usual", "2× slower", "3× slower"]);
+  assert.deepEqual(ratioTicks(4).map((t) => [t.value, t.label]), [[1, "usual"], [2, "2× slower"], [4, "4× slower"]]);
+  assert.deepEqual(ratioTicks(10).map((t) => t.value), [1, 5, 10]);
 });
