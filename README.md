@@ -186,7 +186,8 @@ Every route is under `/api/v1`. Interactive docs are at http://localhost:8000/do
 - **Forgot password:** `POST /api/v1/auth/password-reset` with `{"email": ...}` emails a link
   (single use, 30 minutes); the page at that link calls `/auth/password-reset/confirm`. The
   answer is the same whether or not the email has an account.
-- **Personal access tokens**, for scripts and the MCP server: make one while logged in with
+- **Personal access tokens**, for scripts and the MCP server: make one on the **Access tokens**
+  page (the key icon), which also gives the command to add the MCP server to Claude Code, or with
   `POST /api/v1/auth/api-keys` (`{"name": "Laptop", "scope": "read"}`; `write` can also change
   things), list them with `GET`, revoke one with `DELETE /api/v1/auth/api-keys/{id}`. The token is
   shown once and stored only as a hash. Use it as `Authorization: Bearer pc_…` on any route.

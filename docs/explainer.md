@@ -126,7 +126,9 @@ Scripts and AI assistants (the MCP server, pulsecheck-mcp) use a **personal acce
 in, give it a name, choose **read** (it can only look) or **write** (it can also add and pause
 sites), and it expires after 90 days unless you choose otherwise. It's shown once: the database
 keeps only its hash and its first 8 characters, so you can tell your tokens apart and revoke one.
-A token can't make or revoke tokens, so a leaked one can't make more of itself.
+A token can't make or revoke tokens, so a leaked one can't make more of itself. The **Access
+tokens** page makes, lists and revokes them; a new one is shown once, with a Copy button and the
+command that adds the MCP server to Claude Code.
 
 **Forgot password?** You give your email and always see the same answer, "if that email has an
 account, a link is on its way", so the form can't be used to find out who has an account. The
