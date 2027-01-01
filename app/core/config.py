@@ -12,6 +12,10 @@ class Settings(BaseSettings):
     db_port: str | None = None
     secret_key: str
     encryption_algo: str
+    # Print every SQL statement with its values. Off by default: the values
+    # include emails and password hashes, which don't belong in logs. Turn on
+    # only for local debugging.
+    sql_echo: bool = False
     # Optional: without it the app starts and rate limiting is switched off,
     # which is what the tests and local runs without Docker want.
     redis_url: str | None = None

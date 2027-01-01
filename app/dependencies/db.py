@@ -27,7 +27,7 @@ def database_url(settings: Settings) -> str:
     )
 
 
-engine = create_engine(database_url(get_settings()), echo=True)
+engine = create_engine(database_url(get_settings()), echo=get_settings().sql_echo)
 
 SessionLocal = sessionmaker(
     autocommit=False, autoflush=False, bind=engine, class_=Session
