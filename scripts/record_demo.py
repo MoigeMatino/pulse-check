@@ -87,6 +87,9 @@ SITES = [
         "spread": 30,
         "expires": NOW + timedelta(days=12, hours=3),
         "down": [],
+        # Three times its usual speed since 11:20 today: what the overview
+        # graph is for (#191).
+        "slow": [(at(29, 11, 20), NOW + EVERY, 3)],
     },
     {
         "name": "API",
@@ -114,23 +117,13 @@ def response_time(rng, site, moment):
     # Busier, slower afternoons; a little noise.
     hour = moment.hour + moment.minute / 60
     daily = 1 + 0.25 * math.sin((hour - 9) / 24 * 2 * math.pi)
-    return max(20, round(site["base"] * daily + rng.gauss(0, site["spread"] / 3)))
+    slower = next((f for a, b, f in site.get("slow", []) if a <= moment < b), 1)
+    return max(
+        20, round(slower * site["base"] * daily + rng.gauss(0, site["spread"] / 3))
+    )
 
 
 MAIN_VIEWS = ("24h", "7d", "30d")
-
-
-def trim(dashboards):
-    """Keep the three main views whole, as the API answers them. The
-    comparisons feed only the dashed line and the speed sentences, so their
-    per-site series and recent checks are dropped: that keeps the file small."""
-    for key, view in dashboards.items():
-        if key in MAIN_VIEWS:
-            continue
-        for site in view["sites"]:
-            site["series"] = []
-            site["recent_checks"] = []
-    return dashboards
 
 
 def main():
@@ -224,13 +217,8 @@ def main():
         def record(key, range_name, until):
             dashboards[key] = build(db, sites, range_name, now=until)
 
-        for range_name, span in (("24h", 1), ("7d", 7), ("30d", 30)):
+        for range_name in MAIN_VIEWS:
             record(range_name, range_name, NOW)
-            record(
-                f"{range_name}-before",
-                range_name,
-                NOW - timedelta(days=7 if span == 1 else span),
-            )
 
         incidents = db.exec(
             select(Incident, Website)
@@ -276,7 +264,7 @@ def main():
 
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "dashboards.json").write_text(
-        json.dumps(trim(dashboards), default=encode, separators=(",", ":")) + "\n"
+        json.dumps(dashboards, default=encode, separators=(",", ":")) + "\n"
     )
     (OUT / "incidents.json").write_text(
         json.dumps({"data": listed}, separators=(",", ":")) + "\n"

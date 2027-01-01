@@ -79,12 +79,15 @@
         <figure class="chart">
           <div class="chart-plot">
             <div class="y-labels num" id="y-labels" aria-hidden="true"></div>
-            <svg id="chart" viewBox="0 0 1000 220" preserveAspectRatio="none" role="img"></svg>
+            <div class="chart-area">
+              <svg id="chart" viewBox="0 0 1000 220" preserveAspectRatio="none" role="img"></svg>
+              <div class="chart-notes" id="chart-notes" aria-hidden="true"></div>
+            </div>
           </div>
           <div class="x-labels num" id="x-labels" aria-hidden="true"></div>
           <figcaption class="legend">
-            <span><i class="key-line"></i> typical, all sites</span>
-            <span><i class="key-dash"></i> <span id="compare-label">a week earlier</span></span>
+            <span><i class="key-calm"></i> at its usual speed</span>
+            <span><i class="key-slow"></i> slower than usual</span>
             <span><i class="key-fail"></i> checks failed</span>
           </figcaption>
         </figure>
@@ -107,11 +110,6 @@
       <section aria-labelledby="fyi-title" id="fyi-section" hidden>
         <h2 id="fyi-title">For your information</h2>
         <div class="list" id="fyi"></div>
-      </section>
-      <section aria-labelledby="changes-title">
-        <h2 id="changes-title">What changed</h2>
-        <p class="muted small scope" id="changes-scope"></p>
-        <div class="list" id="changes"></div>
       </section>
       <section aria-labelledby="today-title">
         <h2 id="today-title">Today</h2>

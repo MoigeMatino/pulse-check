@@ -120,11 +120,8 @@ async function recorded(name) {
 /** The dashboard for a range, ending now or at `until` (a Date). `key`
  * names the same view in the recorded file, e.g. "24h", "24h-day-3" (three
  * days back) or "24h-before" (the comparison). */
-export async function dashboard(range, until = null, key = range) {
-  if (isDemo) {
-    const all = await recorded("dashboards");
-    return all[key] ?? all[range];
-  }
+export async function dashboard(range, until = null) {
+  if (isDemo) return (await recorded("dashboards"))[range];
   const query = new URLSearchParams({ range });
   if (until) query.set("until", until.toISOString());
   return call(`/dashboard?${query}`);

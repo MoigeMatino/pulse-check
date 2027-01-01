@@ -23,6 +23,7 @@ from sqlmodel import Session, select
 
 from app.api.v1.models import Incident, IncidentKind, UptimeLog, Website
 from app.incidents import state_of
+from app.usual_speed import add_speed
 from app.utils.generic import as_utc
 
 
@@ -174,6 +175,10 @@ def build(
                     max_ms=max_ms,
                 )
 
+    # Each site against its own usual (issue #191): adds median_ms, usual_ms
+    # and ratio to every point, and a summary per site.
+    speed = add_speed(db, series, origin, until, range_.bucket, bucket) if ids else {}
+
     open_incidents: dict[UUID, list[Incident]] = {i: [] for i in ids}
     if ids:
         for incident in db.exec(
@@ -229,6 +234,7 @@ def build(
                     for i in incidents
                 ],
                 "series": points,
+                "speed": speed[website.id],
                 # Oldest first: True for a good check, False for a failed one;
                 # refused checks are left out, as in uptime.
                 "recent_checks": [c.is_up for c in reversed(recent) if not c.refused],

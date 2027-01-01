@@ -1,6 +1,8 @@
 // Pieces the pages share: element lookup, site avatars, the response-time chart.
 
-import { areaPath, chartPoints, clock, escapeHtml as e, failedSpans, niceMax, parseTime, smoothPath } from "./lib.js";
+import {
+  areaPath, chartPoints, clock, escapeHtml as e, failedSpans, niceMax, parseTime, ratioTop, smoothPath, timesWords,
+} from "./lib.js";
 
 export const $ = (id) => document.getElementById(id);
 export const TONE = { down: "#ff9a6b", recovering: "#f2c25b", refusing: "#f2c25b", waiting: "#9ca3a0", up: "#5ee0c8", paused: "#5b6260" };
@@ -21,6 +23,48 @@ function axisLabel(date, view) {
 /** Draw a response-time chart: `series` as the solid line and shaded area,
  * `dashed` (bucket values in avg_ms) as a faint dashed line, buckets with
  * failed checks shaded. Returns the y-axis top. */
+/** The overview graph (#191): each site as a multiple of its own usual time to
+ * answer. Sites at their usual are thin grey lines on "usual"; a site slower
+ * than usual is amber and named at the end of its line. */
+export function drawUsualChart({ svg, yLabels, xLabels, notes }, { sites, failed, start, end, view, label }) {
+  const W = 1000, H = 220;
+  const shown = sites.filter((s) => s.status !== "paused" && s.series.some((p) => p.ratio != null));
+  const top = ratioTop(shown);
+  const pointsOf = (site) => chartPoints(site.series.map((p) => ({ avg_ms: p.ratio })), W, H, top);
+  const width = W / Math.max(1, failed.length - 1);
+  const shading = failedSpans(failed.map((p) => ({ checks: p.failed ? 1 : 0, failed: p.failed ? 1 : 0 })))
+    .map(([a, b]) => `<rect x="${Math.max(0, a * width - width / 2)}" y="0" width="${(b - a + 1) * width}" height="${H}" fill="#ff9a6b" opacity="0.16"></rect>`).join("");
+  const usualY = H - H / top;
+  const slow = shown.filter((s) => s.speed?.state === "unusual");
+  const calm = shown.filter((s) => s.speed?.state !== "unusual");
+  const path = (site, color, widthPx, opacity) =>
+    `<path d="${smoothPath(pointsOf(site))}" fill="none" stroke="${color}" stroke-width="${widthPx}" opacity="${opacity}" vector-effect="non-scaling-stroke"></path>`;
+  svg.innerHTML = `
+    <line x1="0" x2="${W}" y1="${H}" y2="${H}" stroke="#1d2123" vector-effect="non-scaling-stroke"></line>
+    ${shading}
+    <line x1="0" x2="${W}" y1="${usualY}" y2="${usualY}" stroke="#9ca3a0" stroke-dasharray="5 6" opacity=".55" vector-effect="non-scaling-stroke"></line>
+    ${calm.map((s) => path(s, "#8a918e", 1.5, 0.55)).join("")}
+    ${slow.map((s) => path(s, "#f2c25b", 2.5, 1)).join("")}`;
+
+  // Names at the end of the slow sites' lines, and "usual" on its line.
+  const endOf = (site) => pointsOf(site).filter(Boolean).at(-1);
+  notes.innerHTML = `<span class="chart-note usual-note" style="top:${(usualY / H) * 100}%">usual</span>` +
+    slow.map((site) => {
+      const [x, y] = endOf(site);
+      return `<span class="chart-note slow-note" style="left:${(x / W) * 100}%;top:${(y / H) * 100}%">${e(site.name)}</span>`;
+    }).join("");
+
+  svg.setAttribute("aria-label", `${label}, on a scale up to ${top} times usual. ` + (shown.length
+    ? (slow.length
+      ? `Slower than usual: ${slow.map((s) => `${s.name}, up to ${timesWords(s.speed.peak_ratio)}`).join("; ")}. `
+      : "Every site was at its usual speed. ") + (calm.length && slow.length ? `${calm.length} other sites at their usual.` : "")
+    : "Not enough history yet to know each site's usual speed."));
+  yLabels.innerHTML = `<span>${top}×</span><span>${top / 2}×</span><span>0</span>`;
+  const from = parseTime(start), to = parseTime(end);
+  xLabels.innerHTML = Array.from({ length: 7 }, (_, i) =>
+    `<span>${e(axisLabel(new Date(+from + ((to - from) * i) / 6), view))}</span>`).join("");
+}
+
 export function drawChart({ svg, yLabels, xLabels }, { series, dashed = [], start, end, view, label }) {
   const max = niceMax([...series, ...dashed].map((p) => p.avg_ms));
   const W = 1000, H = 220;

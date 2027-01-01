@@ -62,11 +62,20 @@ for 10 sites; counting where the data lives takes under half a second, with iden
 ## The dashboard page
 
 Open PulseCheck in a browser and the first line answers the question you came with: "Shop is
-down. Your other 3 sites are answering." Below it, a chart of how fast your sites answer (the same
-hours a week earlier drawn dashed behind it), and two sentences: is speed normal, and where the
-downtime went. A card per site has its own small response-time graph and says how many of its
-last 48 checks failed; paused sites are one line with a "Resume checks" button. On the right:
-what needs you, which sites got much slower or faster, and what happened today. The page
+down. Your other 3 sites are answering." Below it, a graph that answers "is anything unusual?", and two
+sentences: which site is slower than usual (and since when), and where the downtime went. A card
+per site has its own small response-time graph and says how many of its last 48 checks failed;
+paused sites are one line with a "Resume checks" button. On the right: what needs you, what's
+worth knowing, and what happened today.
+
+**Each site against its own usual.** An average across sites describes none of them: a 90 ms
+site and a 1,500 ms site average to a number neither has, and one site tripling barely moves it.
+So the graph draws every site as a multiple of *its own* usual time to answer. "Usual" is the
+site's median at that hour of the day over the week before, so a site that's always slow, or
+always busy at 2 PM, isn't news. A site counts as slower than usual at 1.5 times its usual *and*
+100 ms more (40 ms becoming 70 ms is nobody's problem). Until a site has about two days of
+history, it's "still learning", and nothing is called slow. Medians, not averages, on both
+sides: one slow check shouldn't move a half-hour. The page
 refreshes every minute. `/?demo` shows recorded sample data, played through the
 real incident and alert code, so anyone can try it without an account.
 

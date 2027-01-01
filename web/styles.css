@@ -127,6 +127,13 @@ input {
 .legend i { display: inline-block; vertical-align: middle; margin-right: 4px; }
 .key-line { width: 16px; height: 3px; border-radius: 2px; background: var(--accent); }
 .key-dash { width: 16px; border-top: 2px dashed #e9ece3; }
+.key-calm { width: 16px; height: 2px; border-radius: 2px; background: #8a918e; }
+.key-slow { width: 16px; height: 3px; border-radius: 2px; background: var(--warn); }
+.chart-area { position: relative; }
+.chart-notes { position: absolute; inset: 0; pointer-events: none; }
+.chart-note { position: absolute; font-size: 11px; line-height: 1; white-space: nowrap; }
+.usual-note { right: 0; transform: translateY(-130%); color: var(--faint); }
+.slow-note { transform: translate(-100%, -160%); color: var(--warn); font-weight: 600; }
 .key-fail { width: 12px; height: 12px; border-radius: 3px; background: #4a2c1f; }
 
 /* Site cards */
