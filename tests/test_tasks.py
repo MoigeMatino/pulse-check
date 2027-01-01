@@ -236,6 +236,21 @@ def test_redirects_are_followed(test_db, website):
     assert only_log(test_db).status_code == 200
 
 
+def test_every_check_names_itself_redirects_included(test_db, website):
+    def handler(request):
+        if request.url.path == "/":
+            return answer(301, headers={"Location": "https://example.com/home"})
+        return answer(200)
+
+    with website_answering(handler) as requests:
+        check_website_uptime.run(website.url, str(website.id), "http")
+
+    agents = [r.headers["User-Agent"] for r in requests]
+    assert len(agents) == 2
+    assert all(a.startswith("PulseCheck/1.0 (") for a in agents)
+    assert all("+https://github.com/MoigeMatino/pulse-check" in a for a in agents)
+
+
 def test_response_time_is_in_milliseconds(test_db, website):
     def slow(request):
         time.sleep(0.05)
