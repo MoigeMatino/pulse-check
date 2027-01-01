@@ -383,3 +383,16 @@ class Dashboard(BaseModel):
     generated_at: datetime
     summary: DashboardSummary
     sites: List[DashboardSite]
+
+
+class PasswordResetRequest(BaseModel):
+    email: EmailStr
+
+
+class PasswordResetConfirm(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+    password: str
+
+    @field_validator("password")
+    def validate_password(cls, value: str) -> str:
+        return UserCreate.validate_password(value)

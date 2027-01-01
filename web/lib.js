@@ -452,3 +452,9 @@ export function explanationView(explanation, enabled) {
     action: again,
   };
 }
+
+/** The token in a password reset link (/#reset=...), or null. */
+export function resetTokenFrom(hash) {
+  const match = /^#reset=([A-Za-z0-9_-]{20,200})$/.exec(String(hash ?? ""));
+  return match ? match[1] : null;
+}

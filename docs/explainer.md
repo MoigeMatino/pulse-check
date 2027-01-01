@@ -128,6 +128,12 @@ sites), and it expires after 90 days unless you choose otherwise. It's shown onc
 keeps only its hash and its first 8 characters, so you can tell your tokens apart and revoke one.
 A token can't make or revoke tokens, so a leaked one can't make more of itself.
 
+**Forgot password?** You give your email and always see the same answer, "if that email has an
+account, a link is on its way", so the form can't be used to find out who has an account. The
+link works once, for 30 minutes, and PulseCheck keeps only a fingerprint of it. The link's address
+comes from PulseCheck's own settings, never from the request, so nobody can trick it into emailing
+you a link to their server. Choosing the new password signs you out everywhere.
+
 ## How we know it works
 
 `make check` runs the formatters and linters, then the tests, in seconds, with no database server,

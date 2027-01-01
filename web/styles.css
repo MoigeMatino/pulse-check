@@ -44,7 +44,20 @@ html, body { background: var(--frame); }
 .wordmark .mark { width: 32px; height: 32px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Sign in */
-.signin { max-width: 440px; margin-top: 8vh; padding: 36px; display: flex; flex-direction: column; gap: 14px; }
+/* The card sits in the middle of the screen, with even space inside it. */
+body:has(#signin:not([hidden])) .backdrop { display: grid; place-items: center; padding: 24px 12px; }
+.signin { width: 100%; max-width: 420px; margin: 0; padding: 36px; display: flex; flex-direction: column; gap: 22px; }
+.signin-head h1 { margin: 0 0 6px; }
+.signin-head p { margin: 0; text-wrap: pretty; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field-label { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-weight: 500; }
+.link.small { min-height: 0; padding: 0; font-size: 14px; }
+.hint { margin: 0; font-size: 13px; color: var(--muted); }
+.notice { margin: 0; padding: 12px 14px; border-radius: 12px; border: 1px solid #2a4a40; background: #12201b; line-height: 1.45; }
+.notice:empty, .form-error:empty { display: none; }
+.signin-foot { margin: 0; text-align: center; }
+.signin-foot .link { text-align: center; padding: 0; min-height: 0; }
+.primary:disabled { opacity: 0.6; cursor: progress; }
 form { display: flex; flex-direction: column; gap: 14px; }
 label { display: flex; flex-direction: column; gap: 6px; font-weight: 500; }
 input {
@@ -217,7 +230,7 @@ dialog > h2, dialog > p { margin: 0 0 12px; }
 
 @media (max-width: 720px) {
   .app { padding: 16px; }
-  .signin { margin: 4vh 12px 0; }
+  .signin { padding: 28px 22px; }
   .sidenav { flex-direction: row; flex-basis: 100%; justify-content: center; }
   .account { margin-left: 0; }
   .x-labels span:nth-child(even) { display: none; } /* four labels fit a phone */

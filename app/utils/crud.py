@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import Dict, Optional
 from uuid import UUID
 
+from sqlalchemy import func
 from sqlmodel import Session, or_, select
 
 from app.api.v1.models import SSLLog, UptimeLog, User, Website
@@ -217,6 +218,7 @@ def get_user_by_email(db: Session, email: str):
     """
     Retrieve a user by their email
     """
-    user_query = select(User).where(User.email == email)
+    # Emails aren't case-sensitive: owner@x.com and Owner@X.com are one person.
+    user_query = select(User).where(func.lower(User.email) == email.strip().lower())
     user = db.exec(user_query).first()
     return user

@@ -24,6 +24,7 @@ import {
   statusPill,
   todayEvents,
   when,
+  resetTokenFrom,
 } from "../lib.js";
 
 const NOW = new Date(2026, 11, 29, 14, 13); // local time, like a browser
@@ -307,4 +308,15 @@ test("an explanation is shown in words, with what it relied on", () => {
   const failed = explanationView({ status: "failed", error: "The model declined to answer" }, false);
   assert.equal(failed.text, "No explanation this time: The model declined to answer.");
   assert.equal(failed.action, null);
+});
+
+test("resetTokenFrom reads only a well-formed reset link", () => {
+  const token = "a".repeat(43);
+  assert.equal(resetTokenFrom(`#reset=${token}`), token);
+  assert.equal(resetTokenFrom(`#reset=${"b_-9".repeat(11)}`), "b_-9".repeat(11));
+  assert.equal(resetTokenFrom("#reset=short"), null);
+  assert.equal(resetTokenFrom(`#reset=${token}&x=1`), null);
+  assert.equal(resetTokenFrom(`#/sites/1`), null);
+  assert.equal(resetTokenFrom(""), null);
+  assert.equal(resetTokenFrom(undefined), null);
 });

@@ -17,15 +17,25 @@
 <!-- Signing in. Shown until there's a session. -->
 <section id="signin" class="signin" hidden>
   <div class="wordmark"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12.5H7l2.2-5.5 3.6 11 2.2-5.5h6.5"></path></svg>pulsecheck</div>
-  <h1 id="signin-title">Sign in</h1>
-  <p class="muted" id="signin-intro">See whether your sites are up, and hear when they aren't.</p>
+  <div class="signin-head">
+    <h1 id="signin-title">Sign in</h1>
+    <p class="muted" id="signin-intro">See whether your sites are up, and hear when they aren't.</p>
+  </div>
+  <p class="notice" id="signin-notice" role="status"></p>
   <form id="signin-form" novalidate>
-    <label>Email <input name="email" type="email" autocomplete="email" required></label>
-    <label>Password <input name="password" type="password" autocomplete="current-password" required minlength="8"></label>
+    <label id="email-field">Email <input name="email" type="email" autocomplete="email" required></label>
+    <div class="field" id="password-field">
+      <div class="field-label">
+        <label for="signin-password">Password</label>
+        <button type="button" class="link small" id="signin-forgot">Forgot password?</button>
+      </div>
+      <input id="signin-password" name="password" type="password" autocomplete="current-password" required minlength="8">
+      <p class="hint" id="password-hint" hidden>At least 8 characters, with upper- and lower-case letters and a digit.</p>
+    </div>
     <p class="form-error" id="signin-error" role="alert"></p>
     <button type="submit" class="primary" id="signin-submit">Sign in</button>
   </form>
-  <button type="button" class="link" id="signin-switch">New here? Create an account</button>
+  <p class="signin-foot"><button type="button" class="link" id="signin-switch">New here? Create an account</button></p>
 </section>
 
 <!-- The dashboard. -->

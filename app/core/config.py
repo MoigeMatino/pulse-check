@@ -26,6 +26,12 @@ class Settings(BaseSettings):
     smtp_starttls: bool = True
     smtp_from: str = "PulseCheck <alerts@pulsecheck.local>"
 
+    # Where the web app lives, for links in emails (password reset). Taken from
+    # settings only, never from a request's Host header, which a caller controls.
+    # Render sets RENDER_EXTERNAL_URL by itself; APP_URL overrides it.
+    app_url: str | None = None
+    render_external_url: str | None = None
+
     # The AI incident explainer (app/explainer). Without a key it is off:
     # nothing is sent anywhere and incidents simply have no explanation.
     anthropic_api_key: str | None = None

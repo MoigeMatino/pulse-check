@@ -6,6 +6,7 @@ import * as data from "./data.js";
 import {
   clock, COMPARE_WORDS, downtimeSummary, escapeHtml as e, formatMs, formatPercent, needsYou, overviewStatus,
   parseRoute, parseTime, recentWords, sparkline, speedChanges, speedSummary, statusPill, todayEvents, typicalSite, when,
+  resetTokenFrom,
 } from "./lib.js";
 import { renderAlerts, renderIncidents, renderSite, setupAlerts, setupExplain, setupSite } from "./pages.js";
 import { $, avatar, drawChart, RANGE, RANGE_WORDS, TONE } from "./ui.js";
@@ -18,29 +19,87 @@ const state = { view: "Days", loaded: null, route: parseRoute(location.hash), in
 
 // --- Signing in ---------------------------------------------------------------
 
-let creating = false;
+// One card, four uses: sign in, create an account, ask for a reset link, and
+// choose a new password from that link.
+const WELCOME = "See whether your sites are up, and hear when they aren't.";
+const MODES = {
+  signin: {
+    title: "Sign in", intro: WELCOME, submit: "Sign in", fields: ["email", "password"],
+    forgot: true, autocomplete: "current-password", next: ["New here? Create an account", "create"],
+  },
+  create: {
+    title: "Create an account", intro: WELCOME, submit: "Create account", fields: ["email", "password"],
+    hint: true, autocomplete: "new-password", next: ["Have an account? Sign in", "signin"],
+  },
+  forgot: {
+    title: "Reset your password",
+    intro: "Enter your account's email, and we'll send you a link to choose a new password.",
+    submit: "Email me a link", fields: ["email"], next: ["Back to sign in", "signin"],
+  },
+  reset: {
+    title: "Choose a new password",
+    intro: "Pick a new password for your PulseCheck account. You'll sign in with it next.",
+    submit: "Save new password", fields: ["password"], hint: true, autocomplete: "new-password",
+    next: ["Back to sign in", "signin"],
+  },
+};
+let mode = "signin";
+let resetToken = null;
+
+function setMode(next, notice = "") {
+  mode = next;
+  const m = MODES[mode];
+  const form = $("signin-form");
+  $("signin-title").textContent = m.title;
+  $("signin-intro").textContent = m.intro;
+  $("signin-submit").textContent = m.submit;
+  $("email-field").hidden = !m.fields.includes("email");
+  $("password-field").hidden = !m.fields.includes("password");
+  $("signin-forgot").hidden = !m.forgot;
+  $("password-hint").hidden = !m.hint;
+  form.password.autocomplete = m.autocomplete ?? "current-password";
+  $("signin-switch").textContent = m.next[0];
+  $("signin-error").textContent = "";
+  $("signin-notice").textContent = notice;
+  form.password.value = "";
+}
+
 function showSignIn() {
   $("app").hidden = true;
   $("signin").hidden = false;
 }
-$("signin-switch").addEventListener("click", () => {
-  creating = !creating;
-  $("signin-title").textContent = creating ? "Create an account" : "Sign in";
-  $("signin-submit").textContent = creating ? "Create account" : "Sign in";
-  $("signin-switch").textContent = creating ? "Have an account? Sign in" : "New here? Create an account";
-  $("signin-form").password.autocomplete = creating ? "new-password" : "current-password";
-  $("signin-error").textContent = "";
+$("signin-switch").addEventListener("click", () => setMode(MODES[mode].next[1]));
+$("signin-forgot").addEventListener("click", () => {
+  const email = $("signin-form").email.value;
+  setMode("forgot");
+  $("signin-form").email.value = email;
+  $("signin-form").email.focus();
 });
 $("signin-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.target;
+  const email = form.email.value.trim();
+  const password = form.password.value;
   $("signin-error").textContent = "";
+  $("signin-submit").disabled = true;
   try {
-    await (creating ? data.signUp : data.signIn)(form.email.value.trim(), form.password.value);
+    if (mode === "forgot") {
+      $("signin-notice").textContent = await data.askForReset(email);
+      return;
+    }
+    if (mode === "reset") {
+      await data.resetPassword(resetToken, password);
+      resetToken = null;
+      setMode("signin", "Password changed. Sign in with the new one.");
+      return;
+    }
+    await (mode === "create" ? data.signUp : data.signIn)(email, password);
     form.reset();
     start();
   } catch (error) {
     $("signin-error").textContent = error.message;
+  } finally {
+    $("signin-submit").disabled = false;
   }
 });
 $("signout").addEventListener("click", async () => {
@@ -331,6 +390,14 @@ setInterval(() => {
 }, REFRESH_MS);
 
 (async () => {
+  // A link from a reset email: keep the token in memory and take it out of the
+  // address bar and history, then ask for the new password.
+  resetToken = resetTokenFrom(location.hash);
+  if (resetToken) {
+    history.replaceState(null, "", location.pathname + location.search);
+    setMode("reset");
+    return showSignIn();
+  }
   if (await data.refresh()) start();
   else showSignIn();
 })();

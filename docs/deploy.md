@@ -38,8 +38,14 @@ only, never into git.
 3. **Render:** New → Blueprint → choose `pulse-check`. When asked, fill in:
    - `DATABASE_URL`: the Neon string;
    - `CRON_TOKEN`: the token;
-   - leave `ANTHROPIC_API_KEY` and the `SMTP_*` values empty for now (the explainer stays off;
-     email alerts are recorded as failed, while Slack alerts work).
+   - leave `ANTHROPIC_API_KEY` empty for now (the explainer stays off);
+   - email (alerts and "Forgot password?"), with Brevo's free plan: verify a sender address in
+     Brevo, make an SMTP key under SMTP & API, then set `SMTP_HOST=smtp-relay.brevo.com`,
+     `SMTP_PORT=587`, `SMTP_USER` (the SMTP login Brevo shows, not your email), `SMTP_PASSWORD`
+     (the key) and `SMTP_FROM` (`PulseCheck <the verified address>`). Left empty, email alerts are
+     recorded as failed (Slack still works) and reset emails aren't sent;
+   - optionally `APP_URL`, the app's public address, for links in emails. Render's own address
+     is used when it's empty.
    Render generates `SECRET_KEY` itself. Wait for the first deploy to go live.
 4. **GitHub**, in the repository's Settings → Secrets and variables → Actions:
    - a secret `CRON_TOKEN`, with the same token;
