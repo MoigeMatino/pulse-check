@@ -43,6 +43,13 @@ sign-in card itself was also tidied: centred on the screen, with even spacing.
 
 ## What was learned
 
+- **Going live found two things no test could.** Render's free tier blocks the usual email ports
+  (25, 465, 587), so the first sends timed out and Brevo's logs stayed empty; port 2525 works.
+  Then Brevo refused the sender as `451 Invalid from`: the address had no angle brackets. The
+  logging added in #181 turned both into one readable line each, and the sender's format is now
+  checked at startup. Reading the logs also showed every SQL statement printed with its values
+  (emails, password hashes); that's off now (#181).
+
 - **Run it the way the person will.** The #174 command passed its tests but failed in the owner's
   terminal, twice: once because the tests always set the database address beforehand, once
   because a placeholder leaked into the rest of the test run. Both were found only by running the

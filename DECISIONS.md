@@ -340,7 +340,12 @@ server. The fragment keeps the token out of access logs. Redis rate limiting is 
 host, so the limit that matters (emails to one inbox) lives in the database. Brevo, not Resend:
 without a domain of our own, Resend only sends to the account owner's address; Brevo sends from a
 verified single address to anyone, 300 a day free.
+**Found going live.** Render's free web services block outgoing ports 25, 465 and 587 (since
+September 2025), so sends on 587 timed out before reaching Brevo; Brevo's port 2525 works. And a
+sender written without angle brackets (`PulseCheck you@gmail.com`) got Brevo's vague `451 Invalid
+from`; `SMTP_FROM` is now checked when the app starts, with the expected format in the error.
 **Cost.** Mail sent "from" a Gmail address through another service can land in spam; a domain of
-our own fixes it later. The answer can't say "no such account", so a person who mistypes their
+our own fixes it later. Brevo shows the same warning on the sender page. If Render ever blocks 2525
+too, the fallback is Brevo's HTTPS API (port 443). The answer can't say "no such account", so a person who mistypes their
 email just gets no email. The per-account limit doesn't stop one caller trying many addresses;
 that needs per-address limiting once Redis is back.

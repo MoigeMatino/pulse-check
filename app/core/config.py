@@ -1,4 +1,11 @@
+import re
+
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ADDRESS = r"[^@\s<>\"]+@[^@\s<>\"]+\.[^@\s<>\"]+"
+# "alerts@example.com", "<alerts@example.com>" or "PulseCheck <alerts@example.com>"
+SENDER = re.compile(rf"(?:{ADDRESS}|(?:[^<>\"]*\S )?<{ADDRESS}>)")
 
 
 class Settings(BaseSettings):
@@ -48,4 +55,17 @@ class Settings(BaseSettings):
 
     # Read from the repository root; Docker Compose passes the same values as
     # environment variables, which take precedence.
+    @field_validator("smtp_from")
+    @classmethod
+    def check_sender(cls, value: str) -> str:
+        """Mail servers refuse a malformed sender with a vague "Invalid from".
+        Say what's expected instead, before anything is sent."""
+        value = value.strip()
+        if not SENDER.fullmatch(value):
+            raise ValueError(
+                "SMTP_FROM must be an address, or a name and an address in angle "
+                "brackets, with no quotes: PulseCheck <you@example.com>"
+            )
+        return value
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
