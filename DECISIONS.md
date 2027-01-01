@@ -377,3 +377,23 @@ refusals says so.
 **Cost.** A site that really fails with a 403 (a broken login wall, say) shows as refusing, not
 down, and alerts nobody; the amber status and the site's note keep it visible. And a site that's
 refused for weeks has no uptime for that time, which is honest but can look empty.
+
+## 029. The overview graph compares each site with itself (1 January 2027)
+
+**Decision.** The overview graph no longer shows one line averaged across sites. It draws each
+site as a multiple of its own usual time to answer: the median of its good checks at that hour of
+the day over the 7 days before the range. A half-hour (or 3- or 12-hour) bucket is *unusual* at
+1.5 times its usual and at least 100 ms more. The server works this out (`app/usual_speed.py`,
+with Postgres doing the medians) and gives each point `median_ms`, `usual_ms` and `ratio`, and
+each site a `speed` summary; the page draws calm sites grey and slow ones amber, named. The "What
+changed" panel and the week-earlier comparison (a second API call on every load) are gone: the
+graph says the same thing better.
+**Why.** The owner asked whether an average is insightful when people care about individual
+sites. It isn't: it describes no site, and it hides one site getting much slower. Comparing a
+site with itself makes a slow-but-normal site calm and a fast site slowing down visible. Hour of
+day, because many sites are slower at busy hours. Medians, because averages sit above the usual
+on an ordinary day. The 100 ms floor keeps tiny sites' wobbles out.
+**Cost.** A site needs about two days of history before it can be judged. Buckets blur start
+times: a slowdown at 11:20 shows as "since 11:30" in the day view. The month view's 12-hour
+buckets hide a slowdown of a few hours; the day and week views show it. Hours are UTC, so a
+site whose busy hour moves with daylight saving is off by an hour for part of the year.
