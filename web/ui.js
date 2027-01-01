@@ -2,7 +2,7 @@
 
 import {
   areaPath, bucketAt, chartPoints, clock, escapeHtml as e, failedSpans, hoverSentence, niceMax, parseTime, ratioTicks,
-  ratioTop, smoothPath, timesWords,
+  ratioTop, smoothPath, timesWords, upShades,
 } from "./lib.js";
 
 export const $ = (id) => document.getElementById(id);
@@ -10,8 +10,20 @@ export const TONE = { down: "#ff9a6b", recovering: "#f2c25b", refusing: "#f2c25b
 export const RANGE = { Days: "24h", Weeks: "7d", Months: "30d" };
 export const RANGE_WORDS = { Days: "the last 24 hours", Weeks: "the last 7 days", Months: "the last 30 days" };
 
+// Each site's shade of "up" (#198), worked out once per draw by useShades().
+let shades = new Map();
+export function useShades(sites) {
+  shades = upShades(sites);
+}
+
+/** A site's own colour: its shade while it's up; otherwise what its status
+ * means (coral down, amber settling or refusing, grey waiting or paused). */
+export function siteColor(site) {
+  return site.status === "up" ? shades.get(site.id) ?? TONE.up : TONE[site.status] ?? TONE.up;
+}
+
 export function avatar(site, size = 28) {
-  const color = TONE[site.status] ?? TONE.up;
+  const color = siteColor(site);
   return `<span class="avatar" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.4)}px;background:${color}">${e(site.name.slice(0, 1).toUpperCase())}</span>`;
 }
 

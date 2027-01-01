@@ -13,7 +13,7 @@ import {
   clearNewToken, renderAlerts, renderIncidents, renderSite, renderTokens, setupAlerts, setupExplain, setupSite,
   setupTokens,
 } from "./pages.js";
-import { $, avatar, drawUsualChart, RANGE, setHover, RANGE_WORDS, TONE } from "./ui.js";
+import { $, avatar, drawUsualChart, RANGE, RANGE_WORDS, setHover, siteColor, TONE, useShades } from "./ui.js";
 
 const REFRESH_MS = 60_000;
 const SHORT_RANGE = { Days: "last 24 hours", Weeks: "last 7 days", Months: "last 30 days" };
@@ -156,6 +156,7 @@ function render(refreshing = false) {
     if (link.dataset.nav === page || (page === "site" && link.dataset.nav === "overview")) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
+  useShades(main.sites);
   renderTop(main, incidents, me, now);
   if (page === "overview") {
     renderStatus(main.sites, incidents, now);
@@ -273,7 +274,7 @@ function renderCards(sites, now) {
     return;
   }
   $("cards").innerHTML = watched.map((site) => {
-    const color = TONE[site.status];
+    const color = siteColor(site); // its own shade while up (#198)
     const graph = sparkline(site.series);
     const graphLabel = graph
       ? `${site.name}: response time ${RANGE_WORDS[state.view]}, between ${graph.low} and ${graph.high} ms${site.series.some((p) => p.failed) ? ", with gaps where checks failed" : ""}`
@@ -285,7 +286,7 @@ function renderCards(sites, now) {
     const cert = site.certificate.valid === false ? "invalid" : site.certificate.days_left != null ? `${site.certificate.days_left} d` : "—";
     return `<article class="card${site.status === "down" ? " is-down" : ""}">
       <div class="card-head">${avatar(site, 44)}<div><a class="card-name card-link" href="#/sites/${encodeURIComponent(site.id)}">${e(site.name)}</a>
-        <span class="status num" style="background:${color}">${e(statusPill(site, now))}</span></div></div>
+        <span class="status num" style="background:${TONE[site.status]}">${e(statusPill(site, now))}</span></div></div>
       <div class="facts"><span><span>Uptime</span> <b class="num">${formatPercent(site.uptime_percent)}</b></span>
         <span><span>Typical</span> <b class="num">${formatMs(site.response_ms_p50)}</b></span>
         <span><span>Certificate</span> <b class="num">${cert}</b></span></div>

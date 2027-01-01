@@ -685,3 +685,43 @@ export function mcpCommand(token, appUrl) {
     "  -- uv run --directory /path/to/pulsecheck-mcp pulsecheck-mcp",
   ].join(" \\\n");
 }
+
+// --- Shades of "up" (#198) ------------------------------------------------------------
+// Sites that are up each get a shade from mint to teal, so a page of healthy sites isn't one
+// flat colour. The colours that mean something (coral, amber, grey) stay as they are.
+
+// Alternating light and deep, green to cyan, so neighbours differ clearly.
+export const UP_SHADES = ["#5ee0c8", "#86efac", "#2dd4bf", "#a7f3d0", "#22d3ee", "#34d399", "#99f6e4"];
+
+/** A small, stable number from a site's id (FNV-1a). */
+export function idHash(id) {
+  let hash = 2166136261;
+  for (const ch of String(id)) hash = Math.imul(hash ^ ch.codePointAt(0), 16777619) >>> 0;
+  return hash;
+}
+
+/** Each site's shade: its id picks one; if another site already has it, the
+ * next free one. Sites are taken in id order, so the same sites always get the
+ * same shades, and a site that's down keeps its shade for when it's back. */
+export function upShades(sites) {
+  const shades = new Map(), taken = new Set();
+  for (const site of [...sites].sort((a, b) => String(a.id).localeCompare(String(b.id)))) {
+    let i = idHash(site.id) % UP_SHADES.length;
+    for (let tries = 0; taken.has(i) && tries < UP_SHADES.length; tries++) i = (i + 1) % UP_SHADES.length;
+    taken.add(i);
+    shades.set(site.id, UP_SHADES[i]);
+    if (taken.size === UP_SHADES.length) taken.clear(); // more sites than shades: start again
+  }
+  return shades;
+}
+
+/** WCAG contrast ratio between two colours (#rrggbb). */
+export function contrastRatio(a, b) {
+  const lum = (hex) => {
+    const [r, g, bl] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
