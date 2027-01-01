@@ -28,6 +28,7 @@ Details are in [DECISIONS.md](../DECISIONS.md) (the numbers in brackets) and in 
 12. [Known bugs that can't be forgotten](#12-known-bugs-that-cant-be-forgotten)
 13. [A demo that runs the real code](#13-a-demo-that-runs-the-real-code)
 14. [Working with an AI coding agent, with guardrails](#14-working-with-an-ai-coding-agent-with-guardrails)
+15. [Tokens an AI assistant can hold safely](#15-tokens-an-ai-assistant-can-hold-safely)
 
 ## 1. A monitor that can't be turned against us (SSRF)
 
@@ -224,3 +225,24 @@ Details are in [DECISIONS.md](../DECISIONS.md) (the numbers in brackets) and in 
 - **Expect:** "What did the agent get wrong?" Examples: the ongoing-outage bug (story 8), and a
   test that once queued to a real Redis (story 5). Both were caught by the checks the rules
   require.
+
+## 15. Tokens an AI assistant can hold safely
+
+- **Problem:** API keys were stored in plain text (the code even had a note: "maybe think of
+  hashing this in future"), so a leaked database meant every key worked. And the MCP server would
+  hand a key to an AI assistant, which shouldn't be able to change things by default.
+- **What I did:** personal access tokens. Only a SHA-256 and the first 8 characters are stored;
+  the token is shown once. Scopes: `read` tokens are refused on anything but GET. Tokens expire
+  (90 days by default), record their last use, and can be revoked. Only a signed-in person can
+  make or revoke tokens, so a leaked token can't make more of itself. [025] (#170)
+- **Trade-off:** a lost token can only be replaced. I kept the old column, emptied, so a rollback
+  still starts (older code can't use the old keys, which is the safe failure).
+- **Proof:** 13 tests, one per rule. Running the migration on a real Postgres with an old key in
+  it caught a bug the SQLite tests couldn't: it wiped the key before making the column nullable,
+  so it would have failed on any database that had keys. It also now survives upgrade, downgrade
+  and upgrade again without deleting a row.
+- **Expect:**
+  - "Why SHA-256 and not bcrypt?" Bcrypt is slow on purpose, to protect passwords people can
+    guess. A token has 256 random bits, so a fast hash is safe, and it can be looked up by index.
+  - "Why not OAuth?" It's the next step, for claude.ai's connectors. Tokens come first: simpler,
+    and they're what Claude Code and scripts use.

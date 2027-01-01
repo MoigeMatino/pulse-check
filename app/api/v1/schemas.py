@@ -1,7 +1,7 @@
 from datetime import datetime
 from enum import Enum
 from re import fullmatch
-from typing import List, Optional, Union
+from typing import List, Literal, Optional, Union
 from uuid import UUID
 
 from pydantic import BaseModel, EmailStr, Field, HttpUrl, field_validator
@@ -206,13 +206,32 @@ class PaginatedUptimeLogResponse(BaseModel):
     has_next: bool = False  # More logs available?
 
 
-class APIKeyResponse(BaseModel):
-    key: str
+class APIKeyCreate(BaseModel):
+    name: str = Field(default="API key", min_length=1, max_length=100)
+    scope: Literal["read", "write"] = "read"
+    expires_in_days: Optional[int] = Field(default=90, ge=1, le=365)  # None: never
+
+
+class APIKeyRead(BaseModel):
+    """A token as it's listed: never the secret, only its first characters."""
+
+    id: UUID
+    name: str
+    prefix: str
+    scope: str
+    is_active: bool
     created_at: datetime
-    expires_at: datetime
+    expires_at: Optional[datetime]
+    last_used_at: Optional[datetime]
 
     class Config:
         from_attributes = True
+
+
+class APIKeyResponse(APIKeyRead):
+    """The answer when a token is made: the only time the token itself is sent."""
+
+    key: str
 
 
 class IncidentRead(BaseModel):

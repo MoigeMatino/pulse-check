@@ -11,6 +11,7 @@ from sqlmodel import Session, select
 
 import app.tasks.uptime_monitor  # noqa: F401
 from app.api.v1.models import APIKey, UptimeLog, User, Website
+from app.auth import hash_refresh_token
 from app.tasks.ssl_checker import check_ssl_status_task
 from app.tasks.uptime_monitor import check_website_uptime
 from app.utils.generic import normalize_url
@@ -122,7 +123,7 @@ def test_a_name_that_does_not_resolve_yet_can_be_added(client, headers):
 
 
 def test_one_off_ssl_check_of_a_private_address_is_refused(client, test_db, fake_dns):
-    test_db.add(APIKey(key="test-key"))
+    test_db.add(APIKey(key_hash=hash_refresh_token("test-key"), prefix="test-key"))
     test_db.commit()
     fake_dns["internal.example.com"] = ["192.168.1.10"]
 

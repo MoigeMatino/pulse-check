@@ -183,7 +183,11 @@ Not built yet: SMS alerts.
 ### Usage
 Every route is under `/api/v1`. Interactive docs are at http://localhost:8000/docs.
 
-- **Check SSL Status** (needs an API key from `POST /api/v1/auth/api-keys`):
+- **Personal access tokens**, for scripts and the MCP server: make one while logged in with
+  `POST /api/v1/auth/api-keys` (`{"name": "Laptop", "scope": "read"}`; `write` can also change
+  things), list them with `GET`, revoke one with `DELETE /api/v1/auth/api-keys/{id}`. The token is
+  shown once and stored only as a hash. Use it as `Authorization: Bearer pc_…` on any route.
+- **Check SSL Status** (needs a token, sent as `X-API-Key`):
   ```bash
   curl "http://localhost:8000/api/v1/ssl-checks?url=https://example.com" -H "X-API-Key: $API_KEY"
   ```

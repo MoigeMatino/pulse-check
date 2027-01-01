@@ -5,7 +5,7 @@ from uuid import uuid4
 from sqlmodel import Session, select
 
 from app.api.v1.models import APIKey, RefreshToken, User
-from app.auth import get_password_hash, verify_token
+from app.auth import get_password_hash, hash_refresh_token, verify_token
 
 
 def test_register_user(client, test_db: Session):
@@ -191,6 +191,11 @@ def test_changing_password_follows_the_password_rule(client, logged_in_user):
     assert response.status_code == 422
 
 
+def stored_key(raw: str, **fields) -> APIKey:
+    """A key as the database holds it: its hash, never the key."""
+    return APIKey(key_hash=hash_refresh_token(raw), prefix=raw[:8], **fields)
+
+
 def adhoc_check(client, key: str):
     with patch(
         "app.api.v1.routes.ssl.check_ssl_status_task", return_value={"valid": True}
@@ -205,7 +210,7 @@ def adhoc_check(client, key: str):
 def test_api_key_with_an_expiry_date_works(client, test_db: Session):
     # The database stores expiry without a timezone, as Postgres returns it.
     in_a_year = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=365)
-    test_db.add(APIKey(key="dated-key", expires_at=in_a_year))
+    test_db.add(stored_key("dated-key", expires_at=in_a_year))
     test_db.commit()
 
     assert adhoc_check(client, "dated-key").status_code == 200
@@ -213,7 +218,7 @@ def test_api_key_with_an_expiry_date_works(client, test_db: Session):
 
 def test_expired_api_key_is_refused(client, test_db: Session):
     yesterday = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=1)
-    test_db.add(APIKey(key="old-key", expires_at=yesterday))
+    test_db.add(stored_key("old-key", expires_at=yesterday))
     test_db.commit()
 
     assert adhoc_check(client, "old-key").status_code == 401

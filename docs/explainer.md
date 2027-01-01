@@ -119,7 +119,14 @@ You log in with email and password and get two things: a short-lived **access to
 that you send with each request, and a **refresh token** (7 days) kept in a cookie that only the
 browser can see, used to get a new access token without logging in again. The database keeps only a
 fingerprint (a SHA-256 hash) of each refresh token, so a leaked database can't be used to log in.
-Logging out deletes it. Scripts use an **API key** instead.
+Logging out deletes it.
+
+Scripts and AI assistants (the MCP server, pulsecheck-mcp) use a **personal access token** instead:
+`pc_` and 43 random characters, sent as `Authorization: Bearer pc_…`. You make one while logged
+in, give it a name, choose **read** (it can only look) or **write** (it can also add and pause
+sites), and it expires after 90 days unless you choose otherwise. It's shown once: the database
+keeps only its hash and its first 8 characters, so you can tell your tokens apart and revoke one.
+A token can't make or revoke tokens, so a leaked one can't make more of itself.
 
 ## How we know it works
 
