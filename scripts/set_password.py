@@ -21,10 +21,14 @@ from sqlalchemy import delete, func
 from sqlmodel import Session, create_engine, select
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-# Importing from `app` loads the web app, which requires these two settings. This
-# script signs nobody in, so placeholders do; real values, if set, are kept.
+# Importing from `app` loads the web app, which requires these settings and makes
+# its own database engine. This script signs nobody in and uses its own engine, so
+# placeholders do; real values, if set, are kept. The database address is asked
+# for later, when it isn't set.
+PLACEHOLDER_URL = "sqlite:///set-password-placeholder.db"
 os.environ.setdefault("SECRET_KEY", "not-used-by-set-password")
 os.environ.setdefault("ENCRYPTION_ALGO", "HS256")
+os.environ.setdefault("DATABASE_URL", PLACEHOLDER_URL)
 
 from app.api.v1.models import RefreshToken, User  # noqa: E402
 from app.api.v1.schemas import UserCreate  # noqa: E402
@@ -64,7 +68,9 @@ def set_password(db: Session, email: str, password: str) -> tuple[str, int]:
 
 
 def main() -> int:
-    url = os.environ.get("DATABASE_URL") or getpass.getpass("Database URL (hidden): ")
+    url = os.environ.get("DATABASE_URL", "")
+    if url in ("", PLACEHOLDER_URL):
+        url = getpass.getpass("Database URL (hidden): ")
     email = input("Email: ")
     password = getpass.getpass("New password (hidden): ")
     if getpass.getpass("Same password again: ") != password:

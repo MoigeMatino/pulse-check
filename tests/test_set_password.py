@@ -107,13 +107,32 @@ def test_different_passwords_change_nothing(test_db, monkeypatch, capsys):
 
     user = make_user(test_db, "owner@example.com")
     answers = iter([NEW, NEW + "x"])
-    monkeypatch.setenv("DATABASE_URL", "sqlite://")
+    monkeypatch.setenv("DATABASE_URL", "sqlite:///never-opened.db")
     monkeypatch.setattr("builtins.input", lambda prompt: "owner@example.com")
     monkeypatch.setattr(script.getpass, "getpass", lambda prompt: next(answers))
     assert script.main() == 1
     assert "differ" in capsys.readouterr().out
     test_db.refresh(user)
     assert verify_password("Password1", user.password_hash)
+
+
+def test_the_address_is_asked_for_when_not_set(test_db, monkeypatch):
+    import scripts.set_password as script
+
+    make_user(test_db, "owner@example.com")
+    answers = iter(["postgresql://typed/at-the-prompt", NEW, NEW])
+    used = []
+    monkeypatch.setenv("DATABASE_URL", script.PLACEHOLDER_URL)
+    monkeypatch.setattr("builtins.input", lambda prompt: "owner@example.com")
+    monkeypatch.setattr(script.getpass, "getpass", lambda prompt: next(answers))
+    monkeypatch.setattr(
+        script,
+        "create_engine",
+        lambda url, echo: used.append(url) or test_db.get_bind(),
+    )
+    monkeypatch.setattr(script, "Session", lambda engine: _Same(test_db))
+    assert script.main() == 0
+    assert used == ["postgresql://typed/at-the-prompt"]
 
 
 class _Same:
