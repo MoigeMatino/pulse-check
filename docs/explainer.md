@@ -205,3 +205,9 @@ test passes and the marker must come off. That keeps the list of what's broken h
 - **SSRF (server-side request forgery):** tricking a server into fetching something for you,
   usually inside its own network.
 - **Expected failure (xfail):** a test we know fails today, kept on purpose to describe a bug.
+
+## Shades of up
+
+Each site that's up has its own shade of green or cyan, picked from its id so it stays the same
+(#198). Status colours always win: coral is down, amber is settling or refusing, grey is waiting
+or paused. So the shades make a healthy page less flat without changing what any colour means.

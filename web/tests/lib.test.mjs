@@ -12,6 +12,9 @@ import {
   sparkline,
   speedStory,
   ratioTicks,
+  UP_SHADES,
+  upShades,
+  contrastRatio,
   certificateRows,
   certificatesOff,
   certificatesWanted,
@@ -567,4 +570,33 @@ test("certificates have their own page, and certificate items lead there (#201)"
   assert.equal(needsYou([{ ...certSite("Shop", 80), status: "down", status_since: NOW.toISOString() }], NOW)[0].href, undefined);
   assert.equal(certificatesWanted([certSite("Shop", 81, { state: "on_track", usual_days_left: 30 }),
     certSite("Docs", 24, { state: "late", usual_days_left: 30, late_by_days: 6 }), certSite("New", 12)]), 2);
+});
+
+// --- shades of up (#198) ---
+const hue = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return (h * 60 + 360) % 360;
+};
+
+test("every shade of up is readable, distinct, and in the green-to-cyan family", () => {
+  assert.equal(new Set(UP_SHADES).size, UP_SHADES.length);
+  for (const shade of UP_SHADES) {
+    assert.ok(contrastRatio(shade, "#0b0d0c") >= 7, `${shade} against the avatar letter`);
+    assert.ok(contrastRatio(shade, "#080908") >= 3, `${shade} against the page`);
+    assert.ok(hue(shade) >= 140 && hue(shade) <= 200, `${shade} hue ${hue(shade)}`);
+  }
+  assert.equal(Math.round(contrastRatio("#ffffff", "#000000")), 21);
+});
+
+test("each site keeps its shade, and a few sites never share one", () => {
+  const sites = ["b1", "a2", "c3", "d4", "e5"].map((id) => ({ id }));
+  const shades = upShades(sites);
+  assert.equal(new Set(shades.values()).size, 5);
+  assert.deepEqual(upShades([...sites].reverse()), shades); // order on the page doesn't matter
+  // A site's shade doesn't depend on whether it's up: a site that's down keeps its place.
+  assert.equal(upShades(sites.map((s) => ({ ...s, status: "down" }))).get("a2"), shades.get("a2"));
+  // More sites than shades: they wrap round, and every site still gets one.
+  assert.equal(upShades(Array.from({ length: 10 }, (_, i) => ({ id: `s${i}` }))).size, 10);
 });

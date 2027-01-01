@@ -25,4 +25,5 @@ learned.
 | 17 | [Sites that refuse checks](17-refusing-checks.md) | done |
 | 18 | [Each site against its own usual speed](18-usual-speed.md) | done |
 | 19 | [Certificate renewals and the runway](19-certificate-renewals.md) | done |
-| 20 | [Hover for the numbers](20-graph-hover.md) | in review |
+| 20 | [Hover for the numbers](20-graph-hover.md) | done |
+| 21 | [Shades of up](21-shades-of-up.md) | in review |
