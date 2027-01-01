@@ -68,6 +68,26 @@ export async function signUp(email, password) {
   await signIn(email, password);
 }
 
+async function postJson(path, body, fallback) {
+  const response = await fetch(API + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const answer = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(readDetail(answer) || fallback);
+  return answer;
+}
+
+/** Ask for a reset link. The answer is the same whether or not the email has an account. */
+export async function askForReset(email) {
+  return (await postJson("/auth/password-reset", { email }, "Couldn't send the link. Try again in a minute.")).detail;
+}
+
+export async function resetPassword(token, password) {
+  await postJson("/auth/password-reset/confirm", { token, password }, "Couldn't change the password.");
+}
+
 export async function signOut() {
   if (!isDemo) await call("/auth/logout", { method: "POST" }, false).catch(() => {});
   accessToken = null;
