@@ -131,15 +131,17 @@ input {
 .legend i { display: inline-block; vertical-align: middle; margin-right: 4px; }
 .key-line { width: 16px; height: 3px; border-radius: 2px; background: var(--accent); }
 .key-dash { width: 16px; border-top: 2px dashed #e9ece3; }
-.key-calm { width: 16px; height: 2px; border-radius: 2px; background: #8a918e; }
-.key-slow { width: 16px; height: 3px; border-radius: 2px; background: var(--warn); }
+.key-slow { width: 16px; height: 9px; border-radius: 3px; background: var(--warn); }
+/* The overview's ribbons (#208) */
+.ribbon-chart .y-labels { display: none; }
+.ribbon-chart .chart-plot, .ribbon-chart .x-labels { padding-left: 0; }
+.key-sites { width: 16px; height: 9px; border-radius: 3px; background: linear-gradient(180deg, #a78bfa 0 33%, #38bdf8 33% 66%, #4ade80 66%); }
+.ribbon-name { position: absolute; right: 8px; transform: translateY(-50%); font-size: 12px; font-weight: 600; line-height: 1;
+  white-space: nowrap; color: var(--text); text-shadow: 0 0 4px #080908, 0 0 2px #080908; }
+.ribbon-name.slow { color: var(--warn); }
 .chart-area { position: relative; }
 /* The overview graph's scale in words (#200) */
 .chart-explain { margin: 4px 0 12px; font-size: 13px; color: var(--muted); }
-.ratio-chart .chart-plot, .ratio-chart .x-labels { padding-left: 76px; }
-.y-labels.ticks { display: block; width: 70px; }
-.y-labels.ticks span { position: absolute; left: 0; transform: translateY(50%); white-space: nowrap; }
-.y-labels.ticks .usual-tick { color: var(--text); }
 /* Hover, tap or arrow keys over a graph (#195) */
 #chart, #site-chart { touch-action: pan-y; cursor: crosshair; }
 #chart:focus-visible, #site-chart:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
@@ -153,9 +155,7 @@ input {
 .hover-note { margin-top: 6px; color: var(--down); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .chart-notes { position: absolute; inset: 0; pointer-events: none; }
-.chart-note { position: absolute; font-size: 11px; line-height: 1; white-space: nowrap; }
-.slow-note { transform: translate(-100%, -160%); color: var(--warn); font-weight: 600; }
-.key-fail { width: 12px; height: 12px; border-radius: 3px; background: #4a2c1f; }
+.key-fail { width: 16px; height: 9px; border-radius: 3px; background: var(--down); }
 
 /* Site cards */
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px; }

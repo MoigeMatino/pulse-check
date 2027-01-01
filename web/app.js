@@ -13,7 +13,7 @@ import {
   clearNewToken, renderAlerts, renderIncidents, renderSite, renderTokens, setupAlerts, setupExplain, setupSite,
   setupTokens,
 } from "./pages.js";
-import { $, avatar, drawUsualChart, RANGE, RANGE_WORDS, setHover, siteColor, siteShade, TONE, useShades } from "./ui.js";
+import { $, avatar, drawRibbons, RANGE, RANGE_WORDS, setHover, siteColor, siteShade, TONE, useShades } from "./ui.js";
 
 const REFRESH_MS = 60_000;
 const SHORT_RANGE = { Days: "last 24 hours", Weeks: "last 7 days", Months: "last 30 days" };
@@ -234,11 +234,11 @@ function renderChart(chart, incidents, now) {
   $("chart-stats").innerHTML = `Uptime <b class="num">${formatPercent(s.uptime_percent)}</b> · typical site <b class="num">${formatMs(typicalSite(chart.sites))}</b> · <b class="num">${s.checks.toLocaleString()}</b> checks`;
   $("chart-scope").textContent = RANGE_WORDS[view];
 
-  drawUsualChart(
+  drawRibbons(
     { svg: $("chart"), yLabels: $("y-labels"), xLabels: $("x-labels"), notes: $("chart-notes") },
     {
-      sites: chart.sites, failed: s.series, start: chart.start, end: chart.end, view,
-      label: `Each site's time to answer against its usual, ${RANGE_WORDS[view]}`,
+      sites: chart.sites, start: chart.start, end: chart.end, view,
+      label: `One ribbon per site, as thick as its time to answer against its usual, ${RANGE_WORDS[view]}`,
     }
   );
   setHover($("chart-area"), s.series.length,

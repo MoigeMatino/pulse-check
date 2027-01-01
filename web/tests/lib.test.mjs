@@ -11,13 +11,15 @@ import {
   recentWords,
   sparkline,
   speedStory,
+  ribbonThickness,
+  ribbonStack,
+  RIBBON_MAX,
   certificateAnswer,
   comingUp,
   certificateTimeline,
   shorterCertificates,
   certificateFacts,
   tlsWords,
-  ratioTicks,
   UP_SHADES,
   upShades,
   contrastRatio,
@@ -31,7 +33,6 @@ import {
   siteHover,
   hoverSentence,
   clock,
-  ratioTop,
   timesWords,
   escapeHtml,
   explanationView,
@@ -421,10 +422,7 @@ const speedSite = (name, state, extra = {}) => ({
   speed: { state, peak_ratio: null, peak_at: null, since: null }, ...extra,
 });
 
-test("the graph's scale is at least twice usual, and grows with the slowest site", () => {
-  assert.equal(ratioTop([speedSite("A", "usual")]), 2);
-  assert.equal(ratioTop([speedSite("A", "usual"), { series: [point(10, 3.4)] }]), 4);
-  assert.equal(ratioTop([]), 2);
+test("times are said in whole or one-decimal multiples, and a box reads as a sentence", () => {
   assert.equal(timesWords(3), "3×");
   assert.equal(timesWords(3.44), "3.4×");
   assert.equal(timesWords(12.6), "13×");
@@ -558,13 +556,6 @@ test("a site's box gives the average, slowest and checks, or says there were non
     ["none in this time"]);
   assert.equal(hoverSentence({ title: "2 PM–2:30 PM", rows: [{ name: "Average", text: "120 ms" }], note: "1 check failed" }),
     "2 PM–2:30 PM. Average: 120 ms. 1 check failed.");
-});
-
-test("the overview graph's scale says usual and how many times slower (#200)", () => {
-  assert.deepEqual(ratioTicks(2).map((t) => t.label), ["usual", "2× slower"]);
-  assert.deepEqual(ratioTicks(3).map((t) => t.label), ["usual", "2× slower", "3× slower"]);
-  assert.deepEqual(ratioTicks(4).map((t) => [t.value, t.label]), [[1, "usual"], [2, "2× slower"], [4, "4× slower"]]);
-  assert.deepEqual(ratioTicks(10).map((t) => t.value), [1, 5, 10]);
 });
 
 test("certificates have their own page, and certificate items lead there (#201)", () => {
@@ -708,4 +699,35 @@ test("each certificate's facts, in words, with what isn't known yet", () => {
   const many = certSite("Many", 50, { details: facts({ names: ["a.example", "b.example", "c.example", "d.example", "e.example"] }) });
   assert.equal(certificateFacts([many])[0].names, "a.example, b.example, c.example and 2 more");
   assert.equal(tlsWords("TLSv1.2"), "TLS 1.2");
+});
+
+// --- the overview's ribbons (#208) ---
+const slice = (median, usual, extra = {}) => ({ start: NOW.toISOString(), checks: 6, failed: 0, median_ms: median, usual_ms: usual,
+  ratio: usual && median ? median / usual : null, unusual: false, ...extra });
+const ribbonSite = (name, series, speed = { state: "usual" }, status = "up") => ({ id: name, name, status, series, speed });
+
+test("a ribbon's thickness is the site's time against its usual", () => {
+  assert.deepEqual(ribbonThickness(ribbonSite("A", [slice(100, 100), slice(200, 100), slice(50, 100)])), [1, 2, 0.5]);
+  // Capped both ways, so one spike can't swallow the graph and a fast slice still shows.
+  assert.deepEqual(ribbonThickness(ribbonSite("A", [slice(900, 100), slice(5, 100)])), [RIBBON_MAX, 0.2]);
+  // No checks: nothing. Every check failed: a thin band (it's drawn coral).
+  assert.deepEqual(ribbonThickness(ribbonSite("A", [slice(null, 100, { checks: 0 }), slice(null, 100, { failed: 6 })])), [0, 0.35]);
+  // Still learning its usual: against its own median, so it shows from the first check.
+  assert.deepEqual(ribbonThickness(ribbonSite("A", [slice(100, null), slice(200, null), slice(300, null)])), [0.5, 1, 1.5]);
+});
+
+test("ribbons touch, calmest at the bottom, so a slow site swells on top", () => {
+  const docs = ribbonSite("Docs", [slice(100, 100), slice(300, 100, { unusual: true })], { state: "unusual", peak_ratio: 3 });
+  const shop = ribbonSite("Shop", [slice(100, 100), slice(null, 100, { failed: 6 })]);
+  const api = ribbonSite("API", [slice(150, 100), slice(100, 100)]);
+  const old = ribbonSite("Old", [slice(100, 100), slice(100, 100)], { state: "learning" }, "paused");
+  const { bands, height } = ribbonStack([docs, shop, old, api]);
+  assert.deepEqual(bands.map((b) => b.site.name), ["API", "Shop", "Docs"]); // paused left out
+  bands.slice(1).forEach((b, i) => assert.deepEqual(b.lower, bands[i].upper)); // no gaps
+  assert.deepEqual(bands[0].lower, [0, 0]);
+  assert.deepEqual(bands[2].upper, [1.5 + 1 + 1, 1 + 0.35 + 3]);
+  assert.equal(height, 4.35);
+  assert.deepEqual(bands[1].failed, [false, true]);
+  assert.deepEqual(bands[2].unusual, [false, true]);
+  assert.deepEqual(ribbonStack([]).bands, []);
 });

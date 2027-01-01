@@ -77,8 +77,8 @@
           </div>
           <p class="muted small chart-stats" id="chart-stats"></p>
         </div>
-        <p class="chart-explain">Each line is one site. Level is its usual speed for that hour; higher is slower.</p>
-        <figure class="chart ratio-chart">
+        <p class="chart-explain">Each ribbon is one site. Its thickness is how long the site took to answer against its usual: twice as thick is twice as slow.</p>
+        <figure class="chart ribbon-chart">
           <div class="chart-plot">
             <div class="y-labels num" id="y-labels" aria-hidden="true"></div>
             <div class="chart-area" id="chart-area">
@@ -88,7 +88,7 @@
           </div>
           <div class="x-labels num" id="x-labels" aria-hidden="true"></div>
           <figcaption class="legend">
-            <span><i class="key-calm"></i> at its usual speed</span>
+            <span><i class="key-sites"></i> each site, in its colour</span>
             <span><i class="key-slow"></i> slower than usual</span>
             <span><i class="key-fail"></i> checks failed</span>
           </figcaption>

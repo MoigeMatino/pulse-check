@@ -442,3 +442,22 @@ new six are at least 20 apart and at least 60 from amber and coral, and tests ho
 yet" until the next daily check. The lifetime of a certificate seen mid-life is only known from
 its issue date. The limits are dates in code: if the Forum changes them, the list needs editing.
 A site's colour no longer says "up" by itself; the status pill does that.
+
+## 032. The overview draws one ribbon per site, as thick as its time against its usual (1 January 2027)
+
+**Decision.** The overview's graph (decision 029's lines on a "usual" scale) becomes touching
+ribbons, one per site in its colour, like cron-job.org's execution history. A ribbon's thickness
+in each time slice is the site's median time divided by its usual for that hour (its own median
+while learning), kept between 0.2 and 4. Ribbons are stacked calmest at the bottom and slow sites
+on top. Amber covers a slow stretch, coral a failed one, and each site is named at the end of
+its ribbon. Hovering still gives each site's times.
+**Why.** The owner found the line graph showed little: live, before sites had two days of
+history, it was one dotted line, and on a healthy day it's a flat bundle. She asked for the look
+of cron-job.org's ribbons with no space between them. Stacking raw times would add different
+sites' milliseconds into a total that means nothing, so each ribbon's thickness is a ratio to its
+own usual; the total height isn't read, the thicknesses are. Calmest first, so a slowdown swells
+only its own ribbon and moves none below it. Against its own median while learning, so the graph
+shows from the first check.
+**Cost.** A site above a slow one still rises with it when several are slow at once. Thickness is
+harder to compare by eye than a line's height. The cap at 4× hides how much slower a very slow
+site was; the hover and the sentence under the graph say it.

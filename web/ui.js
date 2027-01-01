@@ -1,8 +1,8 @@
 // Pieces the pages share: element lookup, site avatars, the response-time chart.
 
 import {
-  areaPath, bucketAt, chartPoints, clock, escapeHtml as e, failedSpans, hoverSentence, niceMax, parseTime, ratioTicks,
-  ratioTop, smoothPath, timesWords, upShades,
+  areaPath, bucketAt, chartPoints, clock, escapeHtml as e, failedSpans, hoverSentence, niceMax, parseTime, ribbonStack,
+  smoothPath, timesWords, upShades,
 } from "./lib.js";
 
 export const $ = (id) => document.getElementById(id);
@@ -101,56 +101,51 @@ export function setHover(area, count, describe) {
   });
 }
 
-/** The overview graph (#191): each site as a multiple of its own usual time to
- * answer. Sites at their usual are thin grey lines on "usual"; a site slower
- * than usual is amber and named at the end of its line. */
-export function drawUsualChart({ svg, yLabels, xLabels, notes }, { sites, failed, start, end, view, label }) {
+/** The overview graph (#208): one ribbon per site, touching, each as thick as
+ * the site's time against its usual. Amber over a slow stretch, coral over a
+ * failed one; the site's name at the end of its ribbon. */
+export function drawRibbons({ svg, yLabels, xLabels, notes }, { sites, start, end, view, label }) {
   const W = 1000, H = 220;
-  const shown = sites.filter((s) => s.status !== "paused" && s.series.some((p) => p.ratio != null));
-  const top = ratioTop(shown);
-  const pointsOf = (site) => chartPoints(site.series.map((p) => ({ avg_ms: p.ratio })), W, H, top);
-  const width = W / Math.max(1, failed.length - 1);
-  const shading = failedSpans(failed.map((p) => ({ checks: p.failed ? 1 : 0, failed: p.failed ? 1 : 0 })))
-    .map(([a, b]) => `<rect x="${Math.max(0, a * width - width / 2)}" y="0" width="${(b - a + 1) * width}" height="${H}" fill="#ff9a6b" opacity="0.16"></rect>`).join("");
-  const usualY = H - H / top;
-  const ticks = ratioTicks(top);
-  const guides = ticks.filter((t) => t.value !== 1).map((t) =>
-    `<line x1="0" x2="${W}" y1="${H - (H * t.value) / top}" y2="${H - (H * t.value) / top}" stroke="#1d2123" vector-effect="non-scaling-stroke"></line>`).join("");
-  const slow = shown.filter((s) => s.speed?.state === "unusual");
-  const calm = shown.filter((s) => s.speed?.state !== "unusual");
-  // Amber only where the site was slower than usual (#200), from the point
-  // before, so the climb itself is amber.
-  const slowStretch = (site) => {
-    const points = pointsOf(site);
-    const flagged = site.series.map((p) => Boolean(p.unusual));
-    const keep = points.map((pt, i) => (flagged[i] || flagged[i + 1] ? pt : null));
-    return `<path d="${smoothPath(keep)}" fill="none" stroke="#f2c25b" stroke-width="2.5" vector-effect="non-scaling-stroke"></path>`;
-  };
-  const path = (site, color, widthPx, opacity) =>
-    `<path d="${smoothPath(pointsOf(site))}" fill="none" stroke="${color}" stroke-width="${widthPx}" opacity="${opacity}" vector-effect="non-scaling-stroke"></path>`;
-  svg.innerHTML = `
-    <line x1="0" x2="${W}" y1="${H}" y2="${H}" stroke="#1d2123" vector-effect="non-scaling-stroke"></line>
-    ${guides}${shading}
-    <line x1="0" x2="${W}" y1="${usualY}" y2="${usualY}" stroke="#9ca3a0" stroke-dasharray="5 6" opacity=".55" vector-effect="non-scaling-stroke"></line>
-    ${calm.map((s) => path(s, "#8a918e", 1.5, 0.55)).join("")}
-    ${slow.map((s) => path(s, "#c9cecb", 1.8, 0.8) + slowStretch(s)).join("")}`;
+  const { bands, height } = ribbonStack(sites);
+  const top = Math.max(height, bands.length * 1.6); // room above a calm stack
+  const count = Math.max(1, ...bands.map((b) => b.upper.length));
+  const x = (i) => (count === 1 ? W / 2 : (i / (count - 1)) * W);
+  const y = (v) => H - (v / top) * H;
+  const edge = (values) => values.map((v, i) => [x(i), y(v)]);
+  // A closed shape between two smooth edges: along the top, back along the bottom.
+  const shape = (band) => `${smoothPath(edge(band.upper))}L${smoothPath(edge(band.lower).reverse()).slice(1)}Z`;
+  // The stretches (slice ranges) where flags hold, widened half a slice each way.
+  const spans = (flags) => failedSpans(flags.map((f) => ({ checks: 1, failed: f ? 1 : 0 })))
+    .map(([a, b]) => `<rect x="${x(a) - W / count / 2}" y="0" width="${x(b) - x(a) + W / count}" height="${H}"></rect>`).join("");
+  svg.innerHTML = bands.map((band, n) => {
+    const color = siteShade(band.site);
+    const d = shape(band);
+    // Muted like the ribbons, with the bright edge doing the talking.
+    const over = (flags, fill, id) => {
+      const rects = spans(flags);
+      return rects ? `<clipPath id="${id}-${n}">${rects}</clipPath>
+        <path d="${d}" fill="${fill}" fill-opacity="0.5" clip-path="url(#${id}-${n})"></path>
+        <path d="${smoothPath(edge(band.upper))}" fill="none" stroke="${fill}" stroke-width="2" clip-path="url(#${id}-${n})" vector-effect="non-scaling-stroke"></path>` : "";
+    };
+    return `<path d="${d}" fill="${color}" fill-opacity="0.42"></path>
+      <path d="${smoothPath(edge(band.upper))}" fill="none" stroke="${color}" stroke-width="1.6" vector-effect="non-scaling-stroke"></path>
+      ${over(band.unusual, "#f2c25b", "slow")}${over(band.failed, "#ff9a6b", "fail")}`;
+  }).join("");
 
-  // Names at the end of the slow sites' lines.
-  const endOf = (site) => pointsOf(site).filter(Boolean).at(-1);
-  notes.innerHTML = slow.map((site) => {
-      const [x, y] = endOf(site);
-      return `<span class="chart-note slow-note" style="left:${(x / W) * 100}%;top:${(y / H) * 100}%">${e(site.name)}</span>`;
-    }).join("");
+  // Each site's name at the end of its ribbon, level with its middle.
+  notes.innerHTML = bands.map((band) => {
+    const mid = (band.upper.at(-1) + band.lower.at(-1)) / 2;
+    const slow = band.site.speed?.state === "unusual";
+    return `<span class="ribbon-name${slow ? " slow" : ""}" style="top:${(y(mid) / H) * 100}%">${e(band.site.name)}</span>`;
+  }).join("");
 
-  svg.setAttribute("aria-label", `${label}, on a scale up to ${top} times usual. ` + (shown.length
+  const slow = bands.filter((b) => b.site.speed?.state === "unusual");
+  svg.setAttribute("aria-label", `${label}. ` + (bands.length
     ? (slow.length
-      ? `Slower than usual: ${slow.map((s) => `${s.name}, up to ${timesWords(s.speed.peak_ratio)}`).join("; ")}. `
-      : "Every site was at its usual speed. ") + (calm.length && slow.length ? `${calm.length} other sites at their usual.` : "")
-    : "Not enough history yet to know each site's usual speed."));
-  // The scale in words, each label level with its value (#200).
-  yLabels.classList.add("ticks");
-  yLabels.innerHTML = ticks.map((t) =>
-    `<span class="${t.value === 1 ? "usual-tick" : ""}" style="bottom:${(t.value / top) * 100}%">${t.label}</span>`).join("");
+      ? `Slower than usual: ${slow.map((b) => `${b.site.name}, up to ${timesWords(b.site.speed.peak_ratio)}`).join("; ")}. `
+      : "Every site was at its usual speed. ")
+    : "No checks yet."));
+  yLabels.innerHTML = "";
   const from = parseTime(start), to = parseTime(end);
   xLabels.innerHTML = Array.from({ length: 7 }, (_, i) =>
     `<span>${e(axisLabel(new Date(+from + ((to - from) * i) / 6), view))}</span>`).join("");

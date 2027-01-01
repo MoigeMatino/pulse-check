@@ -57,9 +57,9 @@ PulseCheck aims to help businesses and individuals maintain their online presenc
      `/notification-preferences`.
 6. **Dashboard**:
    - A page at `/`: sign in, and the first line says what needs you ("Shop is down. Your other 3
-     sites are answering."). Then a graph of each site against its own usual speed (a day, a week or
-     a month): sites at their usual are grey, a site much slower than usual is amber and named,
-     with a sentence saying since when; one on where the downtime went; a card per site with its
+     sites are answering."). Then one ribbon per site (a day, a week or a month), each as thick
+     as its time against its own usual, so a slow site swells, in amber, with a sentence saying
+     since when; one on where the downtime went; a card per site with its
      own graph; what needs you, what's worth knowing and what happened today; add a site. Refreshes every minute. `/?demo` shows
      recorded sample data.
    - `GET /dashboard?range=24h|7d|30d&until=` gives every panel in one call: each site's status
