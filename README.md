@@ -40,7 +40,11 @@ PulseCheck aims to help businesses and individuals maintain their online presenc
    - Logs results with pagination and filtering by validity status.
    - Learns when each certificate usually renews (from the daily history: the expiry date jumps
      forward) and warns when one is late: a stopped automatic renewal shows weeks before the
-     expiry reminders matter. The dashboard lists every certificate, soonest to expire first.
+     expiry reminders matter.
+   - A Certificates page: what needs you, the renewals and expiries coming up, a timeline of
+     every site's certificates, a heads-up when the industry's shrinking certificate lifetimes
+     will affect a site, and each certificate's issuer, lifetime, renewal record, time without a
+     valid certificate, TLS version, key and names.
 3. **Incidents**:
    - Groups failed checks into one incident per problem, from the first failure until the site has
      stayed up for 30 minutes (the flapping window), so a site bouncing up and down is one incident.

@@ -11,6 +11,12 @@ import {
   recentWords,
   sparkline,
   speedStory,
+  certificateAnswer,
+  comingUp,
+  certificateTimeline,
+  shorterCertificates,
+  certificateFacts,
+  tlsWords,
   ratioTicks,
   UP_SHADES,
   upShades,
@@ -573,21 +579,32 @@ test("certificates have their own page, and certificate items lead there (#201)"
 });
 
 // --- shades of up (#198) ---
-const hue = (hex) => {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
-  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
-  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return (h * 60 + 360) % 360;
+// CIELAB ΔE (1976): how different two colours look. About 2 is just noticeable.
+const lab = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047;
+  const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883;
+  const f = (v) => (v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116);
+  return [116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))];
 };
+const deltaE = (a, b) => Math.hypot(...lab(a).map((v, i) => v - lab(b)[i]));
+const AMBER = "#f2c25b", CORAL = "#ff9a6b";
 
-test("every shade of up is readable, distinct, and in the green-to-cyan family", () => {
-  assert.equal(new Set(UP_SHADES).size, UP_SHADES.length);
+test("every shade of up is readable, easy to tell apart, and never looks like a warning", () => {
   for (const shade of UP_SHADES) {
     assert.ok(contrastRatio(shade, "#0b0d0c") >= 7, `${shade} against the avatar letter`);
     assert.ok(contrastRatio(shade, "#080908") >= 3, `${shade} against the page`);
-    assert.ok(hue(shade) >= 140 && hue(shade) <= 200, `${shade} hue ${hue(shade)}`);
+    assert.ok(deltaE(shade, AMBER) >= 60 && deltaE(shade, CORAL) >= 60, `${shade} too close to amber or coral`);
   }
+  for (const [i, a] of UP_SHADES.entries()) {
+    for (const b of UP_SHADES.slice(i + 1)) assert.ok(deltaE(a, b) >= 20, `${a} and ${b} look alike`);
+  }
+  // The first set failed this: its closest pair was 6.7 apart.
+  assert.ok(deltaE("#5ee0c8", "#2dd4bf") < 20);
   assert.equal(Math.round(contrastRatio("#ffffff", "#000000")), 21);
+  assert.equal(Math.round(deltaE("#000000", "#ffffff")), 100);
 });
 
 test("each site keeps its shade, and a few sites never share one", () => {
@@ -599,4 +616,96 @@ test("each site keeps its shade, and a few sites never share one", () => {
   assert.equal(upShades(sites.map((s) => ({ ...s, status: "down" }))).get("a2"), shades.get("a2"));
   // More sites than shades: they wrap round, and every site still gets one.
   assert.equal(upShades(Array.from({ length: 10 }, (_, i) => ({ id: `s${i}` }))).size, 10);
+});
+
+// --- the Certificates page (#206) ---
+const dayMs = 86400000;
+const from = (days) => new Date(+NOW + days * dayMs).toISOString();
+const facts = (extra = {}) => ({
+  issuer: "E5", issuer_org: "Let's Encrypt", key: "ECDSA P-256", tls_version: "TLSv1.3",
+  names: ["shop.example", "www.shop.example"], lifetime_days: 90, next_renewal_at: null,
+  renewals_this_year: 0, renewed_days_left: null, invalid_times: 0, invalid_seconds: 0, shorter_limit: null, ...extra,
+});
+// Certificates renewed every 60 days with 30 left, the current one with `days` left.
+const history = (days, count = 3) => Array.from({ length: count }, (_, i) => {
+  const back = (count - 1 - i) * 60;
+  return { seen: from(days - 90 - back), expires: from(days - back), issuer: "E5" };
+});
+const docs = certSite("Docs", 12, { ...late, late_by_days: 18, certificates: history(12), details: facts({ renewals_this_year: 3, renewed_days_left: [29, 31] }) });
+const blog = certSite("Blog", 64, { ...onTrack, certificates: history(64, 4),
+  details: facts({ next_renewal_at: from(34), renewals_this_year: 4, renewed_days_left: [30, 30], invalid_times: 1, invalid_seconds: 3 * 3600, key: "RSA 2048", issuer: "R11" }) });
+const api = certSite("API", 180, { state: "learning", certificates: [{ seen: from(-19), expires: from(180), issuer: "Sectigo" }],
+  details: facts({ issuer: null, issuer_org: "Sectigo", lifetime_days: 199, key: "RSA 2048", tls_version: "TLSv1.2", names: ["api.example"],
+    shorter_limit: { days: 100, since: "2027-03-15" } }) });
+
+test("the Certificates page opens with what needs you, or that nothing does", () => {
+  const one = certificateAnswer([docs, blog, api], NOW);
+  assert.match(one.title, /^Docs hasn't renewed\. It expires on .+\.$/);
+  assert.equal(one.detail, "The other two have time left. PulseCheck checks each certificate every day and learns when it usually renews.");
+  assert.equal(one.tone, "warn");
+  assert.equal(certificateAnswer([blog, api], NOW).title, "Every certificate has time left.");
+  const broken = certSite("Shop", null, { state: "unknown" });
+  broken.certificate.valid = false;
+  const two = certificateAnswer([docs, broken, blog], NOW);
+  assert.equal(two.title, "Two certificates need you: Shop and Docs.");
+  assert.equal(two.tone, "down");
+  assert.equal(certificateAnswer([], NOW), null);
+});
+
+test("coming up lists expected renewals and expiries in the next 60 days, soonest first", () => {
+  const items = comingUp([api, blog, docs], NOW);
+  assert.deepEqual(items.map((i) => [i.site.name, i.words, i.tone]), [
+    ["Docs", "expires unless it renews first", "warn"],
+    ["Blog", "usually renews", "calm"],
+  ]);
+  // API expires in 180 days: not in the next 60.
+  assert.equal(comingUp([api], NOW).length, 0);
+  // A renewal that's due but not yet late is due now.
+  const due = certSite("Shop", 28, { ...onTrack, certificates: history(28), details: facts({ next_renewal_at: from(-2) }) });
+  assert.deepEqual(comingUp([due], NOW).map((i) => [+i.at, i.words]), [[+NOW, "is due to renew"]]);
+});
+
+test("the timeline puts each site's certificates on one calendar", () => {
+  const drawn = certificateTimeline([docs, blog, api], NOW);
+  assert.deepEqual(drawn.rows.map((r) => r.site.name), ["Docs", "Blog", "API"]);
+  assert.ok(drawn.today > 0 && drawn.today < 1);
+  for (const row of drawn.rows) {
+    // Earlier certificates end where the next one starts; only the last is current.
+    row.bars.slice(1).forEach((bar, i) => assert.equal(bar.from, row.bars[i].to));
+    assert.deepEqual(row.bars.map((b) => b.current), row.bars.map((_, i) => i === row.bars.length - 1));
+  }
+  const [d, b, a] = drawn.rows;
+  assert.equal(d.tone, "warn");
+  assert.equal(d.note, "12 days left · usually renews with 30 left");
+  assert.match(b.note, /^64 days left · renews about .+$/);
+  assert.equal(a.note, "180 days left · still learning when it renews");
+  // The usual renewal point sits before the expiry; today has passed it for Docs.
+  assert.ok(d.usualAt < drawn.today && b.usualAt > drawn.today);
+  assert.equal(a.usualAt, null);
+  // Months label the axis, with the year on January.
+  assert.ok(drawn.months.some((m) => /^Jan 20\d\d$/.test(m.label)));
+  assert.equal(certificateTimeline([certSite("New", 40)], NOW), null);
+});
+
+test("a heads-up only for certificates longer than the next limit", () => {
+  const [item] = shorterCertificates([docs, blog, api]);
+  assert.equal(item.site.name, "API");
+  assert.match(item.text, /^API certificates last 199 days\. Certificates issued from .*2027 can last at most 100 days, so its next one will need renewing about twice as often\./);
+});
+
+test("each certificate's facts, in words, with what isn't known yet", () => {
+  const [d, b, a] = certificateFacts([docs, blog, api]);
+  assert.deepEqual([d.issuer, d.lasts, d.renewed, d.invalid, d.connection], [
+    "Let's Encrypt (E5)", "90 days", "3 times this year, with 29–31 days left", "Never", "TLS 1.3 · ECDSA P-256",
+  ]);
+  assert.equal(b.renewed, "4 times this year, always with 30 days left");
+  assert.match(b.invalid, /^Once, for 3 h/);
+  assert.deepEqual([a.issuer, a.renewed, a.connection], ["Sectigo", "Not yet: one certificate so far", "TLS 1.2 · RSA 2048"]);
+  const old = certSite("Old", 50, { state: "learning", certificates: history(50, 1),
+    details: facts({ issuer: "R3", issuer_org: null, key: null, tls_version: null, names: [], lifetime_days: null }) });
+  const [o] = certificateFacts([old]);
+  assert.deepEqual([o.issuer, o.lasts, o.connection, o.names], ["R3", "Not known yet", "Not known yet", ""]);
+  const many = certSite("Many", 50, { details: facts({ names: ["a.example", "b.example", "c.example", "d.example", "e.example"] }) });
+  assert.equal(certificateFacts([many])[0].names, "a.example, b.example, c.example and 2 more");
+  assert.equal(tlsWords("TLSv1.2"), "TLS 1.2");
 });

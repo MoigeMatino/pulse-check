@@ -222,12 +222,40 @@
 
     <!-- Access tokens -->
     <!-- Certificates (#201) -->
-    <main class="page narrow" data-page="certificates" hidden>
+    <main class="page" data-page="certificates" hidden>
       <h1>Certificates</h1>
-      <p class="muted intro">PulseCheck checks each site's certificate every day. It learns when each one usually renews, and tells you if a renewal is late, weeks before the certificate would expire.</p>
       <p class="muted small" id="certs-empty" hidden>No site here has a certificate to check: add an https site, or turn its certificate checks back on.</p>
-      <div class="rows runway" id="certs"></div>
-      <p class="muted small" id="certs-off"></p>
+      <div id="certs-content">
+        <p class="cert-answer" id="cert-answer"></p>
+        <p class="muted cert-answer-detail" id="cert-answer-detail"></p>
+
+        <section aria-labelledby="coming-title" id="coming-section">
+          <h2 id="coming-title">Coming up</h2>
+          <ul class="coming" id="coming"></ul>
+        </section>
+
+        <section aria-labelledby="timeline-title" id="timeline-section">
+          <h2 id="timeline-title">Timeline</h2>
+          <div class="cert-timeline" id="cert-timeline"></div>
+          <div class="legend cert-legend" aria-hidden="true">
+            <span><i class="key-current"></i> current certificate, in the site's colour</span>
+            <span><i class="key-earlier"></i> earlier ones</span>
+            <span><i class="key-usual"></i> where it usually renews</span>
+            <span><i class="key-late"></i> late to renew</span>
+          </div>
+        </section>
+
+        <div class="heads-up" id="cert-heads-up" hidden></div>
+
+        <section aria-labelledby="facts-title" id="facts-section">
+          <h2 id="facts-title">Each certificate</h2>
+          <table class="cert-facts">
+            <thead><tr><th scope="col">Site</th><th scope="col">Issued by</th><th scope="col">Lasts</th><th scope="col">Renewed</th><th scope="col">Without a valid certificate, past year</th><th scope="col">Connection</th></tr></thead>
+            <tbody id="cert-facts"></tbody>
+          </table>
+        </section>
+        <p class="muted small" id="certs-off"></p>
+      </div>
     </main>
 
     <main class="page narrow" data-page="tokens" hidden>

@@ -17,6 +17,23 @@ NOW = datetime(2026, 12, 29, 14, 10, tzinfo=timezone.utc)
 FIVE = timedelta(minutes=5)
 
 
+# A site's certificate facts (#206) when no certificate check has been logged.
+NO_DETAILS = {
+    "issuer": None,
+    "issuer_org": None,
+    "key": None,
+    "tls_version": None,
+    "names": [],
+    "lifetime_days": None,
+    "next_renewal_at": None,
+    "renewals_this_year": 0,
+    "renewed_days_left": None,
+    "invalid_times": 0,
+    "invalid_seconds": 0,
+    "shorter_limit": None,
+}
+
+
 @pytest.fixture
 def owner(test_db: Session) -> User:
     user = User(id=uuid4(), email="owner@example.com", password_hash="x")
@@ -244,6 +261,8 @@ def test_certificate_days_left_and_warnings(test_db, owner):
             "usual_days_left": None,
             "late_by_days": None,
             "renewals": [],
+            "certificates": [],  # no certificate checks logged in this test
+            "details": NO_DETAILS,
         },
     }
     assert certs["b"]["days_left"] == 12
@@ -259,6 +278,9 @@ def test_certificate_days_left_and_warnings(test_db, owner):
             "usual_days_left": None,
             "late_by_days": None,
             "renewals": [],
+            "certificates": [],  # no certificate checks logged in this test
+            # Broken for the last 20 minutes: its open incident.
+            "details": {**NO_DETAILS, "invalid_times": 1, "invalid_seconds": 1200},
         },
     }
     assert certs["e"]["check_enabled"] is False

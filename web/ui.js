@@ -22,6 +22,12 @@ export function siteColor(site) {
   return site.status === "up" ? shades.get(site.id) ?? TONE.up : TONE[site.status] ?? TONE.up;
 }
 
+/** A site's own colour whatever its status: for rows that tell sites apart,
+ * where amber and coral mean something else (the certificate timeline, #206). */
+export function siteShade(site) {
+  return shades.get(site.id) ?? TONE.up;
+}
+
 export function avatar(site, size = 28) {
   const color = siteColor(site);
   return `<span class="avatar" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.4)}px;background:${color}">${e(site.name.slice(0, 1).toUpperCase())}</span>`;
