@@ -4,7 +4,7 @@
 import * as data from "./data.js";
 import {
   alertLine, escapeHtml as e, explanationView, formatDuration, formatMs, formatPercent, INCIDENT_STATE_WORDS,
-  incidentTimeline, mcpCommand, parseTime, preferencesBody, refusingNote, sortIncidents, statusPill, tokenLine, visibleTokens,
+  incidentTimeline, mcpCommand, parseTime, preferencesBody, refusingNote, renewalLines, sortIncidents, statusPill, tokenLine, visibleTokens,
   when,
 } from "./lib.js";
 import { $, avatar, drawChart, RANGE_WORDS, TONE } from "./ui.js";
@@ -120,6 +120,23 @@ export function renderSite({ loaded, route, view }) {
         <span>${e(errorText(f.error_message, f.status_code))}</span></div>`).join("")}
        ${failures.has_next ? `<p class="muted small">Showing the first 100.</p>` : ""}`
     : `<p class="calm">No failed checks in ${RANGE_WORDS[view]}.</p>`;
+
+  // Certificate renewals (#192): the watch in words, then each renewal.
+  const renewal = site.certificate.renewal;
+  const https = site.url.startsWith("https:") && site.certificate.check_enabled !== false;
+  $("site-renewals-section").hidden = !https;
+  if (https) {
+    const lines = renewalLines(renewal);
+    const count = renewal?.renewals?.length ?? 0;
+    $("site-renewal-watch").textContent = {
+      late: `Usually renews with about ${renewal.usual_days_left} days left; it's ${renewal.late_by_days} days past that. Check its automatic renewal.`,
+      on_track: `Usually renews with about ${renewal.usual_days_left} days left. On track.`,
+      learning: `Still learning when it renews: PulseCheck has seen ${count === 1 ? "one renewal" : count ? `${count} renewals` : "no renewals yet"}, and needs two.`,
+    }[renewal?.state] ?? "Renewals show here once its certificate has been checked for a while.";
+    $("site-renewals").innerHTML = lines.length
+      ? lines.map((line) => `<div class="row"><span>${e(line)}</span></div>`).join("")
+      : `<p class="calm">No renewals seen yet.</p>`;
+  }
 
   const own = sortIncidents(incidents.filter((i) => i.website_id === site.id)).slice(0, 10);
   $("site-incidents").innerHTML = own.length

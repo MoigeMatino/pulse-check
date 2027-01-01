@@ -190,13 +190,70 @@ export function needsYou(sites, now) {
   for (const s of sites) {
     const c = s.certificate;
     if (c.check_enabled === false) continue; // checks are off: what we know is stale
+    const renewal = c.renewal;
     if (c.valid === false) {
       items.push({ tone: "down", site: s, title: `${s.name} certificate`, detail: c.error ?? "Not valid", pill: "invalid" });
+    } else if (renewal?.state === "late") {
+      items.push({ tone: "warn", site: s, title: `${s.name} certificate hasn't renewed`,
+        detail: `Usually renews with about ${renewal.usual_days_left} days left. Check its automatic renewal.`,
+        pill: `${c.days_left} d left` });
+    } else if (renewal?.state === "on_track" && c.days_left > 7) {
+      // It renews itself, and it isn't late: nothing for you to do yet (#192).
     } else if (c.days_left != null && c.days_left <= c.warning_days) {
       items.push({ tone: "warn", site: s, title: `${s.name} certificate`, detail: "Renew it before it expires", pill: `${c.days_left} d` });
     }
   }
   return items;
+}
+
+// --- Certificates (#192) -------------------------------------------------------------
+
+const RUNWAY_DAYS = 90; // a full bar: Let's Encrypt's lifetime, the most common
+
+const dayMonth = (iso) => parseTime(iso).toLocaleDateString([], { day: "numeric", month: "short" });
+
+/** The Certificates section: every checked https site, soonest to expire
+ * first (invalid ones before all). tone: "down", "warn" (renewal late, or
+ * close to expiry without an on-track renewal) or "calm". */
+export function certificateRows(sites) {
+  const rows = sites
+    .filter((s) => s.status !== "paused" && s.url.startsWith("https:") && s.certificate.check_enabled !== false)
+    .map((s) => {
+      const c = s.certificate, r = c.renewal ?? { state: "unknown" };
+      const usual = r.usual_days_left;
+      if (c.valid === false) {
+        return { site: s, days: -1, width: 0, tone: "down", label: "invalid", note: c.error ?? "Not valid" };
+      }
+      if (c.days_left == null) {
+        return { site: s, days: Infinity, width: 0, tone: "calm", label: "not checked yet", note: "Its first check runs within a day" };
+      }
+      const late = r.state === "late";
+      const soon = c.days_left <= 7 || (r.state !== "on_track" && c.days_left <= c.warning_days);
+      const note = late ? `Usually renews with about ${usual} days left · ${r.late_by_days} days late`
+        : r.state === "on_track" ? `Renews with about ${usual} days left`
+        : r.state === "learning" ? "Still learning when it renews"
+        : "";
+      return { site: s, days: c.days_left, width: Math.min(1, Math.max(0, c.days_left) / RUNWAY_DAYS),
+        tone: late || soon ? "warn" : "calm", label: `${c.days_left} day${c.days_left === 1 ? "" : "s"}`, note };
+    });
+  return rows.sort((a, b) => a.days - b.days || a.site.name.localeCompare(b.site.name));
+}
+
+/** The names of the sites whose certificate checks are off, for one quiet line. */
+export function certificatesOff(sites) {
+  return sites.filter((s) => s.status !== "paused" && s.url.startsWith("https:") && s.certificate.check_enabled === false)
+    .map((s) => s.name);
+}
+
+/** A site's renewals, newest first, in words. */
+export function renewalLines(renewal) {
+  return [...(renewal?.renewals ?? [])].reverse().map((r) => {
+    const when = dayMonth(r.at);
+    const by = r.issuer ? ` (${r.issuer})` : "";
+    return r.days_left >= 0
+      ? `Renewed ${when} with ${r.days_left} day${r.days_left === 1 ? "" : "s"} left${by}`
+      : `Renewed ${when}, ${-r.days_left} day${r.days_left === -1 ? "" : "s"} after it expired${by}`;
+  });
 }
 
 /** Worth knowing, nothing to fix: sites that refuse PulseCheck's checks. They

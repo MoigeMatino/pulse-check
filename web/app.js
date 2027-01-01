@@ -4,7 +4,7 @@
 
 import * as data from "./data.js";
 import {
-  clock, downtimeSummary, escapeHtml as e, forYourInformation, formatMs, formatPercent, needsYou,
+  certificateRows, certificatesOff, clock, listWords, downtimeSummary, escapeHtml as e, forYourInformation, formatMs, formatPercent, needsYou,
   overviewStatus,
   parseRoute, parseTime, recentWords, sparkline, speedStory, statusPill, todayEvents, typicalSite, when,
   resetTokenFrom,
@@ -152,6 +152,7 @@ function render(refreshing = false) {
     renderStatus(main.sites, incidents, now);
     renderChart(main, incidents, now);
     renderCards(main.sites, now);
+    renderCertificates(main.sites);
     renderSide(main, incidents, now);
   } else if (page === "site") {
     renderSite({ loaded: state.loaded, route: state.route, view: state.view });
@@ -231,6 +232,18 @@ function renderChart(chart, incidents, now) {
   const speed = speedStory(chart.sites, view);
   const down = downtimeSummary(incidents, chart.start, chart.end, view, now);
   $("summary").innerHTML = [speed, down].filter(Boolean).map((line) => `<p>${sentence(line)}</p>`).join("");
+}
+
+function renderCertificates(sites) {
+  const rows = certificateRows(sites);
+  const off = certificatesOff(sites);
+  $("certs-section").hidden = !rows.length && !off.length;
+  $("certs").innerHTML = rows.map((r) => `<div class="row ${r.tone}">
+      <a class="cert-name card-link" href="#/sites/${encodeURIComponent(r.site.id)}">${e(r.site.name)}</a>
+      <span class="bar" aria-hidden="true"><i style="width:${(r.width * 100).toFixed(1)}%"></i></span>
+      <span class="days num">${e(r.label)}</span>
+      <span class="cert-note">${e(r.note)}</span></div>`).join("");
+  $("certs-off").textContent = off.length ? `Certificate checks are off for ${listWords(off)}.` : "";
 }
 
 function renderCards(sites, now) {

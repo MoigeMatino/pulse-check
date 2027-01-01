@@ -205,6 +205,22 @@ dialog::backdrop { background: rgba(0, 10, 8, 0.6); }
 .row:first-child { border-top: 0; }
 .row .num { flex: none; min-width: 9ch; }
 .rows .calm, .rows p { margin: 0; padding: 12px 14px; }
+.runway .row { align-items: center; }
+.runway .cert-name { flex: 0 0 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.runway .bar { flex: 0 0 9rem; height: 8px; border-radius: 4px; background: #1d2224; overflow: hidden; }
+.runway .bar i { display: block; height: 100%; border-radius: 4px; background: #5b6260; }
+.runway .warn .bar i { background: var(--warn); }
+.runway .down .bar { background: #4a2c1f; }
+.runway .days { flex: 0 0 7.5rem; }
+.runway .warn .days { color: var(--warn); }
+.runway .down .days { color: var(--down); }
+.runway .cert-note { color: var(--muted); flex: 1; }
+@media (max-width: 640px) {
+  .runway .row { flex-wrap: wrap; row-gap: 6px; }
+  .runway .cert-name { flex: 1 1 auto; }
+  .runway .bar { flex: 1 0 100%; order: 3; }
+  .runway .cert-note { flex-basis: 100%; order: 4; }
+}
 .incident { border-radius: var(--radius); padding: 18px; background: linear-gradient(165deg, #191d1f 0%, var(--panel-2) 100%); border: 1px solid #1f2426; display: flex; flex-direction: column; gap: 12px; }
 .incident .status { margin-right: 8px; }
 .incident-error { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--down-soft); color: #ffc7ad; font-size: 13px; overflow-wrap: anywhere; }

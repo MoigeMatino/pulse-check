@@ -100,6 +100,13 @@
         <div id="paused"></div>
         <p class="form-error" id="paused-error" role="alert"></p>
       </section>
+
+      <section aria-labelledby="certs-title" id="certs-section" hidden>
+        <h2 id="certs-title">Certificates</h2>
+        <p class="muted small scope">Days left, soonest first, and when each one usually renews</p>
+        <div class="rows runway" id="certs"></div>
+        <p class="muted small" id="certs-off"></p>
+      </section>
     </main>
 
     <aside class="side" data-page="overview">
@@ -170,6 +177,11 @@
             <div class="list" id="site-incidents"></div>
           </section>
         </div>
+        <section aria-labelledby="site-renewals-title" id="site-renewals-section" hidden>
+          <h2 id="site-renewals-title">Certificate renewals</h2>
+          <p class="muted small scope" id="site-renewal-watch"></p>
+          <div class="rows" id="site-renewals"></div>
+        </section>
       </div>
     </main>
 
