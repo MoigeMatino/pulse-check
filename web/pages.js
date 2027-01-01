@@ -4,7 +4,7 @@
 import * as data from "./data.js";
 import {
   alertLine, escapeHtml as e, explanationView, formatDuration, formatMs, formatPercent, INCIDENT_STATE_WORDS,
-  incidentTimeline, mcpCommand, parseTime, preferencesBody, sortIncidents, statusPill, tokenLine, visibleTokens,
+  incidentTimeline, mcpCommand, parseTime, preferencesBody, refusingNote, sortIncidents, statusPill, tokenLine, visibleTokens,
   when,
 } from "./lib.js";
 import { $, avatar, drawChart, RANGE_WORDS, TONE } from "./ui.js";
@@ -83,6 +83,8 @@ export function renderSite({ loaded, route, view }) {
       <span class="status num" style="background:${TONE[site.status]}">${e(statusPill(site, now))}</span>
       <a class="muted small site-url" href="${e(site.url)}" rel="noopener noreferrer" target="_blank">${e(site.url)}</a>
     </div>`;
+  $("site-refusing").hidden = site.status !== "refusing";
+  $("site-refusing").textContent = site.status === "refusing" ? refusingNote(site) : "";
   $("site-pause").textContent = paused ? "Resume checks" : "Pause checks";
   $("site-ssl").textContent = site.certificate.check_enabled === false ? "Check certificate" : "Stop certificate checks";
   $("site-ssl").hidden = !site.url.startsWith("https:");

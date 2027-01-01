@@ -25,6 +25,8 @@ import {
   todayEvents,
   when,
   resetTokenFrom,
+  forYourInformation,
+  refusingNote,
   mcpCommand,
   roughly,
   parseRoute as route,
@@ -371,4 +373,42 @@ test("list times are rough: minutes, hours, then days", () => {
   assert.equal(roughly(118 * 60_000), "1 h");
   assert.equal(roughly(25 * 3600_000), "1 day");
   assert.equal(roughly((89 * 24 + 21) * 3600_000), "89 days");
+});
+
+const REFUSE_NOW = new Date("2027-01-01T12:00:00Z");
+const siteWith = (over) => ({
+  id: "s", name: "Reddit", url: "https://reddit.com", status: "up", status_since: "2027-01-01T00:00:00Z",
+  last_error: null, certificate: { valid: true, days_left: 60, warning_days: 30 }, ...over,
+});
+
+test("a refusing site is for your information, not something that needs you", () => {
+  const reddit = siteWith({ status: "refusing", last_error: "Refused the check with HTTP 403" });
+  assert.deepEqual(needsYou([reddit], REFUSE_NOW), []);
+  const [note] = forYourInformation([reddit, siteWith({ name: "Shop" })], REFUSE_NOW);
+  assert.equal(note.title, "Reddit is refusing checks");
+  assert.equal(note.detail, "It may be up, but it won't serve PulseCheck's checks.");
+  assert.equal(note.pill, "12 h");
+});
+
+test("the overview counts a refusing site as not answering, and says why", () => {
+  const sites = [siteWith({ name: "Shop" }), siteWith({ name: "Docs" }), siteWith({ status: "refusing" })];
+  const status = overviewStatus(sites, [], REFUSE_NOW);
+  assert.equal(status.head, "2 of 3 sites are answering.");
+  assert.equal(status.body, "Reddit is refusing PulseCheck's checks: it may be up, but it won't say.");
+  assert.equal(status.tone, "up");
+});
+
+test("for a refusing site, the recent checks are the ones before it refused", () => {
+  assert.equal(recentWords([true, true], true), "All of the last 2 checks before it started refusing passed");
+  assert.equal(recentWords([true, false], true), "1 of the last 2 checks before it started refusing failed");
+  assert.equal(recentWords([], true), "No answered checks yet");
+  assert.equal(recentWords([true, true]), "All of the last 2 checks passed");
+});
+
+test("a refusing site's page says what it means and what its owner can do", () => {
+  const note = refusingNote({ name: "Docs", last_error: "Refused the check with HTTP 403: the site answered" });
+  assert.match(note, /^Docs answers PulseCheck with HTTP 403, but won't serve it/);
+  assert.match(note, /open no incidents, send no alerts and are left out of uptime/);
+  assert.match(note, /User-Agent starts with PulseCheck\/\.$/);
+  assert.match(refusingNote({ name: "X", last_error: null }), /^X answers PulseCheck, but/);
 });

@@ -4,7 +4,8 @@
 
 import * as data from "./data.js";
 import {
-  clock, COMPARE_WORDS, downtimeSummary, escapeHtml as e, formatMs, formatPercent, needsYou, overviewStatus,
+  clock, COMPARE_WORDS, downtimeSummary, escapeHtml as e, forYourInformation, formatMs, formatPercent, needsYou,
+  overviewStatus,
   parseRoute, parseTime, recentWords, sparkline, speedChanges, speedSummary, statusPill, todayEvents, typicalSite, when,
   resetTokenFrom,
 } from "./lib.js";
@@ -180,9 +181,11 @@ function render(refreshing = false) {
 function renderTop(main, incidents, me, now) {
   const s = main.summary;
   const watched = s.sites - s.by_status.paused; // settling sites are answering: they count as up
+  // A refusing site isn't counted as up: PulseCheck can't tell. It's named beside the count.
+  const refusing = s.by_status.refusing ?? 0;
   $("up-pill").innerHTML = s.sites
     ? `<span class="stack" aria-hidden="true">${main.sites.slice(0, 4).map((site) => avatar(site)).join("")}</span>
-       <span><b class="num">${s.by_status.up + s.by_status.recovering} of ${watched}</b> <span class="muted small">sites up</span></span>`
+       <span><b class="num">${s.by_status.up + s.by_status.recovering} of ${watched}</b> <span class="muted small">sites up${refusing ? ` · ${refusing} refusing` : ""}</span></span>`
     : `<span class="muted">No sites yet</span>`;
   const down = s.by_status.down;
   $("down-pill").hidden = !down;
@@ -272,7 +275,7 @@ function renderCards(sites, now) {
         : `<div class="spark-empty">No answers to draw yet</div>`}
       <div class="rule"></div>
       <div class="last">${last}</div>
-      <div class="recent${recent.some((ok) => !ok) ? " has-failed" : ""}">${e(recentWords(recent))}</div>
+      <div class="recent${recent.some((ok) => !ok) ? " has-failed" : ""}">${e(recentWords(recent, site.status === "refusing"))}</div>
       <div class="card-foot"><span>${e(site.url.replace(/^https?:\/\//, ""))}</span></div>
     </article>`;
   }).join("") + addCard();
@@ -288,7 +291,15 @@ function renderSide(main, compare, incidents, now) {
     ? needs.map((n) => `<div class="item">${avatar(n.site, 40)}
         <div class="item-text"><a class="item-title card-link" href="#/sites/${encodeURIComponent(n.site.id)}">${e(n.title)}</a><div class="item-detail">${e(n.detail)}</div></div>
         <span class="time-pill num" style="background:${n.tone === "down" ? "var(--down)" : "var(--warn)"}">${e(n.pill)}</span></div>`).join("")
-    : `<p class="calm">Nothing needs you. Every site is up and every certificate has time left.</p>`;
+    : `<p class="calm">${main.sites.some((s) => s.status === "refusing")
+        ? "Nothing needs you. Every certificate has time left."
+        : "Nothing needs you. Every site is up and every certificate has time left."}</p>`;
+
+  const fyi = forYourInformation(main.sites, now);
+  $("fyi-section").hidden = !fyi.length;
+  $("fyi").innerHTML = fyi.map((n) => `<div class="item">${avatar(n.site, 40)}
+      <div class="item-text"><a class="item-title card-link" href="#/sites/${encodeURIComponent(n.site.id)}">${e(n.title)}</a><div class="item-detail">${e(n.detail)}</div></div>
+      ${n.pill ? `<span class="time-pill num" style="background:var(--warn)">${e(n.pill)}</span>` : ""}</div>`).join("");
 
   const events = todayEvents(incidents, now).slice(0, 6);
   const look = { problem: ["!", "#ff9a6b"], good: ["↺", "#f2c25b"], alert: ["→", "#5ee0c8"] };
