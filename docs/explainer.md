@@ -48,7 +48,9 @@ PulseCheck checks certificates daily and keeps each day's expiry date, so it see
 knows the site's usual point. If a certificate goes 5 days past it without renewing, the
 dashboard says "Shop certificate hasn't renewed" under Needs you, weeks before the expiry
 reminders would. A certificate that renews itself on time doesn't need you until its last week.
-An expiry that goes *backwards* (two servers with different certificates) isn't a renewal.
+An expiry that goes *backwards* (two servers with different certificates) isn't a renewal. The
+**Certificates** page (the shield in the side menu) lists every certificate, soonest to expire
+first, with when each usually renews; its badge counts the ones that want attention.
 
 Every message is saved with a key the database keeps unique, so nothing is sent twice. It's saved
 in the same step as the check that caused it, and sent just after. If something dies in between,

@@ -60,3 +60,11 @@ page shows the pattern, so the owner can judge; the expiry reminders still apply
 **Why group in the database?**
 A year of daily checks is 365 rows per site; one row per certificate is four or five. The
 grouping is one `GROUP BY` that both databases run the same way.
+
+## Follow-up: a page of their own (#201)
+
+At the bottom of the overview, the Certificates list felt out of place: it's reference, not the
+first thing you look for. It's now a page in the side menu (a shield), like Incidents and Access
+tokens, with an amber badge counting certificates that want attention (late, invalid, or close to
+expiry without an on-track renewal). Certificate items under Needs you open that page. The
+overview is back to its question: is everything up, and is anything slow?

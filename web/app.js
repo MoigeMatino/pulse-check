@@ -4,7 +4,7 @@
 
 import * as data from "./data.js";
 import {
-  certificateRows, certificatesOff, clock, listWords, downtimeSummary, escapeHtml as e, forYourInformation, formatMs, formatPercent, needsYou,
+  certificateRows, certificatesOff, certificatesWanted, clock, listWords, downtimeSummary, escapeHtml as e, forYourInformation, formatMs, formatPercent, needsYou,
   overviewStatus,
   parseRoute, parseTime, recentWords, sparkline, speedStory, statusPill, usualHover, todayEvents, typicalSite, when,
   resetTokenFrom,
@@ -161,7 +161,6 @@ function render(refreshing = false) {
     renderStatus(main.sites, incidents, now);
     renderChart(main, incidents, now);
     renderCards(main.sites, now);
-    renderCertificates(main.sites);
     renderSide(main, incidents, now);
   } else if (page === "site") {
     renderSite({ loaded: state.loaded, route: state.route, view: state.view });
@@ -169,6 +168,8 @@ function render(refreshing = false) {
     renderIncidents({ loaded: state.loaded, filter: state.incidentFilter });
   } else if (page === "alerts" && !refreshing) {
     renderAlerts({ loaded: state.loaded, prefs: state.prefs });
+  } else if (page === "certificates") {
+    renderCertificates(main.sites);
   } else if (page === "tokens" && !refreshing) {
     renderTokens({ tokens: state.tokens, now: new Date() });
   }
@@ -176,7 +177,7 @@ function render(refreshing = false) {
   const site = page === "site" && main.sites.find((s) => s.id === state.route.id);
   document.title = {
     overview: "PulseCheck", incidents: "Incidents · PulseCheck", alerts: "Alerts · PulseCheck",
-    tokens: "Access tokens · PulseCheck",
+    tokens: "Access tokens · PulseCheck", certificates: "Certificates · PulseCheck",
   }[page]
     ?? (site ? `${site.name} · PulseCheck` : "PulseCheck");
   $("refreshed").textContent = data.isDemo ? "" : `Updated ${clock(now)} · refreshes every minute`;
@@ -201,6 +202,9 @@ function renderTop(main, incidents, me, now) {
   $("alerts-today").textContent = sentToday ? `${sentToday} alert${sentToday > 1 ? "s" : ""} sent today` : "No alerts today";
   $("nav-badge").hidden = !s.open_incidents;
   $("nav-badge").textContent = s.open_incidents;
+  const wanted = certificatesWanted(main.sites);
+  $("cert-badge").hidden = !wanted;
+  $("cert-badge").textContent = wanted;
   $("demo-note").hidden = !data.isDemo;
   $("signout").setAttribute("aria-label", data.isDemo ? "Demo account" : "Sign out");
 }
@@ -248,7 +252,7 @@ function renderChart(chart, incidents, now) {
 function renderCertificates(sites) {
   const rows = certificateRows(sites);
   const off = certificatesOff(sites);
-  $("certs-section").hidden = !rows.length && !off.length;
+  $("certs-empty").hidden = Boolean(rows.length || off.length);
   $("certs").innerHTML = rows.map((r) => `<div class="row ${r.tone}">
       <a class="cert-name card-link" href="#/sites/${encodeURIComponent(r.site.id)}">${e(r.site.name)}</a>
       <span class="bar" aria-hidden="true"><i style="width:${(r.width * 100).toFixed(1)}%"></i></span>
@@ -307,7 +311,7 @@ function renderSide(main, incidents, now) {
   const needs = needsYou(main.sites, now);
   $("needs").innerHTML = needs.length
     ? needs.map((n) => `<div class="item">${avatar(n.site, 40)}
-        <div class="item-text"><a class="item-title card-link" href="#/sites/${encodeURIComponent(n.site.id)}">${e(n.title)}</a><div class="item-detail">${e(n.detail)}</div></div>
+        <div class="item-text"><a class="item-title card-link" href="${n.href ?? `#/sites/${encodeURIComponent(n.site.id)}`}">${e(n.title)}</a><div class="item-detail">${e(n.detail)}</div></div>
         <span class="time-pill num" style="background:${n.tone === "down" ? "var(--down)" : "var(--warn)"}">${e(n.pill)}</span></div>`).join("")
     : `<p class="calm">${main.sites.some((s) => s.status === "refusing")
         ? "Nothing needs you. Every certificate has time left."

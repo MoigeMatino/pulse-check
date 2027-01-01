@@ -93,6 +93,7 @@ input {
 .sidenav a[aria-current] { background: var(--accent-soft); color: var(--accent); }
 .sidenav svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .badge { position: absolute; top: 3px; right: 1px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--down); color: #140a04; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+.badge.warn { background: var(--warn); }
 .main { flex: 999 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 28px; }
 .side { flex: 1 1 290px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
 

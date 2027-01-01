@@ -192,15 +192,17 @@ export function needsYou(sites, now) {
     if (c.check_enabled === false) continue; // checks are off: what we know is stale
     const renewal = c.renewal;
     if (c.valid === false) {
-      items.push({ tone: "down", site: s, title: `${s.name} certificate`, detail: c.error ?? "Not valid", pill: "invalid" });
+      items.push({ tone: "down", site: s, title: `${s.name} certificate`, detail: c.error ?? "Not valid", pill: "invalid",
+        href: "#/certificates" });
     } else if (renewal?.state === "late") {
       items.push({ tone: "warn", site: s, title: `${s.name} certificate hasn't renewed`,
         detail: `Usually renews with about ${renewal.usual_days_left} days left. Check its automatic renewal.`,
-        pill: `${c.days_left} d left` });
+        pill: `${c.days_left} d left`, href: "#/certificates" });
     } else if (renewal?.state === "on_track" && c.days_left > 7) {
       // It renews itself, and it isn't late: nothing for you to do yet (#192).
     } else if (c.days_left != null && c.days_left <= c.warning_days) {
-      items.push({ tone: "warn", site: s, title: `${s.name} certificate`, detail: "Renew it before it expires", pill: `${c.days_left} d` });
+      items.push({ tone: "warn", site: s, title: `${s.name} certificate`, detail: "Renew it before it expires", pill: `${c.days_left} d`,
+        href: "#/certificates" });
     }
   }
   return items;
@@ -237,6 +239,11 @@ export function certificateRows(sites) {
         tone: late || soon ? "warn" : "calm", label: `${c.days_left} day${c.days_left === 1 ? "" : "s"}`, note };
     });
   return rows.sort((a, b) => a.days - b.days || a.site.name.localeCompare(b.site.name));
+}
+
+/** How many certificates want attention: the Certificates icon's badge. */
+export function certificatesWanted(sites) {
+  return certificateRows(sites).filter((r) => r.tone !== "calm").length;
 }
 
 /** The names of the sites whose certificate checks are off, for one quiet line. */
@@ -530,6 +537,7 @@ export function parseRoute(hash) {
   if (parts[0] === "incidents") return { page: "incidents" };
   if (parts[0] === "alerts") return { page: "alerts" };
   if (parts[0] === "tokens") return { page: "tokens" };
+  if (parts[0] === "certificates") return { page: "certificates" };
   return { page: "overview" };
 }
 
