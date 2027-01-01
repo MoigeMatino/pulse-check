@@ -14,6 +14,7 @@ gets back in.
 import getpass
 import os
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 
 from passlib.context import CryptContext
@@ -21,21 +22,29 @@ from sqlalchemy import delete, func
 from sqlmodel import Session, create_engine, select
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-# Importing from `app` loads the web app, which requires these settings and makes
-# its own database engine. This script signs nobody in and uses its own engine, so
-# placeholders do; real values, if set, are kept. The database address is asked
-# for later, when it isn't set.
-PLACEHOLDER_URL = "sqlite:///set-password-placeholder.db"
-os.environ.setdefault("SECRET_KEY", "not-used-by-set-password")
-os.environ.setdefault("ENCRYPTION_ALGO", "HS256")
-os.environ.setdefault("DATABASE_URL", PLACEHOLDER_URL)
-
-from app.api.v1.models import RefreshToken, User  # noqa: E402
-from app.api.v1.schemas import UserCreate  # noqa: E402
 
 # The same hashing as app.auth. Imported separately so the script needs only
 # the database address, not the app's other settings.
 hasher = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+
+@contextmanager
+def app_importable(url: str):
+    """Importing from `app` loads the web app, which requires a database address
+    and two settings this script never uses (it signs nobody in). Supply what's
+    missing while the app loads, then put the environment back as it was."""
+    needed = {
+        "DATABASE_URL": url,
+        "SECRET_KEY": "not-used-by-set-password",
+        "ENCRYPTION_ALGO": "HS256",
+    }
+    added = [name for name in needed if name not in os.environ]
+    os.environ.update({name: needed[name] for name in added})
+    try:
+        yield
+    finally:
+        for name in added:
+            os.environ.pop(name, None)
 
 
 class Refused(Exception):
@@ -46,6 +55,9 @@ def set_password(db: Session, email: str, password: str) -> tuple[str, int]:
     """Set the password of the account with this email (capitals ignored) and end
     its sessions. Returns the account's email as stored, and how many sessions
     were ended."""
+    from app.api.v1.models import RefreshToken, User
+    from app.api.v1.schemas import UserCreate
+
     try:
         UserCreate.validate_password(password)
     except ValueError as error:
@@ -68,16 +80,14 @@ def set_password(db: Session, email: str, password: str) -> tuple[str, int]:
 
 
 def main() -> int:
-    url = os.environ.get("DATABASE_URL", "")
-    if url in ("", PLACEHOLDER_URL):
-        url = getpass.getpass("Database URL (hidden): ")
+    url = os.environ.get("DATABASE_URL") or getpass.getpass("Database URL (hidden): ")
     email = input("Email: ")
     password = getpass.getpass("New password (hidden): ")
     if getpass.getpass("Same password again: ") != password:
         print("The two passwords differ. Nothing was changed.")
         return 1
     engine = create_engine(url.strip(), echo=False)
-    with Session(engine) as db:
+    with app_importable(url.strip()), Session(engine) as db:
         try:
             account, ended = set_password(db, email, password)
         except Refused as reason:

@@ -1,3 +1,4 @@
+import os
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -122,7 +123,7 @@ def test_the_address_is_asked_for_when_not_set(test_db, monkeypatch):
     make_user(test_db, "owner@example.com")
     answers = iter(["postgresql://typed/at-the-prompt", NEW, NEW])
     used = []
-    monkeypatch.setenv("DATABASE_URL", script.PLACEHOLDER_URL)
+    monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.setattr("builtins.input", lambda prompt: "owner@example.com")
     monkeypatch.setattr(script.getpass, "getpass", lambda prompt: next(answers))
     monkeypatch.setattr(
@@ -133,6 +134,18 @@ def test_the_address_is_asked_for_when_not_set(test_db, monkeypatch):
     monkeypatch.setattr(script, "Session", lambda engine: _Same(test_db))
     assert script.main() == 0
     assert used == ["postgresql://typed/at-the-prompt"]
+
+
+def test_the_environment_is_left_as_it_was(monkeypatch):
+    import scripts.set_password as script
+
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("SECRET_KEY", "real-key")
+    before = dict(os.environ)
+    with script.app_importable("postgresql://x/y"):
+        assert os.environ["DATABASE_URL"] == "postgresql://x/y"
+        assert os.environ["SECRET_KEY"] == "real-key"  # a real value is kept
+    assert dict(os.environ) == before
 
 
 class _Same:
