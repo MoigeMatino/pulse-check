@@ -306,4 +306,3 @@ keep the service awake.
 **Cost.** One more outside service, and one more copy of the token to rotate. If both timers fire
 close together, a site gets two checks; alerts can't repeat (each has a unique key). A paid worker
 with Celery beat would replace both (see docs/deploy.md).
-
