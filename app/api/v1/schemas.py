@@ -343,12 +343,26 @@ class DashboardSpeed(BaseModel):
     since: Optional[datetime]  # when the current unusual run began; None if over
 
 
+class DashboardRenewal(BaseModel):
+    at: datetime  # when the new certificate was first seen
+    days_left: int  # how many days the old one had left then
+    issuer: Optional[str]
+
+
+class DashboardRenewalWatch(BaseModel):
+    state: str  # learning, on_track, late or unknown
+    usual_days_left: Optional[int]  # the median of the renewals below
+    late_by_days: Optional[int]  # only when late
+    renewals: List[DashboardRenewal]  # the latest, oldest first
+
+
 class DashboardCertificate(BaseModel):
     valid: Optional[bool]  # None: not checked yet
     days_left: Optional[int]
     warning_days: int
     error: Optional[str]
     check_enabled: bool  # off: the owner stopped certificate checks for this site
+    renewal: DashboardRenewalWatch
 
 
 class DashboardIncident(BaseModel):
@@ -385,6 +399,7 @@ class DashboardSummary(BaseModel):
     uptime_percent: Optional[float]
     open_incidents: int
     certificates_needing_attention: int
+    renewals_late: int  # certificates past their usual renewal point
     series: List[DashboardPoint]  # all sites together
 
 
