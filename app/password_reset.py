@@ -17,6 +17,7 @@ The rules, and why:
 import hashlib
 import logging
 import secrets
+import smtplib
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import delete, func
@@ -102,13 +103,30 @@ def message(link: str) -> tuple[str, str]:
     return subject, body
 
 
+def why(error: Exception) -> str:
+    """A failure in words fit for the logs: the mail server's code and reason,
+    never the recipient's address (some errors carry it) or the link."""
+    name = type(error).__name__
+    if isinstance(error, smtplib.SMTPRecipientsRefused):
+        return name  # its text holds the address
+    if isinstance(error, smtplib.SMTPResponseException):
+        reason = error.smtp_error
+        if isinstance(reason, bytes):
+            reason = reason.decode(errors="replace")
+        return f"{name}: {error.smtp_code} {' '.join(str(reason).split())[:200]}"
+    return f"{name}: {' '.join(str(error).split())[:200]}"
+
+
 def send(address: str, link: str) -> None:
-    """Runs after the answer has gone out. A failure is logged, never shown:
-    showing it would say the account exists."""
+    """Runs after the answer has gone out. The outcome is logged, never shown:
+    showing it would say the account exists. Neither the address nor the link
+    is logged."""
     try:
         send_email(address, *message(link))
     except Exception as error:  # noqa: BLE001 - any failure is only logged
-        logger.error("Password reset email failed: %s", type(error).__name__)
+        logger.error("Password reset email failed: %s", why(error))
+    else:
+        logger.info("Password reset email accepted by the mail server")
 
 
 def handle_request(email: str) -> None:
