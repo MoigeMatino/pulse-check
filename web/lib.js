@@ -224,7 +224,6 @@ export function refusingNote(site) {
 // --- The overview's sentences -------------------------------------------------
 
 export const SPAN_WORDS = { Days: "in the last 24 hours", Weeks: "in the last 7 days", Months: "in the last 30 days" };
-export const COMPARE_WORDS = { Days: "the same hours a week earlier", Weeks: "the week before", Months: "the 30 days before" };
 
 /** "Shop", "Shop and Blog", "Shop, Blog and Docs". */
 export function listWords(names) {
@@ -292,18 +291,51 @@ export function typicalSite(sites) {
   return values.length ? values[Math.floor((values.length - 1) / 2)] : null;
 }
 
-// A change counts when it's at least 20% and at least 20 ms: small sites
-// wobble by a few milliseconds, and that isn't news.
-const isChange = (now, before) => Math.abs(now - before) >= 20 && Math.abs(now - before) / before >= 0.2;
+// --- Each site against its own usual speed (#191) -----------------------------------
+// The server decides what's unusual (app/usual_speed.py); these say it in words.
 
-/** Is speed normal? The typical site now against the comparison period. */
-export function speedSummary(sites, before, view) {
-  const now = typicalSite(sites);
-  if (now == null) return null;
-  const then = typicalSite(before);
-  if (then == null) return { head: "Speed:", body: `typical ${now} ms ${SPAN_WORDS[view]}. Nothing earlier to compare it with yet.` };
-  const head = !isChange(now, then) ? "Speed is normal." : now > then ? "Slower than usual." : "Faster than usual.";
-  return { head, body: `Typical ${now} ms ${SPAN_WORDS[view]}, against ${then} ms in ${COMPARE_WORDS[view]}.` };
+/** The top of the overview graph's scale, in multiples of usual: at least 2×,
+ * so a steady site sits halfway up rather than at the top. */
+export function ratioTop(sites) {
+  const top = Math.max(0, ...sites.flatMap((s) => s.series.map((p) => p.ratio ?? 0)));
+  return [2, 3, 4, 6, 10, 20].find((step) => step >= top * 1.1) ?? Math.ceil(top / 10) * 10;
+}
+
+/** 3 → "3×", 3.4 → "3.4×", 12.6 → "13×". */
+export function timesWords(ratio) {
+  return `${ratio >= 10 ? Math.round(ratio) : Math.round(ratio * 10) / 10}×`;
+}
+
+const lastMeasured = (site) => [...site.series].reverse().find((p) => p.ratio != null) ?? null;
+
+/** The sentence under the graph: which sites are slower than their usual, or
+ * that none are, or that PulseCheck is still learning what usual is. */
+export function speedStory(sites, view) {
+  const watched = sites.filter((s) => s.status !== "paused" && s.speed);
+  if (!watched.length) return null;
+  const unusual = watched.filter((s) => s.speed.state === "unusual")
+    .sort((a, b) => Boolean(b.speed.since) - Boolean(a.speed.since) || b.speed.peak_ratio - a.speed.peak_ratio);
+  const learning = watched.filter((s) => s.speed.state === "learning");
+  if (!unusual.length) {
+    if (learning.length === watched.length) {
+      return { head: "Still learning your sites' usual speed.",
+        body: "It takes about two days of checks. Until then, nothing is called slow." };
+    }
+    return { head: `Every site answered at its usual speed ${SPAN_WORDS[view]}.`,
+      body: learning.length ? `Still learning ${listWords(learning.map((s) => s.name))}'s usual speed.` : "" };
+  }
+  const line = (site) => {
+    const last = lastMeasured(site);
+    const usual = last?.usual_ms ? ` Usually about ${last.usual_ms} ms at this hour.` : "";
+    return site.speed.since
+      ? `${site.name} has taken ${timesWords(last?.ratio ?? site.speed.peak_ratio)} as long as usual to answer since ${clock(site.speed.since)}.${usual}`
+      : `${site.name} took ${timesWords(site.speed.peak_ratio)} as long as usual at ${clock(site.speed.peak_at)}, and is back to normal.`;
+  };
+  const [top, ...rest] = unusual;
+  const head = unusual.length === 1
+    ? (top.speed.since ? `${top.name} is slower than usual.` : `${top.name} was slower than usual ${SPAN_WORDS[view]}.`)
+    : `${listWords(unusual.map((s) => s.name))} were slower than usual ${SPAN_WORDS[view]}.`;
+  return { head, body: [top, ...rest].map(line).join(" "), href: siteHref(top), link: `Open ${top.name}` };
 }
 
 /** Where the downtime went: minutes down per site inside [start, end], from
@@ -335,26 +367,6 @@ export function downtimeSummary(incidents, start, end, view, now) {
     : `${top.minutes > total / 2 ? "Most of it was" : "The most was"} ${top.name}: ${minutesWords(top.minutes)}${outages}${still}. `
       + `${rest.map((s) => `${s.name} ${minutesWords(s.minutes)}`).join(", ")}.`;
   return { head: `Down ${minutesWords(total)} ${SPAN_WORDS[view]}.`, body, href: siteHref(top), link: `Open ${top.name}` };
-}
-
-/** The sites whose typical speed changed most against the comparison period,
- * biggest change first. */
-export function speedChanges(sites, before, limit = 3) {
-  const then = new Map(before.map((s) => [s.id, s.response_ms_p50]));
-  return sites
-    .filter((s) => s.status !== "paused" && s.response_ms_p50 != null && then.get(s.id) != null)
-    .map((s) => ({ site: s, now: s.response_ms_p50, then: then.get(s.id) }))
-    .filter((c) => isChange(c.now, c.then))
-    .map((c) => {
-      const change = (c.now - c.then) / c.then;
-      const slower = change > 0;
-      return { site: c.site, slower, change,
-        title: `${c.site.name} got ${slower ? "slower" : "faster"}`,
-        detail: `Typical ${c.now} ms, ${slower ? "up" : "down"} from ${c.then} ms`,
-        amount: `${slower ? "+" : "−"}${Math.round(Math.abs(change) * 100)}%` };
-    })
-    .sort((a, b) => Math.abs(b.change) - Math.abs(a.change))
-    .slice(0, limit);
 }
 
 /** A site card's small graph: its response time over the range, broken where

@@ -4,18 +4,17 @@
 
 import * as data from "./data.js";
 import {
-  clock, COMPARE_WORDS, downtimeSummary, escapeHtml as e, forYourInformation, formatMs, formatPercent, needsYou,
+  clock, downtimeSummary, escapeHtml as e, forYourInformation, formatMs, formatPercent, needsYou,
   overviewStatus,
-  parseRoute, parseTime, recentWords, sparkline, speedChanges, speedSummary, statusPill, todayEvents, typicalSite, when,
+  parseRoute, parseTime, recentWords, sparkline, speedStory, statusPill, todayEvents, typicalSite, when,
   resetTokenFrom,
 } from "./lib.js";
 import {
   clearNewToken, renderAlerts, renderIncidents, renderSite, renderTokens, setupAlerts, setupExplain, setupSite,
   setupTokens,
 } from "./pages.js";
-import { $, avatar, drawChart, RANGE, RANGE_WORDS, TONE } from "./ui.js";
+import { $, avatar, drawUsualChart, RANGE, RANGE_WORDS, TONE } from "./ui.js";
 
-const SPAN_MS = { Days: 864e5, Weeks: 7 * 864e5, Months: 30 * 864e5 };
 const REFRESH_MS = 60_000;
 const SHORT_RANGE = { Days: "last 24 hours", Weeks: "last 7 days", Months: "last 30 days" };
 
@@ -134,18 +133,14 @@ async function load({ refreshing = false } = {}) {
     state.loaded = { main, incidents, me, now };
     return render(refreshing);
   }
-  // What the overview compares against: the same hours a week earlier for
-  // the day view, the period just before for the others.
-  const compareEnd = new Date(parseTime(main.generated_at) - (state.view === "Days" ? 7 * 864e5 : SPAN_MS[state.view]));
-  const compare = await data.dashboard(range, compareEnd, `${range}-before`);
-  state.loaded = { main, compare, incidents, me, now };
+  state.loaded = { main, incidents, me, now };
   render(refreshing);
 }
 
 // --- Drawing ------------------------------------------------------------------
 
 function render(refreshing = false) {
-  const { main, compare, incidents, me, now } = state.loaded;
+  const { main, incidents, me, now } = state.loaded;
   const page = state.route.page;
   for (const section of document.querySelectorAll("[data-page]")) section.hidden = section.dataset.page !== page;
   for (const link of document.querySelectorAll("[data-nav]")) {
@@ -155,9 +150,9 @@ function render(refreshing = false) {
   renderTop(main, incidents, me, now);
   if (page === "overview") {
     renderStatus(main.sites, incidents, now);
-    renderChart(main, compare, incidents, now);
+    renderChart(main, incidents, now);
     renderCards(main.sites, now);
-    renderSide(main, compare, incidents, now);
+    renderSide(main, incidents, now);
   } else if (page === "site") {
     renderSite({ loaded: state.loaded, route: state.route, view: state.view });
   } else if (page === "incidents") {
@@ -215,26 +210,25 @@ function renderStatus(sites, incidents, now) {
   $("status-body").innerHTML = `${e(status.body)}${status.href ? ` <a class="go" href="${e(status.href)}">${e(status.link)}</a>` : ""}`;
 }
 
-function renderChart(chart, compare, incidents, now) {
+function renderChart(chart, incidents, now) {
   const view = state.view;
   for (const button of document.querySelectorAll(".views button")) {
     button.setAttribute("aria-pressed", String(button.dataset.view === view));
   }
   const s = chart.summary;
   $("chart-stats").innerHTML = `Uptime <b class="num">${formatPercent(s.uptime_percent)}</b> · typical site <b class="num">${formatMs(typicalSite(chart.sites))}</b> · <b class="num">${s.checks.toLocaleString()}</b> checks`;
-  $("chart-scope").textContent = `Typical across your sites · ${RANGE_WORDS[view]}`;
-  $("compare-label").textContent = COMPARE_WORDS[view];
+  $("chart-scope").textContent = `Each site against its usual speed · ${RANGE_WORDS[view]}`;
 
-  drawChart(
-    { svg: $("chart"), yLabels: $("y-labels"), xLabels: $("x-labels") },
+  drawUsualChart(
+    { svg: $("chart"), yLabels: $("y-labels"), xLabels: $("x-labels"), notes: $("chart-notes") },
     {
-      series: s.series, dashed: compare.summary.series, start: chart.start, end: chart.end, view,
-      label: `Typical response time across your sites, ${RANGE_WORDS[view]}`,
+      sites: chart.sites, failed: s.series, start: chart.start, end: chart.end, view,
+      label: `Each site's time to answer against its usual, ${RANGE_WORDS[view]}`,
     }
   );
 
-  // Under the chart, in words: is speed normal, and where did the downtime go?
-  const speed = speedSummary(chart.sites.filter((site) => site.status !== "paused"), compare.sites, view);
+  // Under the chart, in words: is any site slower than usual, and where did the downtime go?
+  const speed = speedStory(chart.sites, view);
   const down = downtimeSummary(incidents, chart.start, chart.end, view, now);
   $("summary").innerHTML = [speed, down].filter(Boolean).map((line) => `<p>${sentence(line)}</p>`).join("");
 }
@@ -285,7 +279,7 @@ function addCard() {
   return `<button type="button" class="add-card" data-action="add">+ Add a site</button>`;
 }
 
-function renderSide(main, compare, incidents, now) {
+function renderSide(main, incidents, now) {
   const needs = needsYou(main.sites, now);
   $("needs").innerHTML = needs.length
     ? needs.map((n) => `<div class="item">${avatar(n.site, 40)}
@@ -313,16 +307,6 @@ function renderSide(main, compare, incidents, now) {
     : `<p class="calm">A quiet day so far.</p>`;
 
 
-  const changes = speedChanges(main.sites, compare.sites);
-  $("changes-scope").textContent = `Typical speed, against ${COMPARE_WORDS[state.view]}`;
-  $("changes").innerHTML = changes.length
-    ? changes.map((c) => {
-        const color = c.slower ? "#f2c25b" : "#5ee0c8";
-        return `<div class="item"><span class="icon" aria-hidden="true" style="color:${color};background:${color}22">${c.slower ? "↑" : "↓"}</span>
-          <div class="item-text"><a class="item-title card-link" href="#/sites/${encodeURIComponent(c.site.id)}">${e(c.title)}</a><div class="item-detail">${e(c.detail)}</div></div>
-          <span class="time-pill num" style="background:${color}">${e(c.amount)}</span></div>`;
-      }).join("")
-    : `<p class="calm">No site's speed changed much.</p>`;
 }
 
 // --- Interaction --------------------------------------------------------------

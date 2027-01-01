@@ -10,8 +10,10 @@ import {
   overviewStatus,
   recentWords,
   sparkline,
-  speedChanges,
-  speedSummary,
+  speedStory,
+  clock,
+  ratioTop,
+  timesWords,
   escapeHtml,
   explanationView,
   failedSpans,
@@ -118,17 +120,6 @@ test("the overview names every site that's down, and says when all is well", () 
   assert.equal(overviewStatus([site("Old", "paused")], [], NOW), null);
 });
 
-test("speed counts as changed only past 20% and 20 ms", () => {
-  const now = [site("A", "up", { response_ms_p50: 180 })];
-  assert.equal(speedSummary(now, [site("A", "up", { response_ms_p50: 170 })], "Days").head, "Speed is normal.");
-  assert.equal(speedSummary(now, [site("A", "up", { response_ms_p50: 120 })], "Weeks").head, "Slower than usual.");
-  assert.equal(speedSummary(now, [site("A", "up", { response_ms_p50: 120 })], "Weeks").body,
-    "Typical 180 ms in the last 7 days, against 120 ms in the week before.");
-  // 30 → 45 ms is +50% but only 15 ms: not news.
-  assert.equal(speedSummary([site("A", "up", { response_ms_p50: 45 })], [site("A", "up", { response_ms_p50: 30 })], "Days").head, "Speed is normal.");
-  assert.match(speedSummary(now, [], "Days").body, /Nothing earlier to compare/);
-});
-
 test("downtime adds up the overlap of each outage with the range", () => {
   const at = (d, h, m = 0) => new Date(2026, 11, d, h, m).toISOString();
   const incidents = [
@@ -145,17 +136,6 @@ test("downtime adds up the overlap of each outage with the range", () => {
   assert.equal(sum.href, "#/sites/shop");
   assert.equal(downtimeSummary([], at(29, 0), at(29, 14), "Days", NOW).head, "No downtime in the last 24 hours.");
   assert.equal(minutesWords(125), "2 h 5 min");
-});
-
-test("changes list only real speed changes, biggest first", () => {
-  const now = [site("Blog", "up", { response_ms_p50: 240 }), site("API", "up", { response_ms_p50: 130 }),
-    site("Docs", "up", { response_ms_p50: 95 }), site("Old", "paused", { response_ms_p50: 500 })];
-  const before = [site("Blog", "up", { response_ms_p50: 178 }), site("API", "up", { response_ms_p50: 160 }),
-    site("Docs", "up", { response_ms_p50: 90 }), site("Old", "up", { response_ms_p50: 100 })];
-  const changes = speedChanges(now, before);
-  assert.deepEqual(changes.map((c) => c.title), ["Blog got slower"]); // API is -19%: under the bar
-  assert.equal(changes[0].amount, "+35%");
-  assert.equal(changes[0].detail, "Typical 240 ms, up from 178 ms");
 });
 
 test("a card's graph breaks where checks failed, and says what it spans", () => {
@@ -411,4 +391,52 @@ test("a refusing site's page says what it means and what its owner can do", () =
   assert.match(note, /open no incidents, send no alerts and are left out of uptime/);
   assert.match(note, /User-Agent starts with PulseCheck\/\.$/);
   assert.match(refusingNote({ name: "X", last_error: null }), /^X answers PulseCheck, but/);
+});
+
+// --- each site against its own usual (#191) ---
+const point = (hour, ratio, usual = 90) => ({
+  start: new Date(Date.UTC(2026, 11, 29, hour)).toISOString(), ratio, usual_ms: usual, median_ms: ratio && Math.round(ratio * usual),
+});
+const speedSite = (name, state, extra = {}) => ({
+  id: name.toLowerCase(), name, status: "up", series: [point(10, 1), point(11, 1)],
+  speed: { state, peak_ratio: null, peak_at: null, since: null }, ...extra,
+});
+
+test("the graph's scale is at least twice usual, and grows with the slowest site", () => {
+  assert.equal(ratioTop([speedSite("A", "usual")]), 2);
+  assert.equal(ratioTop([speedSite("A", "usual"), { series: [point(10, 3.4)] }]), 4);
+  assert.equal(ratioTop([]), 2);
+  assert.equal(timesWords(3), "3×");
+  assert.equal(timesWords(3.44), "3.4×");
+  assert.equal(timesWords(12.6), "13×");
+});
+
+test("under the graph: a site slower than usual, still going, is named first", () => {
+  const since = new Date(Date.UTC(2026, 11, 29, 11, 20)).toISOString();
+  const docs = speedSite("Docs", "unusual", {
+    series: [point(10, 1), point(11, 3.1, 95)],
+    speed: { state: "unusual", peak_ratio: 3.4, peak_at: since, since },
+  });
+  const story = speedStory([speedSite("Shop", "usual"), docs], "Days");
+  assert.equal(story.head, "Docs is slower than usual.");
+  assert.equal(story.body,
+    `Docs has taken 3.1× as long as usual to answer since ${clock(since)}. Usually about 95 ms at this hour.`);
+  assert.equal(story.href, "#/sites/docs");
+});
+
+test("under the graph: an episode that is over says so", () => {
+  const at = new Date(Date.UTC(2026, 11, 29, 6)).toISOString();
+  const blog = speedSite("Blog", "unusual", { speed: { state: "unusual", peak_ratio: 2.5, peak_at: at, since: null } });
+  const story = speedStory([blog], "Weeks");
+  assert.equal(story.head, "Blog was slower than usual in the last 7 days.");
+  assert.equal(story.body, `Blog took 2.5× as long as usual at ${clock(at)}, and is back to normal.`);
+});
+
+test("under the graph: calm, or still learning, never a guess", () => {
+  assert.equal(speedStory([speedSite("Shop", "usual"), speedSite("New", "learning")], "Days").head,
+    "Every site answered at its usual speed in the last 24 hours.");
+  assert.equal(speedStory([speedSite("Shop", "usual"), speedSite("New", "learning")], "Days").body,
+    "Still learning New's usual speed.");
+  assert.equal(speedStory([speedSite("New", "learning")], "Days").head, "Still learning your sites' usual speed.");
+  assert.equal(speedStory([speedSite("Old", "usual", { status: "paused" })], "Days"), null);
 });
