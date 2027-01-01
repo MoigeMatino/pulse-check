@@ -227,7 +227,7 @@ function renderChart(chart, incidents, now) {
   }
   const s = chart.summary;
   $("chart-stats").innerHTML = `Uptime <b class="num">${formatPercent(s.uptime_percent)}</b> · typical site <b class="num">${formatMs(typicalSite(chart.sites))}</b> · <b class="num">${s.checks.toLocaleString()}</b> checks`;
-  $("chart-scope").textContent = `Each site against its usual speed · ${RANGE_WORDS[view]}`;
+  $("chart-scope").textContent = RANGE_WORDS[view];
 
   drawUsualChart(
     { svg: $("chart"), yLabels: $("y-labels"), xLabels: $("x-labels"), notes: $("chart-notes") },
