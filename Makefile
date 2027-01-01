@@ -13,7 +13,7 @@ test:
 
 # The dashboard page's own logic, with Node's built-in test runner (no packages).
 test-web:
-	node --test web/tests
+	node --test web/tests/*.test.mjs
 
 # Re-record the sample data behind /?demo (takes a few minutes).
 demo-data:
