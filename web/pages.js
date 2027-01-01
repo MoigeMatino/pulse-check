@@ -4,10 +4,10 @@
 import * as data from "./data.js";
 import {
   alertLine, escapeHtml as e, explanationView, formatDuration, formatMs, formatPercent, INCIDENT_STATE_WORDS,
-  incidentTimeline, mcpCommand, parseTime, preferencesBody, refusingNote, renewalLines, sortIncidents, statusPill, tokenLine, visibleTokens,
+  incidentTimeline, mcpCommand, parseTime, preferencesBody, refusingNote, renewalLines, siteHover, sortIncidents, statusPill, tokenLine, visibleTokens,
   when,
 } from "./lib.js";
-import { $, avatar, drawChart, RANGE_WORDS, TONE } from "./ui.js";
+import { $, avatar, drawChart, RANGE_WORDS, setHover, TONE } from "./ui.js";
 
 /** The error, with its HTTP status unless the error already says it. */
 function errorText(message, code) {
@@ -113,6 +113,7 @@ export function renderSite({ loaded, route, view }) {
       label: `${site.name}: average response time, ${RANGE_WORDS[view]}, with the slowest dashed`,
     }
   );
+  setHover($("site-chart-area"), site.series.length, (i) => siteHover(site.series[i], main.bucket_seconds, view));
 
   const list = (failures?.data ?? []).slice().reverse();
   $("site-failures").innerHTML = list.length

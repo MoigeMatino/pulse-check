@@ -125,6 +125,10 @@ def test_a_site_slower_than_its_usual_is_named_with_when_it_began(test_db, site)
     assert speed["state"] == "unusual"
     assert speed["peak_ratio"] == 3.5
     assert speed["since"] == began
+    # Each point says whether it was slower than usual, for the hover box.
+    s = shown(test_db, site)
+    assert at(s, 11, 30)["unusual"] is True
+    assert at(s, 9)["unusual"] is False
 
 
 def test_an_episode_that_is_over_has_no_since(test_db, site):

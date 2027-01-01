@@ -334,6 +334,7 @@ class DashboardPoint(BaseModel):
     median_ms: Optional[int] = None  # the median of the bucket's good checks
     usual_ms: Optional[int] = None  # the site's usual for these hours of the day
     ratio: Optional[float] = None  # median / usual; None without enough of either
+    unusual: Optional[bool] = None  # this bucket was slower than usual
 
 
 class DashboardSpeed(BaseModel):

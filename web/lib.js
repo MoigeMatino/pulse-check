@@ -395,6 +395,69 @@ export function speedStory(sites, view) {
   return { head, body: [top, ...rest].map(line).join(" "), href: siteHref(top), link: `Open ${top.name}` };
 }
 
+// --- Hovering over a graph (#195) ------------------------------------------------------
+
+/** The bucket under the pointer: `share` is how far across the plot it is (0–1). */
+export function bucketAt(share, count) {
+  return Math.min(count - 1, Math.max(0, Math.round(share * (count - 1))));
+}
+
+/** A bucket's time range: "2:30 PM–3:00 PM"; with the day for the longer views. */
+export function bucketWords(startIso, seconds, view) {
+  const from = parseTime(startIso), to = new Date(+from + seconds * 1000);
+  const range = `${clock(from)}–${clock(to)}`;
+  if (view === "Days") return range;
+  const day = view === "Weeks"
+    ? from.toLocaleDateString([], { weekday: "short", day: "numeric" })
+    : from.toLocaleDateString([], { day: "numeric", month: "short" });
+  return `${day}, ${range}`;
+}
+
+const checksWords = (n) => `${n} check${n === 1 ? "" : "s"}`;
+
+/** The overview graph's box for one bucket: each site's time against its
+ * usual, slower-than-usual sites first. */
+export function usualHover(sites, i, combined, seconds, view) {
+  const rows = sites
+    .filter((s) => s.status !== "paused" && s.series[i])
+    .map((s) => {
+      const p = s.series[i];
+      const text = p.median_ms == null
+        ? (p.checks ? "no answers" : "no checks")
+        : p.ratio == null
+          ? `${p.median_ms} ms · still learning its usual`
+          : p.unusual
+            ? `${p.median_ms} ms · ${timesWords(p.ratio)} usual (${p.usual_ms} ms)`
+            : `${p.median_ms} ms · usually ${p.usual_ms} ms`;
+      return { name: s.name, text, tone: p.unusual ? "warn" : p.median_ms == null && p.checks ? "down" : "calm", ratio: p.ratio ?? -1 };
+    })
+    .sort((a, b) => (b.tone === "warn") - (a.tone === "warn") || b.ratio - a.ratio || a.name.localeCompare(b.name));
+  const failed = combined?.[i]?.failed ?? 0;
+  return {
+    title: bucketWords(combined?.[i]?.start ?? sites[0]?.series[i]?.start, seconds, view),
+    rows,
+    note: failed ? `${checksWords(failed)} failed` : "",
+  };
+}
+
+/** A site's graph box for one bucket: typical and slowest answer, and checks. */
+export function siteHover(point, seconds, view) {
+  const rows = point.checks
+    ? [
+        { name: "Average", text: point.avg_ms == null ? "no answers" : `${point.avg_ms} ms`, tone: "calm" },
+        { name: "Slowest", text: point.max_ms == null ? "–" : `${point.max_ms} ms`, tone: "calm" },
+        { name: "Checks", text: point.failed ? `${point.checks}, ${point.failed} failed` : `${point.checks}, all fine`,
+          tone: point.failed ? "down" : "calm" },
+      ]
+    : [{ name: "Checks", text: "none in this time", tone: "calm" }];
+  return { title: bucketWords(point.start, seconds, view), rows, note: "" };
+}
+
+/** The box as one sentence, for screen readers. */
+export function hoverSentence({ title, rows, note }) {
+  return `${title}. ${rows.map((r) => `${r.name}: ${r.text}`).join(". ")}.${note ? ` ${note}.` : ""}`;
+}
+
 /** Where the downtime went: minutes down per site inside [start, end], from
  * the down incidents that overlap it. A site still down counts until now: the
  * range can end later, at the close of its last time bucket. */

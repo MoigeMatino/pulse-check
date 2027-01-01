@@ -6,14 +6,14 @@ import * as data from "./data.js";
 import {
   certificateRows, certificatesOff, clock, listWords, downtimeSummary, escapeHtml as e, forYourInformation, formatMs, formatPercent, needsYou,
   overviewStatus,
-  parseRoute, parseTime, recentWords, sparkline, speedStory, statusPill, todayEvents, typicalSite, when,
+  parseRoute, parseTime, recentWords, sparkline, speedStory, statusPill, usualHover, todayEvents, typicalSite, when,
   resetTokenFrom,
 } from "./lib.js";
 import {
   clearNewToken, renderAlerts, renderIncidents, renderSite, renderTokens, setupAlerts, setupExplain, setupSite,
   setupTokens,
 } from "./pages.js";
-import { $, avatar, drawUsualChart, RANGE, RANGE_WORDS, TONE } from "./ui.js";
+import { $, avatar, drawUsualChart, RANGE, setHover, RANGE_WORDS, TONE } from "./ui.js";
 
 const REFRESH_MS = 60_000;
 const SHORT_RANGE = { Days: "last 24 hours", Weeks: "last 7 days", Months: "last 30 days" };
@@ -236,6 +236,8 @@ function renderChart(chart, incidents, now) {
       label: `Each site's time to answer against its usual, ${RANGE_WORDS[view]}`,
     }
   );
+  setHover($("chart-area"), s.series.length,
+    (i) => usualHover(chart.sites, i, s.series, chart.bucket_seconds, view));
 
   // Under the chart, in words: is any site slower than usual, and where did the downtime go?
   const speed = speedStory(chart.sites, view);

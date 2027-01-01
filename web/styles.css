@@ -110,6 +110,9 @@ input {
 .paused-line .item-text { margin: 0; }
 .paused-line .item-text span { color: var(--muted); }
 .card-link.inline { display: inline; }
+/* An inline link (the paused line) isn't stretched: its line isn't positioned,
+   so the stretch covered the whole page, the graph included (#195). */
+.card-link.inline::after { content: none; }
 
 /* Chart */
 .section-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; margin-bottom: 14px; }
@@ -130,6 +133,18 @@ input {
 .key-calm { width: 16px; height: 2px; border-radius: 2px; background: #8a918e; }
 .key-slow { width: 16px; height: 3px; border-radius: 2px; background: var(--warn); }
 .chart-area { position: relative; }
+/* Hover, tap or arrow keys over a graph (#195) */
+#chart, #site-chart { touch-action: pan-y; cursor: crosshair; }
+#chart:focus-visible, #site-chart:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+.hover-line { position: absolute; top: 0; bottom: 0; width: 1px; background: #e9ece3; opacity: .35; pointer-events: none; }
+.hover-box { position: absolute; top: 6px; min-width: 190px; max-width: 300px; padding: 10px 12px; border-radius: 12px;
+  background: #121517ee; border: 1px solid #262c2e; box-shadow: 0 8px 24px #0008; font-size: 12px; pointer-events: none; z-index: 2; }
+.hover-title { color: var(--muted); margin-bottom: 6px; }
+.hover-row { display: flex; justify-content: space-between; gap: 14px; padding: 2px 0; }
+.hover-row.warn span:first-child, .hover-row.warn .num { color: var(--warn); }
+.hover-row.down .num { color: var(--down); }
+.hover-note { margin-top: 6px; color: var(--down); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .chart-notes { position: absolute; inset: 0; pointer-events: none; }
 .chart-note { position: absolute; font-size: 11px; line-height: 1; white-space: nowrap; }
 .usual-note { right: 0; transform: translateY(-130%); color: var(--faint); }
@@ -205,7 +220,8 @@ dialog::backdrop { background: rgba(0, 10, 8, 0.6); }
 .row:first-child { border-top: 0; }
 .row .num { flex: none; min-width: 9ch; }
 .rows .calm, .rows p { margin: 0; padding: 12px 14px; }
-.runway .row { align-items: center; }
+/* Positioned, so the site's stretched link covers its row, not the page (#195). */
+.runway .row { align-items: center; position: relative; }
 .runway .cert-name { flex: 0 0 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .runway .bar { flex: 0 0 9rem; height: 8px; border-radius: 4px; background: #1d2224; overflow: hidden; }
 .runway .bar i { display: block; height: 100%; border-radius: 4px; background: #5b6260; }
