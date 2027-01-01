@@ -74,6 +74,13 @@ then leads with those numbers, a short video and one diagram.
 
 ## Questions you could be asked
 
+- **Why did you move the timer off GitHub Actions?** Its 5-minute schedule ran 3 times in about
+  10 hours on the first night, so the free service slept and checks were hours apart. GitHub only
+  promises best effort. cron-job.org runs on time, for free, and GitHub stays as the backup and
+  for the daily certificate run.
+- **How did you notice?** By reading the schedule's run history the morning after launch, and a
+  502 on the live page. Lesson: check a platform's real behaviour before trusting its promise.
+
 - **Why plain SVG and no icon library?** One path, a few hundred bytes, no dependency, and it
   takes the text colour through `currentColor`.
 - **How did you choose?** Three options shown at the sizes that decide a logo, 16 and 32 px, in a
