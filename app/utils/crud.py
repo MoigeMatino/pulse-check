@@ -120,6 +120,8 @@ def fetch_uptime_logs(
     query = select(UptimeLog).where(UptimeLog.website_id == website_id)
     if is_up is not None:
         query = query.where(UptimeLog.is_up == is_up)
+        if is_up is False:  # failed checks: a refusal isn't a failure
+            query = query.where(UptimeLog.refused.is_(False))
     if after:
         query = query.where(UptimeLog.timestamp > after)
 

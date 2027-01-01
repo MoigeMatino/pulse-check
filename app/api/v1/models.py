@@ -101,6 +101,9 @@ class UptimeLog(SQLModel, table=True):
     website_id: UUID = Field(..., foreign_key="website.id", ondelete="CASCADE")
     timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     is_up: bool
+    # The site answered but refused the check (401, 403, 429): not up, not
+    # down. Such checks open and close no incidents and don't count in uptime.
+    refused: bool = Field(default=False, sa_column_kwargs={"server_default": "false"})
     response_time: int | None  # milliseconds
     status_code: int | None
     error_message: str | None

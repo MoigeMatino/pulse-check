@@ -3,7 +3,7 @@
 import { areaPath, chartPoints, clock, escapeHtml as e, failedSpans, niceMax, parseTime, smoothPath } from "./lib.js";
 
 export const $ = (id) => document.getElementById(id);
-export const TONE = { down: "#ff9a6b", recovering: "#f2c25b", waiting: "#9ca3a0", up: "#5ee0c8", paused: "#5b6260" };
+export const TONE = { down: "#ff9a6b", recovering: "#f2c25b", refusing: "#f2c25b", waiting: "#9ca3a0", up: "#5ee0c8", paused: "#5b6260" };
 export const RANGE = { Days: "24h", Weeks: "7d", Months: "30d" };
 export const RANGE_WORDS = { Days: "the last 24 hours", Weeks: "the last 7 days", Months: "the last 30 days" };
 

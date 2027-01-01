@@ -33,6 +33,7 @@ export function lasted(fromIso, now) {
 export const STATUS_WORDS = {
   down: "Down",
   recovering: "Settling",
+  refusing: "Refusing checks",
   waiting: "First check soon",
   up: "Up",
   paused: "Paused",
@@ -198,6 +199,28 @@ export function needsYou(sites, now) {
   return items;
 }
 
+/** Worth knowing, nothing to fix: sites that refuse PulseCheck's checks. They
+ * answer, but won't serve an automated check, so PulseCheck can't tell whether
+ * they're up (the site's own setting, often a block on cloud addresses). */
+export function forYourInformation(sites, now) {
+  return sites
+    .filter((s) => s.status === "refusing")
+    .map((s) => ({
+      tone: "warn", site: s, title: `${s.name} is refusing checks`,
+      detail: "It may be up, but it won't serve PulseCheck's checks.",
+      pill: s.status_since ? lasted(s.status_since, now) : "",
+    }));
+}
+
+/** On a refusing site's page: what it means, and what its owner can do. */
+export function refusingNote(site) {
+  const code = /HTTP (\d{3})/.exec(site.last_error ?? "")?.[1];
+  return `${site.name} answers PulseCheck${code ? ` with HTTP ${code}` : ""}, but won't serve it, so PulseCheck ` +
+    "can't tell whether it's up. These checks open no incidents, send no alerts and are left out of uptime. " +
+    "Sites often refuse cloud servers' addresses or unnamed clients. If it's your site, allow requests " +
+    "whose User-Agent starts with PulseCheck/.";
+}
+
 // --- The overview's sentences -------------------------------------------------
 
 export const SPAN_WORDS = { Days: "in the last 24 hours", Weeks: "in the last 7 days", Months: "in the last 30 days" };
@@ -249,6 +272,13 @@ export function overviewStatus(sites, incidents, now) {
   const settling = watched.filter((s) => s.status === "recovering");
   if (settling.length) {
     notes.push(`${listWords(settling.map((s) => s.name))} ${settling.length > 1 ? "are" : "is"} back up; we watch for 30 minutes before calling it over.`);
+  }
+  const refusing = watched.filter((s) => s.status === "refusing");
+  if (refusing.length) {
+    const names = listWords(refusing.map((s) => s.name));
+    notes.push(refusing.length > 1
+      ? `${names} are refusing PulseCheck's checks: they may be up, but they won't say.`
+      : `${names} is refusing PulseCheck's checks: it may be up, but it won't say.`);
   }
   const waiting = watched.filter((s) => s.status === "waiting");
   if (waiting.length) notes.push(`${listWords(waiting.map((s) => s.name))}: the first check runs within 5 minutes.`);
@@ -339,10 +369,15 @@ export function sparkline(series, width = 270, height = 56) {
 }
 
 /** "3 of the last 48 checks failed", "All of the last 48 checks passed". */
-export function recentWords(recent) {
-  if (!recent.length) return "No checks yet";
+export function recentWords(recent, refusing = false) {
+  // Refused checks aren't in `recent`: for a refusing site, these are the
+  // checks from before it started refusing.
+  const before = refusing ? " before it started refusing" : "";
+  if (!recent.length) return refusing ? "No answered checks yet" : "No checks yet";
   const failed = recent.filter((ok) => !ok).length;
-  return failed ? `${failed} of the last ${recent.length} checks failed` : `All of the last ${recent.length} checks passed`;
+  return failed
+    ? `${failed} of the last ${recent.length} checks${before} failed`
+    : `All of the last ${recent.length} checks${before} passed`;
 }
 
 // --- Pages beyond the overview ----------------------------------------------------

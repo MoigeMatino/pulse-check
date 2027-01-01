@@ -27,6 +27,13 @@ incident too, resolved by the next valid one.
 If you pause a site while it's down, its incident ends there, marked as ended because checks
 stopped. Nothing is sent: we never saw it come back.
 
+**Refusing checks.** Some sites answer a check with 401, 403 or 429: "you're not allowed", or
+"too many requests". The site is there, but won't serve an automated check (Reddit refuses cloud
+servers' addresses), so PulseCheck can't tell whether it's up. Those checks are recorded as
+*refused*: they open and close no incidents, send no alerts, and are left out of uptime. The
+dashboard shows the site as "Refusing checks" under **For your information**, not "Needs you",
+and doesn't count it as up. Other errors (404, 500, 503...) still mean down.
+
 ## Alerts: telling you, once
 
 Each incident leads to at most a few messages, by email and, if you connect it, Slack:

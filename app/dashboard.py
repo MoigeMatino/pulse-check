@@ -30,6 +30,7 @@ class Check(NamedTuple):
     timestamp: datetime
     is_up: bool
     error_message: str | None
+    refused: bool = False
 
 
 @dataclass(frozen=True)
@@ -45,7 +46,7 @@ RANGES = {
 }
 
 # Sites that need attention come first, in this order.
-STATUS_ORDER = ["down", "recovering", "waiting", "up", "paused"]
+STATUS_ORDER = ["down", "recovering", "refusing", "waiting", "up", "paused"]
 
 
 def naive(moment: datetime) -> datetime:
@@ -110,6 +111,8 @@ def status_of(website: Website, open_down: Incident | None, last: Check | None):
         return "recovering" if state_of(open_down) == "recovering" else "down"
     if last is None:
         return "waiting"
+    if last.refused:
+        return "refusing"
     return "up" if last.is_up else "down"
 
 
@@ -156,6 +159,8 @@ def build(
                 UptimeLog.website_id.in_(ids),
                 UptimeLog.timestamp >= origin,
                 UptimeLog.timestamp <= until,
+                # A refused check says nothing either way: not in uptime.
+                UptimeLog.refused.is_(False),
             )
             .group_by(UptimeLog.website_id, bucket)
         )
@@ -224,8 +229,9 @@ def build(
                     for i in incidents
                 ],
                 "series": points,
-                # Oldest first: True for a good check, False for a failed one.
-                "recent_checks": [c.is_up for c in reversed(recent)],
+                # Oldest first: True for a good check, False for a failed one;
+                # refused checks are left out, as in uptime.
+                "recent_checks": [c.is_up for c in reversed(recent) if not c.refused],
             }
         )
 
@@ -337,7 +343,12 @@ def _recent_checks(db: Session, website_id: UUID, until: datetime) -> list[Check
     """The site's latest checks up to `until`, newest first, in or before the
     range (one index read)."""
     rows = db.exec(
-        select(UptimeLog.timestamp, UptimeLog.is_up, UptimeLog.error_message)
+        select(
+            UptimeLog.timestamp,
+            UptimeLog.is_up,
+            UptimeLog.error_message,
+            UptimeLog.refused,
+        )
         .where(UptimeLog.website_id == website_id, UptimeLog.timestamp <= until)
         .order_by(UptimeLog.timestamp.desc())
         .limit(RECENT_CHECKS)
@@ -364,6 +375,18 @@ def _status_since(
         return as_utc(moment)
     if status == "down":  # failed, but no incident yet (e.g. right after a migration)
         return as_utc(last.timestamp)
+    if status == "refusing":  # since the first refusal after the last real answer
+        answered = db.exec(
+            select(func.max(UptimeLog.timestamp)).where(
+                UptimeLog.website_id == website.id, UptimeLog.refused.is_(False)
+            )
+        ).one()
+        first_refusal = select(func.min(UptimeLog.timestamp)).where(
+            UptimeLog.website_id == website.id, UptimeLog.refused.is_(True)
+        )
+        if answered is not None:
+            first_refusal = first_refusal.where(UptimeLog.timestamp > answered)
+        return as_utc(db.exec(first_refusal).one())
     recovered = db.exec(
         select(Incident.recovered_at)
         .where(

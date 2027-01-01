@@ -192,6 +192,7 @@ class UptimeLogResponse(BaseModel):
     website_id: UUID
     timestamp: datetime
     is_up: bool
+    refused: bool = False  # answered 401, 403 or 429: neither up nor down
     status_code: Optional[int]
     response_time: Optional[float]
     error_message: Optional[str]
