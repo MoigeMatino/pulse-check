@@ -499,20 +499,56 @@ export function typicalSite(sites) {
 // --- Each site against its own usual speed (#191) -----------------------------------
 // The server decides what's unusual (app/usual_speed.py); these say it in words.
 
-/** The top of the overview graph's scale, in multiples of usual: at least 2×,
- * so a steady site sits halfway up rather than at the top. */
-export function ratioTop(sites) {
-  const top = Math.max(0, ...sites.flatMap((s) => s.series.map((p) => p.ratio ?? 0)));
-  return [2, 3, 4, 6, 10, 20].find((step) => step >= top * 1.1) ?? Math.ceil(top / 10) * 10;
+
+// --- The overview's ribbons (#208) -----------------------------------------------
+// One ribbon per site, touching, like cron-job.org's execution history. A
+// ribbon's thickness is how long the site took against its own usual, so a
+// site at its usual keeps a steady thickness and a slow one swells. Ribbons
+// are stacked calmest first, so a slow site swells on top and moves nothing.
+
+export const RIBBON_MAX = 4; // thicker than 4× usual is drawn as 4×
+const RIBBON_FAILED = 0.35; // a failed stretch: a thin coral band, not nothing
+
+const middle = (values) => {
+  const sorted = values.filter((v) => v != null).sort((a, b) => a - b);
+  return sorted.length ? sorted[Math.floor((sorted.length - 1) / 2)] : null;
+};
+
+/** The thickness of a site's ribbon in each time slice: its time against its
+ * usual (or, while it's still learning, against its own median), kept between
+ * 0.2 and RIBBON_MAX. A slice with no checks is 0; all checks failed, thin. */
+export function ribbonThickness(site) {
+  const own = middle(site.series.map((p) => p.median_ms));
+  return site.series.map((p) => {
+    if (!p.checks) return 0;
+    if (p.median_ms == null) return RIBBON_FAILED;
+    const base = p.usual_ms ?? own;
+    return Math.min(RIBBON_MAX, Math.max(0.2, p.median_ms / base));
+  });
 }
 
-/** The overview graph's scale in words (#200): "usual" where a site is at its
- * usual speed, then whole multiples above it, "2× slower" and so on. */
-export function ratioTicks(top) {
-  const middle = top <= 3 ? 2 : top / 2;
-  return [...new Set([1, middle, top])].filter((v) => v <= top)
-    .map((value) => ({ value, label: value === 1 ? "usual" : `${value}× slower` }));
+/** The ribbons, bottom to top: each site's lower and upper edge in every slice,
+ * which slices were slower than usual and which failed, and the stack's height. */
+export function ribbonStack(sites) {
+  const shown = sites.filter((s) => s.status !== "paused" && s.series.some((p) => p.median_ms != null));
+  const peak = (s) => (s.speed?.state === "unusual" ? s.speed.peak_ratio ?? 2 : 0);
+  shown.sort((a, b) => peak(a) - peak(b) || a.name.localeCompare(b.name));
+  const count = Math.max(0, ...shown.map((s) => s.series.length));
+  let floor = Array(count).fill(0);
+  const bands = shown.map((site) => {
+    const thick = ribbonThickness(site);
+    const lower = floor;
+    const upper = lower.map((v, i) => v + (thick[i] ?? 0));
+    floor = upper;
+    return {
+      site, lower, upper,
+      unusual: site.series.map((p) => Boolean(p.unusual)),
+      failed: site.series.map((p) => p.checks > 0 && p.failed === p.checks),
+    };
+  });
+  return { bands, height: Math.max(1, ...floor) };
 }
+
 
 /** 3 → "3×", 3.4 → "3.4×", 12.6 → "13×". */
 export function timesWords(ratio) {

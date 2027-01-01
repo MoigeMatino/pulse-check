@@ -27,4 +27,5 @@ learned.
 | 19 | [Certificate renewals and the runway](19-certificate-renewals.md) | done |
 | 20 | [Hover for the numbers](20-graph-hover.md) | done |
 | 21 | [Shades of up](21-shades-of-up.md) | done |
-| 22 | [The Certificates page](22-certificates-page.md) | in review |
+| 22 | [The Certificates page](22-certificates-page.md) | done |
+| 23 | [Ribbons on the overview](23-overview-ribbons.md) | in review |
