@@ -41,9 +41,12 @@ only, never into git.
    - leave `ANTHROPIC_API_KEY` empty for now (the explainer stays off);
    - email (alerts and "Forgot password?"), with Brevo's free plan: verify a sender address in
      Brevo, make an SMTP key under SMTP & API, then set `SMTP_HOST=smtp-relay.brevo.com`,
-     `SMTP_PORT=587`, `SMTP_USER` (the SMTP login Brevo shows, not your email), `SMTP_PASSWORD`
-     (the key) and `SMTP_FROM` (`PulseCheck <the verified address>`). Left empty, email alerts are
-     recorded as failed (Slack still works) and reset emails aren't sent;
+     `SMTP_PORT=2525`, `SMTP_USER` (the SMTP login Brevo shows, not your email), `SMTP_PASSWORD`
+     (the key) and `SMTP_FROM` as `PulseCheck <the verified address>`: with the angle brackets,
+     without quotes (PulseCheck won't start otherwise, and says so in the deploy log). **Port
+     2525, not 587:** Render's free web services block outgoing 25, 465 and 587, so a send on 587
+     just times out; Brevo also listens on 2525. Left empty, email alerts are recorded as failed
+     (Slack still works) and reset emails aren't sent;
    - optionally `APP_URL`, the app's public address, for links in emails. Render's own address
      is used when it's empty.
    Render generates `SECRET_KEY` itself. Wait for the first deploy to go live.
