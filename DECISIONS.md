@@ -306,3 +306,20 @@ keep the service awake.
 **Cost.** One more outside service, and one more copy of the token to rotate. If both timers fire
 close together, a site gets two checks; alerts can't repeat (each has a unique key). A paid worker
 with Celery beat would replace both (see docs/deploy.md).
+
+## 025. Personal access tokens: hashed, scoped, and unable to make more of themselves (1 January 2027)
+
+**Decision.** API keys become personal access tokens (`pc_` + 32 random bytes). The database keeps
+only a SHA-256 of each and its first 8 characters; the token is shown once. A token works wherever
+a login does, as `Authorization: Bearer`. It has a scope: `read` tokens are refused on anything
+but GET; `write` tokens can change things. Tokens expire after 90 days by default, record when
+they were last used, and can be revoked. Only a signed-in session can make or revoke tokens. The
+migration hashes existing keys and wipes their plain text.
+**Why.** Keys were stored and compared as plain text, so anyone who read the database (a backup,
+a leaked dump) could use every key. The MCP server (pulsecheck-mcp) needs per-user tokens that
+work on the whole API, and an AI assistant holding one should, by default, only be able to look.
+SHA-256 is enough because a token has 256 random bits: slow hashes like bcrypt protect guessable
+passwords. A fast hash can also be looked up by index.
+**Cost.** A lost token can't be recovered, only replaced. The old `key` column stays, empty, so
+older code can start after a rollback (decision 010); old keys stop working under that older code.
+Recording "last used" is one write per request made with a token.
