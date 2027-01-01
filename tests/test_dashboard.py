@@ -177,6 +177,7 @@ def test_sites_needing_attention_come_first(test_db, owner):
     assert result["summary"]["by_status"] == {
         "down": 1,
         "recovering": 1,
+        "refusing": 0,
         "waiting": 1,
         "up": 1,
         "paused": 1,
