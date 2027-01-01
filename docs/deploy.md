@@ -1,7 +1,7 @@
 # Deploying PulseCheck for free, and running it
 
-The live app runs on Render's free plan with Neon's free Postgres, and a GitHub Actions schedule
-starts the checks (decision 023). Everything here is free. Secrets go into Render and GitHub
+The live app runs on Render's free plan with Neon's free Postgres; cron-job.org starts the checks
+every 5 minutes, with a GitHub Actions schedule as the backup (decisions 023 and 024). Everything here is free. Secrets go into Render and GitHub
 only, never into git.
 
 ## Contents
@@ -18,9 +18,14 @@ only, never into git.
 - **Render, free web service** (`render.yaml`): the API and the dashboard, from the Dockerfile.
   Migrations run at every start (`alembic upgrade head`).
 - **Neon, free Postgres:** the data. One connection string, `DATABASE_URL`.
-- **GitHub Actions** (`.github/workflows/scheduled-checks.yml`): every 5 minutes it starts the
-  uptime checks, and once a day the certificate checks, by calling
-  `POST /api/v1/internal/run?job=checks|ssl` with the `CRON_TOKEN`.
+- **cron-job.org, free** (the main timer): every 5 minutes it calls
+  `POST /api/v1/internal/run?job=checks` with the `CRON_TOKEN`. Those calls also keep the free
+  service awake.
+- **GitHub Actions** (`.github/workflows/scheduled-checks.yml`, the backup): the certificate
+  checks once a day (`job=ssl`), uptime rounds when GitHub gets to them, and manual runs. GitHub
+  skips most runs of a 5-minute schedule, which is why it isn't the main timer.
+- Two rounds close together do no harm: a check is one more row, and each alert has a unique key,
+  so none is sent twice.
 - **No worker and no Redis:** `CELERY_EAGER=true` runs the tasks inside the web service. Rate
   limiting is off without Redis.
 
@@ -39,7 +44,14 @@ only, never into git.
    - a secret `CRON_TOKEN`, with the same token;
    - a variable `PULSECHECK_URL`, the Render address with no slash at the end, such as
      `https://pulsecheck.onrender.com`.
-   The schedule starts on its own within a few minutes.
+   The backup schedule starts on its own, when GitHub gets to it.
+5. **cron-job.org** (free account): Create cronjob.
+   - URL: the Render address followed by `/api/v1/internal/run?job=checks`;
+   - schedule: every 5 minutes;
+   - Advanced → Request method: `POST`; Headers: `Authorization` with the value
+     `Bearer ` followed by the token (one space after `Bearer`);
+   - turn on notifications for failures if you want an email when calls fail.
+   Save, then "Test run": it should answer `202` with `{"job":"checks","status":"started"}`.
 
 ## Check that it works
 
@@ -52,14 +64,16 @@ only, never into git.
 
 - **Deploys:** a merge to `main` deploys once CI passes (`autoDeployTrigger: checksPass`).
 - **Logs:** Render → pulsecheck → Logs. Each round logs `schedule_uptime_checks ... succeeded`.
-- **Schedule:** Actions → Scheduled checks shows every call and its answer.
+- **Schedule:** cron-job.org → the job's History shows every call and its answer; Actions →
+  Scheduled checks shows the backup's.
 
 ## When something is wrong
 
-- **No new checks:** look at the latest Scheduled checks run.
+- **No new checks:** look at the cron-job.org job's History, then the latest Scheduled checks run.
   - `401`: the token in GitHub and in Render differ; set both again.
   - `404`: `CRON_TOKEN` is not set in Render.
-  - A timeout: the service was waking up; the next run usually succeeds.
+  - A timeout or `502`: the service was waking up (it took 72 seconds once); the next call, five
+    minutes later, finds it awake.
   - No runs at all: `PULSECHECK_URL` is missing, or GitHub paused the schedule after 60 days
     without commits (re-enable it on the workflow's page).
 - **The app won't start:** the deploy log shows the error. A database error usually means

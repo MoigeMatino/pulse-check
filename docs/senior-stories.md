@@ -152,15 +152,28 @@ Details are in [DECISIONS.md](../DECISIONS.md) (the numbers in brackets) and in 
 
 - **Problem:** a monitor must run around the clock. Free hosts sleep when nobody is using them, and
   background workers cost money.
-- **What I did:** on the free deployment, a scheduled GitHub Actions workflow calls a protected
-  endpoint every 5 minutes, and that endpoint runs one round of checks. The call also keeps the
-  free web service awake. Celery and Redis stay for Docker and for any paid host. (#152)
-- **Trade-off:** GitHub's schedule can run late, so checks land every 5 to 15 minutes, not exactly
-  every 5. A round must finish within one web request, which works for dozens of sites, not
-  thousands. One setting switches back to Celery beat when there's budget.
-- **Proof:** the measured gap between checks, published with the live run (#153).
-- **Expect:** "Would you ship this to customers?" Not as is. It is the right cost for a portfolio,
-  and the upgrade path is one setting.
+- **What I did:** on the free deployment, an outside timer calls a token-protected endpoint every
+  5 minutes, and that endpoint starts one round of checks in the web process. The call also keeps
+  the free web service awake. Celery and Redis stay for Docker and for any paid host. (#152)
+- **What went wrong first:** the timer was a GitHub Actions schedule. GitHub's docs say schedules
+  can run late when it's busy. On the first night it ran 3 times in about 10 hours instead of
+  about 120, so the service slept, woke in 72 seconds, and one run gave up on four 502s. I found
+  it by reading the run history the next morning, before trusting any numbers from the live run.
+  cron-job.org is now the main timer, on time to the minute and free; GitHub's schedule is the
+  backup and retries long enough to survive a cold start. [024] (#168)
+- **Trade-off:** one more outside service and one more copy of the token. Two timers can fire
+  together; that's an extra check row, and alerts can't repeat (story 3). A round must finish
+  inside the web process, which suits dozens of sites, not thousands. One setting switches back
+  to Celery beat when there's budget.
+- **Proof:** the run history (3 runs in 10 hours), and the measured gap between checks, published
+  with the live run (#153).
+- **Expect:**
+  - "Why not just poll harder from GitHub?" The schedule itself was being skipped; more retries
+    inside a run can't fix runs that never start.
+  - "How would you have caught it sooner?" Alert on the gap between checks: a monitor should
+    watch itself. That's the false-alarm and latency work in #153.
+  - "Would you ship this to customers?" Not as is. It is the right cost for a portfolio, and the
+    upgrade path is one setting.
 
 ## 10. Fewer moving parts: Redis as the only queue
 

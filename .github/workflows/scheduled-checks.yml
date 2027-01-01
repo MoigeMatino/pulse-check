@@ -1,7 +1,9 @@
-# The free deployment's scheduler (decision 023): starts the uptime checks every 5 minutes and the
-# certificate checks once a day, on the live app, through POST /api/v1/internal/run.
+# The free deployment's backup scheduler (decisions 023, 024): starts the uptime checks and, once a
+# day, the certificate checks on the live app, through POST /api/v1/internal/run. The main timer is
+# cron-job.org (docs/deploy.md): GitHub skips most */5 runs when it's busy (3 in 10 hours on the
+# first night), but the daily certificate run and a manual run still come from here.
 # Does nothing until the repository variable PULSECHECK_URL and the secret CRON_TOKEN are set.
-# GitHub runs schedules late when it's busy, and pauses them after 60 days without commits.
+# GitHub pauses schedules after 60 days without commits.
 name: Scheduled checks
 
 on:
@@ -20,14 +22,15 @@ jobs:
   run:
     if: vars.PULSECHECK_URL != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - name: Start the job on the live app
         env:
           URL: ${{ vars.PULSECHECK_URL }}
           TOKEN: ${{ secrets.CRON_TOKEN }}
           JOB: ${{ github.event.schedule == '7 0 * * *' && 'ssl' || inputs.job || 'checks' }}
-        # A sleeping free service takes up to a minute to wake: wait, and retry.
+        # A sleeping free service took 72 s to wake, answering 502 meanwhile: retry for about
+        # 3 minutes before giving up.
         run: >
-          curl -fsS --max-time 90 --retry 3 --retry-delay 20 --retry-all-errors
+          curl -fsS --max-time 60 --retry 6 --retry-delay 30 --retry-all-errors
           -X POST -H "Authorization: Bearer $TOKEN" "$URL/api/v1/internal/run?job=$JOB"

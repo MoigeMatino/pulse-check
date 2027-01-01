@@ -292,3 +292,17 @@ exactly every 5; the live run (#153) measures the real gap. A round of checks ru
 process, which suits dozens of sites, not thousands. Retries of a failed check run at once instead
 of after a delay. GitHub pauses schedules after 60 days without commits. Moving to a paid worker
 means setting `CELERY_EAGER` off and running beat: no code changes.
+
+## 024. cron-job.org is the live timer; GitHub's schedule is the backup (1 January 2027)
+
+**Decision.** A free cron-job.org job calls `POST /api/v1/internal/run?job=checks` every 5 minutes
+with the token. The GitHub Actions schedule stays for the daily certificate run, manual runs and
+as a backup, and now retries for about 3 minutes so a cold start doesn't fail it.
+**Why.** The first night showed decision 023's cost was far bigger than expected: GitHub ran the
+5-minute schedule 3 times in about 10 hours, not every 5 to 15 minutes. Between runs the free
+service slept; waking took 72 seconds, and one run gave up on four `502`s. For a monitor, checks
+hours apart aren't monitoring. cron-job.org runs on time to the minute, for free, and its calls
+keep the service awake.
+**Cost.** One more outside service, and one more copy of the token to rotate. If both timers fire
+close together, a site gets two checks; alerts can't repeat (each has a unique key). A paid worker
+with Celery beat would replace both (see docs/deploy.md).

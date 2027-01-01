@@ -81,6 +81,10 @@ The access token is kept in memory only; a reload signs you in again with the re
   (Celery beat) decides when; Redis carries the jobs from the scheduler to the workers (it is the "broker").
 - **Redis.** Carries the background jobs, keeps their results, and counts requests for rate
   limiting on the public one-off SSL check.
+- **On the free live app** there is no worker and no Redis. A timer outside the app (cron-job.org,
+  every 5 minutes) calls a protected address that starts a round of checks inside the web
+  service, and the calls keep the free service awake. A GitHub Actions schedule is the backup: on
+  its own it ran far too rarely (3 times in 10 hours). See [docs/deploy.md](deploy.md).
 
 ## Explaining incidents
 
