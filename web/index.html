@@ -79,7 +79,7 @@
         <figure class="chart">
           <div class="chart-plot">
             <div class="y-labels num" id="y-labels" aria-hidden="true"></div>
-            <div class="chart-area">
+            <div class="chart-area" id="chart-area">
               <svg id="chart" viewBox="0 0 1000 220" preserveAspectRatio="none" role="img"></svg>
               <div class="chart-notes" id="chart-notes" aria-hidden="true"></div>
             </div>
@@ -157,7 +157,9 @@
           <figure class="chart">
             <div class="chart-plot">
               <div class="y-labels num" id="site-y" aria-hidden="true"></div>
-              <svg id="site-chart" viewBox="0 0 1000 220" preserveAspectRatio="none" role="img"></svg>
+              <div class="chart-area" id="site-chart-area">
+                <svg id="site-chart" viewBox="0 0 1000 220" preserveAspectRatio="none" role="img"></svg>
+              </div>
             </div>
             <div class="x-labels num" id="site-x" aria-hidden="true"></div>
             <figcaption class="legend">

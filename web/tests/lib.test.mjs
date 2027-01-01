@@ -14,6 +14,11 @@ import {
   certificateRows,
   certificatesOff,
   renewalLines,
+  bucketAt,
+  bucketWords,
+  usualHover,
+  siteHover,
+  hoverSentence,
   clock,
   ratioTop,
   timesWords,
@@ -497,4 +502,48 @@ test("renewals read newest first, including one after expiry", () => {
   assert.match(lines[0], /^Renewed .+, 2 days after it expired$/);
   assert.match(lines[1], /^Renewed .+ with 30 days left \(R3\)$/);
   assert.deepEqual(renewalLines(undefined), []);
+
+// --- hovering over a graph (#195) ---
+test("the pointer picks the nearest time slice, never past either end", () => {
+  assert.equal(bucketAt(0, 48), 0);
+  assert.equal(bucketAt(1, 48), 47);
+  assert.equal(bucketAt(0.5, 48), 24);
+  assert.equal(bucketAt(-0.2, 48), 0);
+  assert.equal(bucketAt(1.3, 48), 47);
+});
+
+test("a slice's time range, with the day for the longer views", () => {
+  const start = new Date(Date.UTC(2026, 11, 29, 14, 30)).toISOString();
+  assert.equal(bucketWords(start, 1800, "Days"), `${clock(start)}–${clock(new Date(Date.UTC(2026, 11, 29, 15)))}`);
+  assert.match(bucketWords(start, 3 * 3600, "Weeks"), /^\S+ \d+, .+–.+$|^\d+ \S+, .+–.+$/);
+});
+
+test("the overview box puts slower-than-usual sites first, in words", () => {
+  const start = new Date(Date.UTC(2026, 11, 29, 14)).toISOString();
+  const pt = (over) => ({ start, checks: 6, failed: 0, median_ms: 100, usual_ms: 100, ratio: 1, unusual: false, ...over });
+  const sites = [
+    { name: "Shop", status: "up", series: [pt({})] },
+    { name: "Docs", status: "up", series: [pt({ median_ms: 285, usual_ms: 95, ratio: 3, unusual: true })] },
+    { name: "New", status: "up", series: [pt({ median_ms: 80, usual_ms: null, ratio: null })] },
+    { name: "Down", status: "down", series: [pt({ median_ms: null, ratio: null, failed: 6 })] },
+    { name: "Old", status: "paused", series: [pt({})] },
+  ];
+  const box = usualHover(sites, 0, [{ start, failed: 6 }], 1800, "Days");
+  assert.deepEqual(box.rows.map((r) => [r.name, r.text, r.tone]), [
+    ["Docs", "285 ms · 3× usual (95 ms)", "warn"],
+    ["Shop", "100 ms · usually 100 ms", "calm"],
+    ["Down", "no answers", "down"],
+    ["New", "80 ms · still learning its usual", "calm"],
+  ]);
+  assert.equal(box.note, "6 checks failed");
+});
+
+test("a site's box gives the average, slowest and checks, or says there were none", () => {
+  const start = new Date(Date.UTC(2026, 11, 29, 14)).toISOString();
+  const box = siteHover({ start, checks: 6, failed: 1, avg_ms: 120, max_ms: 300 }, 1800, "Days");
+  assert.deepEqual(box.rows.map((r) => r.text), ["120 ms", "300 ms", "6, 1 failed"]);
+  assert.deepEqual(siteHover({ start, checks: 0, failed: 0, avg_ms: null, max_ms: null }, 1800, "Days").rows.map((r) => r.text),
+    ["none in this time"]);
+  assert.equal(hoverSentence({ title: "2 PM–2:30 PM", rows: [{ name: "Average", text: "120 ms" }], note: "1 check failed" }),
+    "2 PM–2:30 PM. Average: 120 ms. 1 check failed.");
 });
