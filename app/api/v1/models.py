@@ -236,13 +236,23 @@ class AdHocSSLLog(SQLModel, table=True):
 
 
 class APIKey(SQLModel, table=True):
+    """A personal access token (decision 025). Only its SHA-256 is stored, and
+    its first characters (prefix) so a person can tell their tokens apart; the
+    token itself is shown once, when it's made. The table still has the old
+    plain-text `key` column, emptied by the migration, so older code can still
+    start after a rollback; it isn't mapped here."""
+
     __tablename__ = "api_key"
 
     id: UUID = Field(default_factory=lambda: uuid4(), primary_key=True)
-    key: str = Field(unique=True, nullable=False)
+    key_hash: str = Field(unique=True, nullable=False)
+    prefix: str = Field(max_length=16, nullable=False)
+    name: str = Field(default="API key", max_length=100, nullable=False)
+    scope: str = Field(default="read", max_length=10, nullable=False)  # read or write
     owner: Optional[UUID] = Field(default=None, foreign_key="user.id", nullable=True)
     is_active: bool = Field(default=True, nullable=False)
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc), nullable=False
     )
     expires_at: Optional[datetime] = Field(default=None, nullable=True)
+    last_used_at: Optional[datetime] = Field(default=None, nullable=True)

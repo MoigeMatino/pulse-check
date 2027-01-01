@@ -1,12 +1,18 @@
 from datetime import datetime, timedelta, timezone
-from uuid import uuid4
+from uuid import UUID
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlmodel import Session, select
 
 from app.api.v1.models import APIKey, User
-from app.api.v1.schemas import APIKeyResponse, UserCreate, UserRead
+from app.api.v1.schemas import (
+    APIKeyCreate,
+    APIKeyRead,
+    APIKeyResponse,
+    UserCreate,
+    UserRead,
+)
 from app.auth import (
     ACCESS_TOKEN_EXPIRE_MINUTES,
     REFRESH_TOKEN_EXPIRE_DAYS,
@@ -14,6 +20,8 @@ from app.auth import (
     create_refresh_token,
     get_current_user,
     get_password_hash,
+    hash_refresh_token,
+    new_access_token,
     revoke_refresh_token,
     verify_password,
     verify_refresh_token,
@@ -110,24 +118,68 @@ def refresh_token(
     return {"access_token": access_token, "token_type": "bearer"}
 
 
-@router.post("/api-keys", response_model=APIKeyResponse)
-async def generate_api_key(
-    user: User = Depends(get_current_user), db: Session = Depends(get_db)
+def signed_in_user(request: Request, user: User = Depends(get_current_user)) -> User:
+    """Only a person who signed in may make or revoke tokens: a token that
+    leaked can't make more of itself, or revoke the owner's other tokens."""
+    if request.state.by_token:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Sign in to make or revoke tokens; a token can't.",
+        )
+    return user
+
+
+@router.post(
+    "/api-keys", response_model=APIKeyResponse, status_code=status.HTTP_201_CREATED
+)
+def create_api_key(
+    body: APIKeyCreate = APIKeyCreate(),
+    user: User = Depends(signed_in_user),
+    db: Session = Depends(get_db),
 ) -> APIKeyResponse:
     """
-    Generate a new API key for the authenticated user
+    Make a personal access token. The token is in this answer only: it is
+    stored as a hash, so it can't be shown again.
     """
-    # ? Maybe think of hashing this api key in future
-    api_key = str(uuid4())  # Generate unique key
-    expires_at = datetime.now(timezone.utc) + timedelta(days=365)  # 1-year expiration
+    raw = new_access_token()
+    now = datetime.now(timezone.utc)
     key = APIKey(
-        key=api_key,
+        key_hash=hash_refresh_token(raw),
+        prefix=raw[:8],
+        name=body.name,
+        scope=body.scope,
         owner=user.id,
-        is_active=True,
-        created_at=datetime.now(timezone.utc),
-        expires_at=expires_at,
+        created_at=now,
+        expires_at=now + timedelta(days=body.expires_in_days)
+        if body.expires_in_days
+        else None,
     )
     db.add(key)
     db.commit()
     db.refresh(key)
-    return key
+    return APIKeyResponse(**APIKeyRead.model_validate(key).model_dump(), key=raw)
+
+
+@router.get("/api-keys", response_model=list[APIKeyRead])
+def list_api_keys(
+    user: User = Depends(get_current_user), db: Session = Depends(get_db)
+) -> list[APIKey]:
+    """Your tokens, newest first: names and first characters, never the token."""
+    return db.exec(
+        select(APIKey).where(APIKey.owner == user.id).order_by(APIKey.created_at.desc())
+    ).all()
+
+
+@router.delete("/api-keys/{key_id}", status_code=status.HTTP_204_NO_CONTENT)
+def revoke_api_key(
+    key_id: UUID, user: User = Depends(signed_in_user), db: Session = Depends(get_db)
+) -> None:
+    """Revoke one of your tokens. It stops working at once."""
+    key = db.get(APIKey, key_id)
+    if key is None or key.owner != user.id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="No such token"
+        )
+    key.is_active = False
+    db.add(key)
+    db.commit()
