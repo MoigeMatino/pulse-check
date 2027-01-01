@@ -359,3 +359,21 @@ clients: Wikipedia answered 403 to it and 200 to a named client, from the same c
 and a link also let a site's owner see what the requests are and allow them.
 **Cost.** Sites that block monitors by name can now do so. And it doesn't help where the block is
 about the address: Reddit refuses Render's addresses whatever the client says (#176).
+
+## 028. A site that refuses checks is neither up nor down (1 January 2027)
+
+**Decision.** 401, 403 and 429 are recorded as *refused* (`refused` true, `is_up` false). A
+refusal opens, closes and extends no incident and sends no alert; it's left out of uptime, the
+recent-checks dots and the failed-checks list. The dashboard has a `refusing` status, shown under
+"For your information" and not counted as up; the site's page says what it means and what its
+owner can allow.
+**Why.** Live, reddit.com answered every check from Render with 403 for 12 hours, and PulseCheck
+called it down and alerted. It was up: it refuses cloud providers' addresses. False alarms are
+how a monitor gets muted, and counting a refusal as "up" would be a guess the other way. 401 and
+403 mean the server chose not to serve the check; 429 means it's rate-limiting. 404 and 410 mean
+the page is wrong and 5xx the server is failing: those stay down. Recording refusals as not-up
+plus a flag keeps every existing reader of `is_up` safe by default: each one that should skip
+refusals says so.
+**Cost.** A site that really fails with a 403 (a broken login wall, say) shows as refusing, not
+down, and alerts nobody; the amber status and the site's note keep it visible. And a site that's
+refused for weeks has no uptime for that time, which is honest but can look empty.
