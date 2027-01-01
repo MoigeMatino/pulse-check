@@ -29,6 +29,11 @@ Details are in [DECISIONS.md](../DECISIONS.md) (the numbers in brackets) and in 
 13. [A demo that runs the real code](#13-a-demo-that-runs-the-real-code)
 14. [Working with an AI coding agent, with guardrails](#14-working-with-an-ai-coding-agent-with-guardrails)
 15. [Tokens an AI assistant can hold safely](#15-tokens-an-ai-assistant-can-hold-safely)
+16. [Forgot password, without telling anyone who has an account](#16-forgot-password-without-telling-anyone-who-has-an-account)
+17. [What going live found that no test could](#17-what-going-live-found-that-no-test-could)
+18. [A fix that passed its tests and failed for the user, twice](#18-a-fix-that-passed-its-tests-and-failed-for-the-user-twice)
+19. [Making the safe choice the easy one: the token page](#19-making-the-safe-choice-the-easy-one-the-token-page)
+20. [Is a 403 down? Reading what a site is really saying](#20-is-a-403-down-reading-what-a-site-is-really-saying)
 
 ## 1. A monitor that can't be turned against us (SSRF)
 
@@ -246,3 +251,131 @@ Details are in [DECISIONS.md](../DECISIONS.md) (the numbers in brackets) and in 
     guess. A token has 256 random bits, so a fast hash is safe, and it can be looked up by index.
   - "Why not OAuth?" It's the next step, for claude.ai's connectors. Tokens come first: simpler,
     and they're what Claude Code and scripts use.
+
+## 16. Forgot password, without telling anyone who has an account
+
+- **Problem:** there was no way back into a forgotten account. I found out by being locked out of
+  my own. A careless reset flow is a classic source of security bugs: it can reveal which emails
+  have accounts, or email a real user a link that points at an attacker.
+- **What I did:** `POST /auth/password-reset` always answers 202 with the same words, and all the
+  work (the lookup, the limit, the email) runs after the answer, so timing doesn't leak either.
+  The link holds 32 random bytes, stored only as a SHA-256, single use, 30 minutes, and sits after
+  `#` so it never reaches server logs. The link's address comes from configuration (`APP_URL`, or
+  Render's own `RENDER_EXTERNAL_URL`), never from the request's Host header. At most 3 emails per
+  account per hour, counted in Postgres because Redis limiting is off on the free host. Using a
+  link ends every session and cancels the account's other links. [026] (#178)
+- **Trade-off:** someone who mistypes their email just gets no email; the page can't say "no such
+  account" without undoing the point. The per-account limit doesn't stop one caller trying many
+  addresses; that needs per-IP limits, which wait for Redis.
+- **Proof:** 19 tests, one per rule, including a forged Host header that must not appear in the
+  email. I broke two rules on purpose (single use, the hourly limit) to check the tests fail; they
+  did. The migration ran up, down and up on Postgres 17.
+- **Expect:**
+  - "Why not build the link from the request?" The Host header is chosen by the caller. A forged
+    one makes the server email a real user a link to the attacker's site, and the token arrives
+    there when they click (host header injection).
+  - "Why SHA-256 for the reset token but bcrypt for passwords?" The token is 256 random bits, so it
+    can't be guessed; bcrypt's slowness protects guessable passwords.
+  - "Why after the `#`?" Browsers don't send the fragment to servers, so the token stays out of
+    access logs and Referer headers. The page also removes it from the address bar and history.
+
+## 17. What going live found that no test could
+
+- **Problem:** the reset flow passed every test, then no email arrived, and Brevo (the email
+  provider) showed nothing at all.
+- **What I did:** worked through it from the logs, one layer at a time.
+  1. Render's free web services block outgoing ports 25, 465 and 587 (since September 2025), so
+     every send timed out before reaching Brevo. Brevo also listens on 2525, which works.
+  2. Brevo then answered `451 Invalid from`: the sender was written without angle brackets. I made
+     PulseCheck check `SMTP_FROM` when it starts, with the expected format in the error, so the next
+     person gets a clear message instead of a mail server's riddle. (#183)
+  3. Reading the logs showed something worse: the database engine printed every SQL statement
+     with its values, so the live logs held emails, user ids, token hashes and, on a password
+     change, the bcrypt hash. I turned it off (`SQL_ECHO=true` brings it back locally) and made
+     each reset email log one line: accepted, or the mail server's code and reason, never the
+     address or the link. (#181)
+- **Trade-off:** a malformed sender now stops a deploy. That's deliberate: Render keeps the last
+  good version running, and a loud failure at deploy time beats silent failures at send time.
+- **Proof:** each finding became a test (the log lines, the sender formats, SQL logging off by
+  default), and the deploy guide now says port 2525 and why. The guide I'd written said 587, which
+  was wrong for this host.
+- **Expect:**
+  - "Why not switch to the provider's HTTP API?" It's the fallback if 2525 is ever blocked too.
+    Changing one setting fixed it today; a code change wasn't needed.
+  - "How did the SQL logging get there?" `echo=True` is a common development default that never
+    got switched off. Nobody notices it until they read production logs with a privacy eye.
+  - "What would you do about the logs already written?" They age out on Render's retention. If
+    they'd been shipped anywhere else, I'd purge them there.
+
+## 18. A fix that passed its tests and failed for the user, twice
+
+- **Problem:** locked out, I needed a way to set a password directly in the database. The first
+  command I wrote passed its tests and crashed in my own terminal.
+- **What I did:** a script that asks for the database address, the email and the new password
+  (hidden, twice), applies the sign-up password rule, and ends the account's sessions, printing
+  nothing secret. (#174)
+  1. It crashed because importing the app needs a database address at import time, and my tests
+     had always set one beforehand, so they never ran it the way a person would.
+  2. My fix set placeholders for the whole process, which leaked into the rest of the test run;
+     CI caught it in a test about database URLs. I'd only run the script's own tests, not the full
+     suite.
+
+  The final version supplies missing settings only while the app loads, then restores the
+  environment exactly, with a test that proves it.
+- **Trade-off:** none worth defending; this story is about process. Two rules came out of it: run
+  the full suite, not the nearby tests, and test a command from a clean environment, exactly as the
+  user will run it.
+- **Proof:** a smoke test with an empty environment (`env -i`), the address typed at the prompt,
+  sets the password. It's in the build log (15).
+- **Expect:**
+  - "What would you do differently?" Write the clean-environment run first, before the unit tests.
+  - "Why tell this story?" Because the fix was small and the lesson wasn't: tests only prove what
+    they set up.
+
+## 19. Making the safe choice the easy one: the token page
+
+- **Problem:** tokens existed, but making one took curl commands. Connecting the MCP server took me
+  most of an afternoon, and left a stray token behind from a failed attempt.
+- **What I did:** an Access tokens page. Read only is the default, described in the terms people
+  need ("enough for asking Claude what's down"). A new token is shown once with a Copy button, and
+  under it the exact `claude mcp add` command with the token and the app's address filled in. The
+  list shows when each token was last used, so "never used" points straight at leftovers; revoking
+  asks first. (#185)
+- **Trade-off:** no server changes at all; the page only uses the routes from [025]. The command
+  assumes the MCP server is cloned locally until it's published as a package.
+- **Proof:** the first screenshot of the real list showed my two "Claude Code" tokens, one never
+  used: exactly the leftover the page is meant to expose. Screenshots at desktop and phone width
+  caught four layout problems before review.
+- **Expect:**
+  - "Why default to read-only?" An assistant holding a token acts as you. Most uses only look, so
+    the default should be the one that can't do damage.
+  - "Why put the command on the page?" The hard part wasn't the token, it was the command around
+    it. Filling it in removes the step where people go wrong.
+
+## 20. Is a 403 down? Reading what a site is really saying
+
+- **Problem:** PulseCheck showed reddit.com down for 12 hours and would have alerted on it. Any
+  status of 400 or more counted as down, so a site refusing the check looked like an outage. In a
+  monitor, false alarms are the fastest way to get alerts muted.
+- **What I did:** found two different causes by changing one thing at a time.
+  - Reddit answered 200 from a home connection to the same request PulseCheck sends, and 403 to
+    every check from Render. So it refuses cloud providers' addresses, whatever the client says.
+  - Wikipedia answered 403 to httpx's default name (`python-httpx/...`) and 200 to a named client,
+    from the same connection. So it refuses anonymous clients.
+
+  For Wikipedia, every check now says who it is: `PulseCheck/1.0 (uptime monitor; +repo link)`,
+  on redirects too. [027] (#177) For Reddit, no header helps. The next step (#176) is a separate
+  state, "refusing checks", for 401, 403 and 429: shown on the dashboard, but no incident, no
+  alert, and no hit to uptime.
+- **Trade-off:** naming the client lets sites block monitors by name. And a refusing state means
+  a real auth-walled outage could be under-reported, which is why it stays visible on the
+  dashboard rather than being hidden.
+- **Proof:** the header test passes with the change and fails without it. The live finding came
+  from the MCP server: Claude kept its guess ("it's probably blocking automated checks") apart
+  from PulseCheck's facts, which is the behaviour decision 004 in pulsecheck-mcp was written for.
+- **Expect:**
+  - "Why not just spoof a browser User-Agent?" It's dishonest, it breaks sites' terms, and it
+    wouldn't fix Reddit, where the address is the problem.
+  - "Why those three codes?" 401 and 403 mean the server answered and chose not to serve the
+    check; 429 means it's rate-limiting. Other 4xx (404, 410) mean the page itself is wrong, and
+    all 5xx mean the server is failing: those stay down.
