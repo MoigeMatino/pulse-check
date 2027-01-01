@@ -8,7 +8,10 @@ import {
   parseRoute, parseTime, recentWords, sparkline, speedChanges, speedSummary, statusPill, todayEvents, typicalSite, when,
   resetTokenFrom,
 } from "./lib.js";
-import { renderAlerts, renderIncidents, renderSite, setupAlerts, setupExplain, setupSite } from "./pages.js";
+import {
+  clearNewToken, renderAlerts, renderIncidents, renderSite, renderTokens, setupAlerts, setupExplain, setupSite,
+  setupTokens,
+} from "./pages.js";
 import { $, avatar, drawChart, RANGE, RANGE_WORDS, TONE } from "./ui.js";
 
 const SPAN_MS = { Days: 864e5, Weeks: 7 * 864e5, Months: 30 * 864e5 };
@@ -126,6 +129,7 @@ async function load({ refreshing = false } = {}) {
   }
   if (route.page !== "overview") {
     if (route.page === "alerts" && !refreshing) state.prefs = await data.preferences();
+    if (route.page === "tokens" && !refreshing) state.tokens = await data.tokens();
     state.loaded = { main, incidents, me, now };
     return render(refreshing);
   }
@@ -159,9 +163,15 @@ function render(refreshing = false) {
     renderIncidents({ loaded: state.loaded, filter: state.incidentFilter });
   } else if (page === "alerts" && !refreshing) {
     renderAlerts({ loaded: state.loaded, prefs: state.prefs });
+  } else if (page === "tokens" && !refreshing) {
+    renderTokens({ tokens: state.tokens, now: new Date() });
   }
+  if (page !== "tokens") clearNewToken();
   const site = page === "site" && main.sites.find((s) => s.id === state.route.id);
-  document.title = { overview: "PulseCheck", incidents: "Incidents · PulseCheck", alerts: "Alerts · PulseCheck" }[page]
+  document.title = {
+    overview: "PulseCheck", incidents: "Incidents · PulseCheck", alerts: "Alerts · PulseCheck",
+    tokens: "Access tokens · PulseCheck",
+  }[page]
     ?? (site ? `${site.name} · PulseCheck` : "PulseCheck");
   $("refreshed").textContent = data.isDemo ? "" : `Updated ${clock(now)} · refreshes every minute`;
 }
@@ -361,6 +371,12 @@ setupSite({
   navigate: (hash) => (location.hash = hash),
 });
 setupExplain({ reload: () => load() });
+setupTokens({
+  reload: async () => {
+    state.tokens = await data.tokens();
+    renderTokens({ tokens: state.tokens, now: new Date() });
+  },
+});
 setupAlerts({
   reloadPrefs: async () => {
     state.prefs = await data.preferences();

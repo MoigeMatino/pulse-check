@@ -20,4 +20,5 @@ learned.
 | 12 | [The overview, answered in words](12-overview-in-words.md) | merged (#148) |
 | 13 | [Presenting it: logo, live app, real numbers](13-presenting-it.md) | in progress |
 | 14 | [Personal access tokens, for the MCP server](14-access-tokens.md) | done |
-| 15 | [Forgot password, and a calmer sign-in card](15-forgot-password.md) | in review |
+| 15 | [Forgot password, and a calmer sign-in card](15-forgot-password.md) | done |
+| 16 | [The access tokens page](16-token-page.md) | in review |

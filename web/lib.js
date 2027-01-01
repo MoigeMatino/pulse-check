@@ -354,6 +354,7 @@ export function parseRoute(hash) {
   if (parts[0] === "sites" && parts[1]) return { page: "site", id: decodeURIComponent(parts[1]) };
   if (parts[0] === "incidents") return { page: "incidents" };
   if (parts[0] === "alerts") return { page: "alerts" };
+  if (parts[0] === "tokens") return { page: "tokens" };
   return { page: "overview" };
 }
 
@@ -457,4 +458,47 @@ export function explanationView(explanation, enabled) {
 export function resetTokenFrom(hash) {
   const match = /^#reset=([A-Za-z0-9_-]{20,200})$/.exec(String(hash ?? ""));
   return match ? match[1] : null;
+}
+
+export const SCOPE_WORDS = { read: "Read only", write: "Read and write" };
+
+/** A rough span for lists: "just now", "12 min", "5 h", "1 day", "89 days". */
+export function roughly(ms) {
+  const minutes = Math.floor(Math.max(0, ms) / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)} h`;
+  const days = Math.floor(minutes / 1440);
+  return days === 1 ? "1 day" : `${days} days`;
+}
+
+/** Working tokens first, newest first within each; revoked ones aren't listed. */
+export function visibleTokens(tokens, now) {
+  const expired = (t) => t.expires_at && parseTime(t.expires_at) <= now;
+  return tokens.filter((t) => t.is_active).sort((a, b) => expired(a) - expired(b));
+}
+
+/** One token in words: "Read only · pc_ab12… · made 1 Jan · last used 2 h ago · expires in 89 d". */
+export function tokenLine(token, now) {
+  const parts = [SCOPE_WORDS[token.scope] ?? token.scope, `${token.prefix}…`];
+  parts.push(`made ${parseTime(token.created_at).toLocaleDateString([], { day: "numeric", month: "short" })}`);
+  if (!token.last_used_at) parts.push("never used");
+  else {
+    const since = roughly(now - parseTime(token.last_used_at));
+    parts.push(since === "just now" ? "used just now" : `last used ${since} ago`);
+  }
+  if (!token.expires_at) parts.push("never expires");
+  else if (parseTime(token.expires_at) <= now) parts.push("expired");
+  else parts.push(`expires in ${roughly(parseTime(token.expires_at) - now)}`);
+  return parts.join(" · ");
+}
+
+/** The command that adds the PulseCheck MCP server to Claude Code with this token. */
+export function mcpCommand(token, appUrl) {
+  return [
+    "claude mcp add pulsecheck --scope user",
+    `  --env PULSECHECK_TOKEN=${token}`,
+    `  --env PULSECHECK_URL=${appUrl}`,
+    "  -- uv run --directory /path/to/pulsecheck-mcp pulsecheck-mcp",
+  ].join(" \\\n");
 }

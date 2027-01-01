@@ -55,6 +55,7 @@
     <nav class="sidenav" aria-label="Main">
       <a href="#/" data-nav="overview" aria-label="Overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"/></svg></a>
       <a href="#/incidents" data-nav="incidents" aria-label="Incidents"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span class="badge" id="nav-badge" hidden></span></a>
+      <a href="#/tokens" data-nav="tokens" aria-label="Access tokens"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/></svg></a>
       <a href="#/alerts" data-nav="alerts" aria-label="Alert settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></a>
     </nav>
 
@@ -205,6 +206,51 @@
         <p class="saved" id="prefs-saved" role="status"></p>
         <div><button type="submit" class="primary">Save</button></div>
       </form>
+    </main>
+
+    <!-- Access tokens -->
+    <main class="page narrow" data-page="tokens" hidden>
+      <h1>Access tokens</h1>
+      <p class="muted intro">A token lets a script or an AI assistant, such as Claude with the PulseCheck MCP server, use PulseCheck as you. A read-only token can look but change nothing. Each token is shown once, and you can revoke one at any time.</p>
+
+      <section class="token-new" id="token-new" hidden aria-labelledby="token-new-title">
+        <h2 id="token-new-title">Your new token</h2>
+        <p class="muted small">Copy it now. PulseCheck keeps only a fingerprint of it, so it can't show it again.</p>
+        <div class="secret"><code id="token-value"></code><button type="button" class="ghost" id="token-copy">Copy</button></div>
+        <details>
+          <summary>Add it to Claude Code</summary>
+          <p class="muted small">With <a href="https://github.com/MoigeMatino/pulsecheck-mcp">pulsecheck-mcp</a> cloned, run this with its folder in place of <code>/path/to/pulsecheck-mcp</code>, then start a new session and ask "Is anything down?"</p>
+          <pre class="command"><code id="token-command"></code></pre>
+          <button type="button" class="ghost" id="command-copy">Copy command</button>
+        </details>
+        <button type="button" class="link" id="token-done">Done, I've saved it</button>
+      </section>
+
+      <form id="token-form" novalidate>
+        <fieldset>
+          <legend>Make a token</legend>
+          <label>Name <input name="name" maxlength="100" placeholder="Claude Code on my laptop" autocomplete="off" required></label>
+          <div class="choices" role="radiogroup" aria-label="Access">
+            <label class="check"><input type="radio" name="scope" value="read" checked> <span>Read only <span class="muted small">Sites, incidents and checks. Enough for asking Claude what's down.</span></span></label>
+            <label class="check"><input type="radio" name="scope" value="write"> <span>Read and write <span class="muted small">Can also add, change and pause sites.</span></span></label>
+          </div>
+          <label>Expires after
+            <select name="expires">
+              <option value="30">30 days</option>
+              <option value="90" selected>90 days</option>
+              <option value="365">1 year</option>
+            </select>
+          </label>
+        </fieldset>
+        <p class="form-error" id="token-error" role="alert"></p>
+        <p class="muted small" id="token-demo" hidden>This is a demo with recorded data: making and revoking tokens is off.</p>
+        <div><button type="submit" class="primary">Make token</button></div>
+      </form>
+
+      <h2>Your tokens</h2>
+      <p class="saved" id="token-saved" role="status"></p>
+      <ul class="token-list" id="token-list"></ul>
+      <p class="muted" id="token-empty" hidden>No tokens yet.</p>
     </main>
   </div>
   <p class="refreshed muted small" id="refreshed" aria-live="polite"></p>

@@ -25,6 +25,11 @@ import {
   todayEvents,
   when,
   resetTokenFrom,
+  mcpCommand,
+  roughly,
+  parseRoute as route,
+  tokenLine,
+  visibleTokens,
 } from "../lib.js";
 
 const NOW = new Date(2026, 11, 29, 14, 13); // local time, like a browser
@@ -319,4 +324,51 @@ test("resetTokenFrom reads only a well-formed reset link", () => {
   assert.equal(resetTokenFrom(`#/sites/1`), null);
   assert.equal(resetTokenFrom(""), null);
   assert.equal(resetTokenFrom(undefined), null);
+});
+
+const TOKEN_NOW = new Date("2027-01-01T12:00:00Z");
+const token = (over = {}) => ({
+  id: "1", name: "Laptop", prefix: "pc_ab12c", scope: "read", is_active: true,
+  created_at: "2026-12-30T09:00:00Z", expires_at: "2027-03-31T12:00:00Z", last_used_at: null, ...over,
+});
+
+test("the tokens page has its own route", () => {
+  assert.deepEqual(route("#/tokens"), { page: "tokens" });
+});
+
+test("a token in words: access, first characters, use and expiry", () => {
+  const line = tokenLine(token(), TOKEN_NOW);
+  assert.match(line, /^Read only · pc_ab12c… · made (\d+ Dec|Dec \d+) · never used · expires in 89 days$/);
+  const used = tokenLine(token({ scope: "write", last_used_at: "2027-01-01T10:00:00Z" }), TOKEN_NOW);
+  assert.match(used, /^Read and write · .* · last used 2 h ago · /);
+  assert.match(tokenLine(token({ expires_at: "2026-12-31T00:00:00Z" }), TOKEN_NOW), / · expired$/);
+  assert.match(tokenLine(token({ expires_at: null }), TOKEN_NOW), / · never expires$/);
+});
+
+test("revoked tokens aren't listed, and expired ones come after working ones", () => {
+  const list = visibleTokens(
+    [
+      token({ id: "old", expires_at: "2026-12-31T00:00:00Z" }),
+      token({ id: "gone", is_active: false }),
+      token({ id: "ok" }),
+    ],
+    TOKEN_NOW,
+  );
+  assert.deepEqual(list.map((t) => t.id), ["ok", "old"]);
+});
+
+test("the Claude Code command carries the token and this PulseCheck's address", () => {
+  const command = mcpCommand("pc_secret", "https://pulse.example");
+  assert.match(command, /^claude mcp add pulsecheck --scope user \\\n/);
+  assert.match(command, /--env PULSECHECK_TOKEN=pc_secret \\\n/);
+  assert.match(command, /--env PULSECHECK_URL=https:\/\/pulse\.example \\\n/);
+  assert.match(command, /uv run --directory \/path\/to\/pulsecheck-mcp pulsecheck-mcp$/);
+});
+
+test("list times are rough: minutes, hours, then days", () => {
+  assert.equal(roughly(20_000), "just now");
+  assert.equal(roughly(12 * 60_000), "12 min");
+  assert.equal(roughly(118 * 60_000), "1 h");
+  assert.equal(roughly(25 * 3600_000), "1 day");
+  assert.equal(roughly((89 * 24 + 21) * 3600_000), "89 days");
 });

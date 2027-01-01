@@ -88,6 +88,25 @@ export async function resetPassword(token, password) {
   await postJson("/auth/password-reset/confirm", { token, password }, "Couldn't change the password.");
 }
 
+export async function tokens() {
+  if (isDemo) return [];
+  return call("/auth/api-keys");
+}
+
+export async function makeToken(body) {
+  if (isDemo) throw new Error(DEMO_OFF);
+  return call("/auth/api-keys", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export async function revokeToken(id) {
+  if (isDemo) throw new Error(DEMO_OFF);
+  return call(`/auth/api-keys/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
 export async function signOut() {
   if (!isDemo) await call("/auth/logout", { method: "POST" }, false).catch(() => {});
   accessToken = null;
