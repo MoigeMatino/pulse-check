@@ -88,6 +88,14 @@ def schedule_uptime_checks(self):
         raise self.retry(exc=e, countdown=delay)
 
 
+# Who is asking, as every check says it. Some sites refuse clients that don't
+# say (Wikipedia answers 403 to httpx's default, "python-httpx/..."); a name and
+# a link also let a site's owner see what the requests are and allow them.
+USER_AGENT = (
+    "PulseCheck/1.0 (uptime monitor; +https://github.com/MoigeMatino/pulse-check)"
+)
+
+
 def refuse_private_host(request: httpx.Request) -> None:
     public_addresses(request.url.host)
 
@@ -98,6 +106,7 @@ def check_http(url: str) -> dict:
     with httpx.Client(
         timeout=CHECK_TIMEOUT_SECONDS,
         follow_redirects=True,
+        headers={"User-Agent": USER_AGENT},  # on redirects too
         # Runs before every request, redirects included: a public site must
         # not be able to redirect the check into a private network.
         event_hooks={"request": [refuse_private_host]},
