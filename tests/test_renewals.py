@@ -1,6 +1,6 @@
 """Has a certificate's automatic renewal stopped? (#192)"""
 
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from uuid import uuid4
 
 import pytest
@@ -8,7 +8,7 @@ from sqlmodel import Session
 
 from app.api.v1.models import Incident, SSLLog, User, Website
 from app.dashboard import build
-from app.renewals import SHOWN_RENEWALS, renewals, timeline, watch
+from app.renewals import SHOWN_RENEWALS, lifetime_limit, renewals, timeline, watch
 
 NOW = datetime(2027, 1, 1, 12, 0, tzinfo=timezone.utc)
 DAY = timedelta(days=1)
@@ -199,3 +199,125 @@ def test_the_dashboard_sends_the_timeline(test_db, site):
 
 def test_the_dashboard_timeline_is_empty_before_any_certificate_check(test_db, site):
     assert renewal_of(test_db, site)["certificates"] == []
+
+
+# --- the facts for the Certificates page (#206) --------------------------------------
+
+
+def details_of(test_db, site):
+    return renewal_of(test_db, site)["details"]
+
+
+def test_lifetime_limits_follow_the_ballot_dates():
+    assert lifetime_limit(date(2026, 3, 14)) == (398, None)
+    assert lifetime_limit(date(2026, 3, 15)) == (200, date(2026, 3, 15))
+    assert lifetime_limit(date(2027, 3, 14)) == (200, date(2026, 3, 15))
+    assert lifetime_limit(date(2027, 3, 15)) == (100, date(2027, 3, 15))
+    assert lifetime_limit(date(2029, 3, 15)) == (47, date(2029, 3, 15))
+
+
+def test_regular_renewals_give_the_lifetime_the_range_and_the_next_renewal(
+    test_db, site
+):
+    expiry = cert_history(test_db, site, NOW - 200 * DAY, [30, 29, 31])
+    facts = details_of(test_db, site)
+    assert facts["lifetime_days"] == 90  # from a renewal: seen the day it was issued
+    assert facts["renewals_this_year"] == 3
+    assert facts["renewed_days_left"] == [29, 31]
+    assert facts["next_renewal_at"].replace(tzinfo=timezone.utc) == expiry - 30 * DAY
+    assert facts["issuer"] == "R3"
+    # 90 days is within every limit until 2029: no heads-up.
+    assert facts["shorter_limit"] is None
+
+
+def test_a_long_certificate_gets_a_heads_up_about_the_next_limit(test_db, site):
+    # Two 199-day certificates: the second expires on 29 April 2027, so the
+    # next one is due about 30 March, after the 100-day limit starts.
+    cert_history(test_db, site, NOW - 250 * DAY, [30], lifetime=199)
+    facts = details_of(test_db, site)
+    assert facts["lifetime_days"] == 199
+    assert facts["shorter_limit"] == {"days": 100, "since": date(2027, 3, 15)}
+    # Earlier in its life the next one would fall before the change: no heads-up.
+    assert lifetime_limit(date(2027, 2, 8)) == (200, date(2026, 3, 15))
+
+
+def test_the_issue_date_gives_the_lifetime_when_the_check_kept_it(test_db, site):
+    # One certificate, seen mid-life: only its issue date says how long it lasts.
+    expiry = NOW + 60 * DAY
+    test_db.add(
+        SSLLog(
+            website_id=site.id,
+            timestamp=(NOW - DAY).replace(tzinfo=None),
+            valid_until=expiry.replace(tzinfo=None),
+            valid_from=(expiry - 90 * DAY).replace(tzinfo=None),
+            issuer="E5",
+            issuer_org="Let's Encrypt",
+            key="ECDSA P-256",
+            names="shop.example, www.shop.example",
+            tls_version="TLSv1.3",
+            is_valid=True,
+        )
+    )
+    site.ssl_expiry_date = expiry
+    test_db.add(site)
+    test_db.commit()
+    facts = details_of(test_db, site)
+    assert facts["lifetime_days"] == 90
+    assert (facts["issuer_org"], facts["key"], facts["tls_version"]) == (
+        "Let's Encrypt",
+        "ECDSA P-256",
+        "TLSv1.3",
+    )
+    assert facts["names"] == ["shop.example", "www.shop.example"]
+    assert facts["next_renewal_at"] is None  # still learning when it renews
+
+
+def test_the_details_come_from_the_latest_valid_check(test_db, site):
+    older = dict(
+        website_id=site.id, valid_until=NOW.replace(tzinfo=None), is_valid=True
+    )
+    test_db.add(
+        SSLLog(timestamp=(NOW - 3 * DAY).replace(tzinfo=None), key="RSA 2048", **older)
+    )
+    test_db.add(
+        SSLLog(
+            timestamp=(NOW - 2 * DAY).replace(tzinfo=None), key="ECDSA P-256", **older
+        )
+    )
+    # A failed check later on knows nothing about the certificate.
+    test_db.add(
+        SSLLog(
+            website_id=site.id,
+            timestamp=(NOW - DAY).replace(tzinfo=None),
+            is_valid=False,
+        )
+    )
+    test_db.commit()
+    assert details_of(test_db, site)["key"] == "ECDSA P-256"
+
+
+def test_time_without_a_valid_certificate_counts_the_last_year_only(test_db, site):
+    def incident(start_days_ago, hours, **ended):
+        start = NOW - start_days_ago * DAY
+        test_db.add(
+            Incident(
+                website_id=site.id,
+                kind="ssl",
+                started_at=start,
+                last_failed_at=start,
+                recovered_at=start + hours * timedelta(hours=1) if hours else None,
+                resolved_at=start + hours * timedelta(hours=1) if hours else None,
+            )
+        )
+
+    incident(500, 5)  # over a year ago: left out
+    incident(365 + 1, 48)  # began before the year, ended inside it: 24 hours count
+    incident(100, 3)
+    incident(1, 0)  # still open: until now
+    test_db.add(
+        Incident(website_id=site.id, kind="down", started_at=NOW, last_failed_at=NOW)
+    )
+    test_db.commit()
+    facts = details_of(test_db, site)
+    assert facts["invalid_times"] == 3
+    assert facts["invalid_seconds"] == (24 + 3 + 24) * 3600

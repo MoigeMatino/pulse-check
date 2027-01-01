@@ -1,12 +1,14 @@
 import logging
 import socket
 import ssl
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Optional
 from urllib.parse import urlparse
 from uuid import UUID
 
 from cryptography import x509
+from cryptography.hazmat.primitives.asymmetric import ec, ed448, ed25519, rsa
 from sqlmodel import select
 
 from app.alerts import alerts_for_incident, expiry_reminders
@@ -28,8 +30,64 @@ SSL_TIMEOUT_SECONDS = 10
 DEFAULT_WARNING_DAYS = 30
 
 
-def read_certificate(url: str) -> tuple[datetime, str]:
-    """Open a TLS connection to the URL's host and return (expiry, issuer).
+# How many of a certificate's names to keep. A few certificates cover hundreds.
+MAX_NAMES = 20
+
+
+@dataclass
+class Certificate:
+    """What a check learns about a site's certificate and its connection."""
+
+    expiry: datetime
+    issuer: str  # the issuing certificate's name, such as "R3"
+    issued: Optional[datetime] = None  # its start of validity (#206)
+    issuer_org: Optional[str] = None  # the organisation, such as "Let's Encrypt"
+    key: Optional[str] = None  # "ECDSA P-256", "RSA 2048"
+    names: Optional[str] = None  # the names it covers, comma-separated
+    tls_version: Optional[str] = None  # "TLSv1.3"
+
+
+CURVES = {"secp256r1": "P-256", "secp384r1": "P-384", "secp521r1": "P-521"}
+
+
+def key_words(public_key) -> Optional[str]:
+    """A certificate's key in the words people use: "ECDSA P-256", "RSA 2048"."""
+    if isinstance(public_key, rsa.RSAPublicKey):
+        return f"RSA {public_key.key_size}"
+    if isinstance(public_key, ec.EllipticCurvePublicKey):
+        return f"ECDSA {CURVES.get(public_key.curve.name, public_key.curve.name)}"
+    if isinstance(public_key, ed25519.Ed25519PublicKey):
+        return "Ed25519"
+    if isinstance(public_key, ed448.Ed448PublicKey):
+        return "Ed448"
+    return None
+
+
+def first_attribute(name: x509.Name, oid) -> Optional[str]:
+    found = name.get_attributes_for_oid(oid)
+    return str(found[0].value) if found else None
+
+
+def describe(cert: x509.Certificate, tls_version: Optional[str]) -> Certificate:
+    """Everything kept from one certificate. Only what's in it: no extra lookups."""
+    try:
+        alt = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName)
+        names = alt.value.get_values_for_type(x509.DNSName)
+    except x509.ExtensionNotFound:
+        names = []
+    return Certificate(
+        expiry=cert.not_valid_after_utc,
+        issuer=first_attribute(cert.issuer, x509.NameOID.COMMON_NAME) or "",
+        issued=cert.not_valid_before_utc,
+        issuer_org=first_attribute(cert.issuer, x509.NameOID.ORGANIZATION_NAME),
+        key=key_words(cert.public_key()),
+        names=", ".join(names[:MAX_NAMES]) or None,
+        tls_version=tls_version,
+    )
+
+
+def read_certificate(url: str) -> Certificate:
+    """Open a TLS connection to the URL's host and describe its certificate.
 
     Raises on any failure, including a certificate the system does not trust
     (expired, self-signed, wrong host name): those are exactly what we report.
@@ -44,9 +102,8 @@ def read_certificate(url: str) -> tuple[datetime, str]:
     with socket.create_connection((address, port), timeout=SSL_TIMEOUT_SECONDS) as sock:
         with context.wrap_socket(sock, server_hostname=host) as tls:
             der = tls.getpeercert(binary_form=True)
-    cert = x509.load_der_x509_certificate(der)
-    issuer = cert.issuer.get_attributes_for_oid(x509.NameOID.COMMON_NAME)[0].value
-    return cert.not_valid_after_utc, issuer
+            version = tls.version()
+    return describe(x509.load_der_x509_certificate(der), version)
 
 
 def _save(
@@ -58,6 +115,7 @@ def _save(
     valid_until: Optional[datetime] = None,
     issuer: Optional[str] = None,
     error: Optional[str] = None,
+    certificate: Optional[Certificate] = None,
 ) -> None:
     """Record one check: in SSLLog for a saved website, AdHocSSLLog otherwise.
     For a saved website, also move its incident along and queue any alert."""
@@ -68,7 +126,18 @@ def _save(
     with SessionLocal() as db:
         if website_id:
             checked_at = datetime.now(timezone.utc)
-            db.add(SSLLog(website_id=website_id, timestamp=checked_at, **fields))
+            details = {}
+            if certificate:  # the extra facts, for the Certificates page (#206)
+                details = dict(
+                    valid_from=certificate.issued,
+                    issuer_org=certificate.issuer_org,
+                    key=certificate.key,
+                    names=certificate.names,
+                    tls_version=certificate.tls_version,
+                )
+            db.add(
+                SSLLog(website_id=website_id, timestamp=checked_at, **fields, **details)
+            )
             incident = record_check(
                 db,
                 website_id,
@@ -112,7 +181,7 @@ def check_ssl_status_task(
     api_key_id = UUID(str(api_key_id)) if api_key_id else None
 
     try:
-        expiry, issuer = read_certificate(url)
+        certificate = read_certificate(url)
     except Exception as e:
         error = str(e) or type(e).__name__
         logger.warning(f"SSL check failed for {url}: {error}")
@@ -126,8 +195,17 @@ def check_ssl_status_task(
             "error": error,
         }
 
+    expiry, issuer = certificate.expiry, certificate.issuer
     days_remaining = (expiry - datetime.now(timezone.utc)).days
-    _save(url, website_id, api_key_id, is_valid=True, valid_until=expiry, issuer=issuer)
+    _save(
+        url,
+        website_id,
+        api_key_id,
+        is_valid=True,
+        valid_until=expiry,
+        issuer=issuer,
+        certificate=certificate,
+    )
     return {
         "valid": True,
         "expiry_date": expiry.isoformat(),

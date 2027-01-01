@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from enum import Enum
 from re import fullmatch
 from typing import List, Literal, Optional, Union
@@ -356,6 +356,29 @@ class DashboardCertificateSeen(BaseModel):
     issuer: Optional[str]
 
 
+class DashboardShorterLimit(BaseModel):
+    days: int  # the longest its next certificate may last
+    since: date  # when that limit started
+
+
+class DashboardCertificateDetails(BaseModel):
+    """The Certificates page's facts about one site (#206). Checks before
+    1 January 2027 didn't keep the key, version or names: those are empty."""
+
+    issuer: Optional[str]  # "E5"
+    issuer_org: Optional[str]  # "Let's Encrypt"
+    key: Optional[str]  # "ECDSA P-256"
+    tls_version: Optional[str]  # "TLSv1.3"
+    names: List[str]
+    lifetime_days: Optional[int]  # how long each certificate lasts
+    next_renewal_at: Optional[datetime]  # only when on track
+    renewals_this_year: int
+    renewed_days_left: Optional[List[int]]  # [fewest, most] this year
+    invalid_times: int  # certificate incidents in the last year
+    invalid_seconds: int  # how long in all
+    shorter_limit: Optional[DashboardShorterLimit]  # its next one must be shorter
+
+
 class DashboardRenewalWatch(BaseModel):
     state: str  # learning, on_track, late or unknown
     usual_days_left: Optional[int]  # the median of the renewals below
@@ -363,6 +386,7 @@ class DashboardRenewalWatch(BaseModel):
     renewals: List[DashboardRenewal]  # the latest, oldest first
     # The certificates of the last year, oldest first: the timeline (#206)
     certificates: List[DashboardCertificateSeen] = []
+    details: Optional[DashboardCertificateDetails] = None
 
 
 class DashboardCertificate(BaseModel):

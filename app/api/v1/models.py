@@ -119,6 +119,12 @@ class SSLLog(SQLModel, table=True):
     issuer: str | None = None  # Certificate issuer (e.g., "Let's Encrypt") or None
     is_valid: bool  # Whether the certificate is valid
     error: str | None = None  # Store error messages if the check fails
+    # What else the certificate and connection said (#206); None for older checks.
+    valid_from: Optional[datetime] = None
+    issuer_org: str | None = None  # "Let's Encrypt"
+    key: str | None = None  # "ECDSA P-256"
+    names: str | None = None  # the names it covers, comma-separated
+    tls_version: str | None = None  # "TLSv1.3"
 
 
 class IncidentKind(str, Enum):

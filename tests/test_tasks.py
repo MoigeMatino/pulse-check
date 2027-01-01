@@ -14,7 +14,7 @@ import sys
 import time
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 from uuid import uuid4
 
 import httpx
@@ -28,6 +28,7 @@ from app.api.v1.routes.ssl import check_ssl
 from app.exceptions.ssl import InvalidURLException
 from app.tasks.ssl_checker import SSL_TIMEOUT_SECONDS, check_ssl_status_task
 from app.tasks.uptime_monitor import check_website_uptime, schedule_uptime_checks
+from tests.certificates import make_certificate
 from tests.conftest import PUBLIC_ADDRESS
 
 
@@ -44,13 +45,17 @@ def website(test_db: Session) -> Website:
 
 @contextmanager
 def certificate(days_left: int = 90, issuer: str = "Test CA"):
-    """Stand in for the TLS handshake: no network, a certificate we choose."""
-    cert = MagicMock()
-    cert.not_valid_after_utc = datetime.now(timezone.utc) + timedelta(days=days_left)
-    cert.issuer.get_attributes_for_oid.return_value = [MagicMock(value=issuer)]
+    """Stand in for the TLS handshake: no network, a real certificate we choose."""
+    # Issued a minute ago, so it has days_left whole days (and a little) to run.
+    issued = datetime.now(timezone.utc) - timedelta(minutes=1)
+    cert = make_certificate(issuer=issuer, issued=issued, days=days_left)
     with patch("app.tasks.ssl_checker.socket.create_connection") as connect, patch(
         "app.tasks.ssl_checker.ssl.create_default_context"
-    ), patch("app.tasks.ssl_checker.x509.load_der_x509_certificate", return_value=cert):
+    ) as context, patch(
+        "app.tasks.ssl_checker.x509.load_der_x509_certificate", return_value=cert
+    ):
+        tls = context.return_value.wrap_socket.return_value.__enter__.return_value
+        tls.version.return_value = "TLSv1.3"
         yield connect
 
 
