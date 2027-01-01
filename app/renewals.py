@@ -54,6 +54,12 @@ def certificates_seen(db: Session, ids: list[UUID]) -> dict[UUID, list[tuple]]:
     return found
 
 
+def round_days(span: timedelta) -> int:
+    """To the nearest day: a certificate replaced at 00:01 with 29 days and
+    23 hours left was renewed "at 30 days", which is how renewal tools put it."""
+    return round(span.total_seconds() / 86400)
+
+
 def renewals(certificates: list[tuple]) -> list[dict]:
     """Each renewal: when the new certificate was first seen, how many days the
     old one had left then (negative if it had already expired), and the new
@@ -63,7 +69,7 @@ def renewals(certificates: list[tuple]) -> list[dict]:
     for expiry, seen, issuer in certificates:
         if latest is not None and expiry - latest > timedelta(days=1):
             found.append(
-                {"at": seen, "days_left": (latest - seen).days, "issuer": issuer}
+                {"at": seen, "days_left": round_days(latest - seen), "issuer": issuer}
             )
         if latest is None or expiry > latest:
             latest = expiry
