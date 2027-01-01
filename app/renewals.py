@@ -28,6 +28,7 @@ from app.utils.generic import as_utc
 MIN_RENEWALS = 2
 LATE_MARGIN_DAYS = 5
 SHOWN_RENEWALS = 10  # the latest, for the site's page
+TIMELINE_DAYS = 365  # certificates that expired longer ago than this aren't drawn
 
 
 def certificates_seen(db: Session, ids: list[UUID]) -> dict[UUID, list[tuple]]:
@@ -76,6 +77,21 @@ def renewals(certificates: list[tuple]) -> list[dict]:
     return found
 
 
+def timeline(certificates: list[tuple], now: datetime) -> list[dict]:
+    """The certificates a site has had, for the Certificates page's timeline
+    (#206): each one that renewed (the first, then every later expiry, as in
+    renewals()), from when it was first seen to when it expires. Only those
+    that expired within TIMELINE_DAYS, at most SHOWN_RENEWALS + 1, oldest first."""
+    chain = []
+    for expiry, seen, issuer in certificates:
+        if not chain or expiry - chain[-1]["expires"] > timedelta(days=1):
+            chain.append({"seen": seen, "expires": expiry, "issuer": issuer})
+    cutoff = as_utc(now) - timedelta(days=TIMELINE_DAYS)
+    recent = [c for c in chain if as_utc(c["expires"]) >= cutoff]
+    shown = SHOWN_RENEWALS + 1
+    return recent[-shown:]
+
+
 def watch(history: list[dict], expiry: datetime | None, now: datetime) -> dict:
     """Is the current certificate renewing on time?
 
@@ -109,5 +125,8 @@ def renewal_watch(db: Session, websites: list, now: datetime) -> dict[UUID, dict
     for website in websites:
         history = renewals(seen[website.id])
         expiry = website.ssl_expiry_date if website.ssl_check_enabled else None
-        result[website.id] = watch(history, expiry, now)
+        result[website.id] = {
+            **watch(history, expiry, now),
+            "certificates": timeline(seen[website.id], now),
+        }
     return result

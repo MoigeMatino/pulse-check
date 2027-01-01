@@ -244,6 +244,7 @@ def test_certificate_days_left_and_warnings(test_db, owner):
             "usual_days_left": None,
             "late_by_days": None,
             "renewals": [],
+            "certificates": [],  # no certificate checks logged in this test
         },
     }
     assert certs["b"]["days_left"] == 12
@@ -259,6 +260,7 @@ def test_certificate_days_left_and_warnings(test_db, owner):
             "usual_days_left": None,
             "late_by_days": None,
             "renewals": [],
+            "certificates": [],  # no certificate checks logged in this test
         },
     }
     assert certs["e"]["check_enabled"] is False

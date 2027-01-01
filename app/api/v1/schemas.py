@@ -350,11 +350,19 @@ class DashboardRenewal(BaseModel):
     issuer: Optional[str]
 
 
+class DashboardCertificateSeen(BaseModel):
+    seen: datetime  # when PulseCheck first saw it
+    expires: datetime
+    issuer: Optional[str]
+
+
 class DashboardRenewalWatch(BaseModel):
     state: str  # learning, on_track, late or unknown
     usual_days_left: Optional[int]  # the median of the renewals below
     late_by_days: Optional[int]  # only when late
     renewals: List[DashboardRenewal]  # the latest, oldest first
+    # The certificates of the last year, oldest first: the timeline (#206)
+    certificates: List[DashboardCertificateSeen] = []
 
 
 class DashboardCertificate(BaseModel):

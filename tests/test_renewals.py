@@ -8,7 +8,7 @@ from sqlmodel import Session
 
 from app.api.v1.models import Incident, SSLLog, User, Website
 from app.dashboard import build
-from app.renewals import renewals, watch
+from app.renewals import SHOWN_RENEWALS, renewals, timeline, watch
 
 NOW = datetime(2027, 1, 1, 12, 0, tzinfo=timezone.utc)
 DAY = timedelta(days=1)
@@ -160,3 +160,42 @@ def test_checks_off_or_a_broken_certificate_is_unknown_not_late(test_db, site):
     test_db.add(other)
     test_db.commit()
     assert renewal_of(test_db, other)["state"] == "unknown"
+
+
+# --- the timeline (#206) --------------------------------------------------------------
+
+
+def test_the_timeline_has_each_certificate_from_first_seen_to_expiry():
+    drawn = timeline([seen(30, -60), seen(120, 0, "E1")], NOW)
+    assert drawn == [
+        {"seen": NOW - 60 * DAY, "expires": NOW + 30 * DAY, "issuer": "R3"},
+        {"seen": NOW, "expires": NOW + 120 * DAY, "issuer": "E1"},
+    ]
+
+
+def test_the_timeline_leaves_out_an_earlier_expiry_and_a_same_day_reissue():
+    # A server with an older certificate behind a load balancer, and a reissue
+    # with the same expiry give or take hours: neither is a certificate of its own.
+    drawn = timeline([seen(30, -60), seen(10, -50), seen(30.5, -40), seen(120, 0)], NOW)
+    assert [d["expires"] for d in drawn] == [NOW + 30 * DAY, NOW + 120 * DAY]
+
+
+def test_the_timeline_keeps_a_year_and_at_most_the_latest_few():
+    old = timeline([seen(-400, -490), seen(-300, -390), seen(60, -30)], NOW)
+    assert [d["expires"] for d in old] == [NOW - 300 * DAY, NOW + 60 * DAY]
+    many = [seen(-300 + 20 * i, -390 + 20 * i) for i in range(20)]
+    assert len(timeline(many, NOW)) == SHOWN_RENEWALS + 1
+    assert timeline(many, NOW)[-1]["expires"] == NOW + 80 * DAY
+    assert timeline([], NOW) == []
+
+
+def test_the_dashboard_sends_the_timeline(test_db, site):
+    expiry = cert_history(test_db, site, NOW - 200 * DAY, [30, 30, 30])
+    drawn = renewal_of(test_db, site)["certificates"]
+    assert len(drawn) == 4  # the first certificate and three renewals
+    assert drawn[-1]["expires"].replace(tzinfo=timezone.utc) == expiry
+    assert drawn[0]["seen"].replace(tzinfo=timezone.utc) == NOW - 200 * DAY
+
+
+def test_the_dashboard_timeline_is_empty_before_any_certificate_check(test_db, site):
+    assert renewal_of(test_db, site)["certificates"] == []
