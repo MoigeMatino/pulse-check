@@ -502,6 +502,7 @@ test("renewals read newest first, including one after expiry", () => {
   assert.match(lines[0], /^Renewed .+, 2 days after it expired$/);
   assert.match(lines[1], /^Renewed .+ with 30 days left \(R3\)$/);
   assert.deepEqual(renewalLines(undefined), []);
+});
 
 // --- hovering over a graph (#195) ---
 test("the pointer picks the nearest time slice, never past either end", () => {
