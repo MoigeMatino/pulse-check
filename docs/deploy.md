@@ -11,6 +11,7 @@ only, never into git.
 - [Check that it works](#check-that-it-works)
 - [Day to day](#day-to-day)
 - [When something is wrong](#when-something-is-wrong)
+- [Locked out of an account](#locked-out-of-an-account)
 - [Moving to a paid worker](#moving-to-a-paid-worker)
 
 ## What runs where
@@ -82,6 +83,21 @@ only, never into git.
   only add things (decision 010), so older code runs on a newer database.
 - **Rotate the token:** make a new one and set it in Render and GitHub; the old one stops working
   as soon as Render restarts.
+
+## Locked out of an account
+
+There is no "Forgot password?" yet (it needs an email provider). Until then, whoever
+has the database address sets a password from their own terminal, in the repo:
+
+```bash
+uv run --no-project -p 3.10 --with-requirements requirements.txt python scripts/set_password.py
+```
+
+It asks for the database address (Neon → Connect; or set `DATABASE_URL`), the email,
+and the new password twice, all but the email hidden. The password follows the
+sign-up rule (8+ characters, with upper, lower and a digit). It ends the account's
+sessions and prints nothing secret. The first run takes a minute while uv installs
+the requirements.
 
 ## Moving to a paid worker
 
