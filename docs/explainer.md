@@ -84,7 +84,12 @@ site's median at that hour of the day over the week before, so a site that's alw
 always busy at 2 PM, isn't news. A site counts as slower than usual at 1.5 times its usual *and*
 100 ms more (40 ms becoming 70 ms is nobody's problem). Until a site has about two days of
 history, it's "still learning", and nothing is called slow. Medians, not averages, on both
-sides: one slow check shouldn't move a half-hour. The page
+sides: one slow check shouldn't move a half-hour.
+
+**Hover for the numbers.** Point at either graph (or tap it, or focus it and use the arrow keys)
+and a box gives that half-hour's values: on the overview, each site's time against its usual,
+slower ones first; on a site's page, the average, the slowest and how many checks failed. A
+screen reader hears the same values. The page
 refreshes every minute. `/?demo` shows recorded sample data, played through the
 real incident and alert code, so anyone can try it without an account.
 
