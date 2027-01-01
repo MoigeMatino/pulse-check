@@ -100,9 +100,17 @@ def refuse_private_host(request: httpx.Request) -> None:
     public_addresses(request.url.host)
 
 
+# Answers that mean "I won't serve you", not "I'm broken": the site is there,
+# but refuses automated checks (Reddit refuses cloud providers' addresses).
+# Other 4xx (404, 410) mean the page is wrong, and 5xx the server is failing:
+# those stay down.
+REFUSALS = {401, 403, 429}
+
+
 def check_http(url: str) -> dict:
     """Request the page, following redirects. Up means the final answer is
-    below 400: a site that redirects to its login page is still up."""
+    below 400: a site that redirects to its login page is still up. A refusal
+    (REFUSALS) is neither up nor down."""
     with httpx.Client(
         timeout=CHECK_TIMEOUT_SECONDS,
         follow_redirects=True,
@@ -112,9 +120,19 @@ def check_http(url: str) -> dict:
         event_hooks={"request": [refuse_private_host]},
     ) as client:
         response = client.get(url)
+    if response.status_code in REFUSALS:
+        return {
+            "is_up": False,
+            "refused": True,
+            "status_code": response.status_code,
+            "response_time": round(response.elapsed.total_seconds() * 1000),
+            "error_message": f"Refused the check with HTTP {response.status_code}: "
+            "the site answered, but won't serve automated checks",
+        }
     is_up = response.status_code < 400
     return {
         "is_up": is_up,
+        "refused": False,
         "status_code": response.status_code,
         "response_time": round(response.elapsed.total_seconds() * 1000),
         "error_message": None
@@ -135,6 +153,7 @@ def check_ping(url: str) -> dict:
         error = None
     return {
         "is_up": error is None,
+        "refused": False,
         "status_code": None,
         "response_time": round(seconds * 1000) if error is None else None,
         "error_message": error,
@@ -186,6 +205,10 @@ def check_website_uptime(self, url: str, website_id: str, check_type: str = "htt
         with SessionLocal() as db:
             checked_at = datetime.now(timezone.utc)
             db.add(UptimeLog(website_id=website_uuid, timestamp=checked_at, **result))
+            if result["refused"]:
+                # No verdict: leave any incident as it is, alert nobody.
+                db.commit()
+                return {"website_id": website_id, "is_up": None, "refused": True}
             incident = record_check(
                 db,
                 website_uuid,
@@ -221,6 +244,7 @@ def check_website_uptime(self, url: str, website_id: str, check_type: str = "htt
 def down(error_message: str) -> dict:
     return {
         "is_up": False,
+        "refused": False,
         "status_code": None,
         "response_time": None,
         "error_message": error_message,
