@@ -220,7 +220,8 @@ dialog::backdrop { background: rgba(0, 10, 8, 0.6); }
 .row:first-child { border-top: 0; }
 .row .num { flex: none; min-width: 9ch; }
 .rows .calm, .rows p { margin: 0; padding: 12px 14px; }
-.runway .row { align-items: center; }
+/* Positioned, so the site's stretched link covers its row, not the page (#195). */
+.runway .row { align-items: center; position: relative; }
 .runway .cert-name { flex: 0 0 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .runway .bar { flex: 0 0 9rem; height: 8px; border-radius: 4px; background: #1d2224; overflow: hidden; }
 .runway .bar i { display: block; height: 100%; border-radius: 4px; background: #5b6260; }
