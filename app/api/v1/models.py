@@ -217,6 +217,22 @@ class RefreshToken(SQLModel, table=True):
     user: Optional[User] = Relationship(back_populates="refresh_tokens")
 
 
+class PasswordReset(SQLModel, table=True):
+    """A "forgot password" link: single use, short-lived, kept only as a hash."""
+
+    __tablename__ = "password_reset"
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: UUID = Field(foreign_key="user.id", index=True)
+    token_hash: str = Field(max_length=64, unique=True)
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc),
+        sa_type=DateTime(timezone=True),
+    )
+    expires_at: datetime = Field(sa_type=DateTime(timezone=True))
+    used_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
+
+
 class AdHocSSLLog(SQLModel, table=True):
     __tablename__ = "ad_hoc_ssl_log"
 
