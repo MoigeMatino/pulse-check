@@ -64,6 +64,11 @@ then leads with those numbers, a short video and one diagram.
   afternoon showed no certificate until 03:07 the next morning. Now adding a site, resuming it,
   changing its address or switching certificate checks back on checks the certificate at once,
   after the answer is sent. True on every host, not only the free one.
+- **The timer (#168):** the first night, GitHub ran the 5-minute schedule 3 times in about 10
+  hours, so the free service slept, and one run failed on 502s while it woke (72 s). cron-job.org
+  is now the main timer (decision 024); GitHub's schedule is the backup and retries for about 3
+  minutes. Lesson: "runs late when busy" in a platform's docs can mean "barely runs"; measure the
+  first night before trusting it.
 - **Learned:** the whole deployment model changed through one setting and one route, because the
   tasks never assumed how they would be started.
 
