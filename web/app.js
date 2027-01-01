@@ -18,7 +18,9 @@ import { $, avatar, drawUsualChart, RANGE, RANGE_WORDS, TONE } from "./ui.js";
 const REFRESH_MS = 60_000;
 const SHORT_RANGE = { Days: "last 24 hours", Weeks: "last 7 days", Months: "last 30 days" };
 
-const state = { view: "Days", loaded: null, route: parseRoute(location.hash), incidentFilter: "ongoing", prefs: null };
+const freshState = () => ({ view: "Days", loaded: null, route: parseRoute(""), incidentFilter: "ongoing", prefs: null, tokens: null });
+// A reload while signed in keeps the address, so you stay where you were.
+const state = { ...freshState(), route: parseRoute(location.hash) };
 
 // --- Signing in ---------------------------------------------------------------
 
@@ -98,6 +100,11 @@ $("signin-form").addEventListener("submit", async (event) => {
     }
     await (mode === "create" ? data.signUp : data.signIn)(email, password);
     form.reset();
+    // Whoever signs in starts at the overview, with nothing kept from before:
+    // the last address may be another account's site (#196).
+    history.replaceState(null, "", location.pathname + location.search);
+    Object.assign(state, freshState());
+    clearNewToken();
     start();
   } catch (error) {
     $("signin-error").textContent = error.message;
@@ -108,7 +115,9 @@ $("signin-form").addEventListener("submit", async (event) => {
 $("signout").addEventListener("click", async () => {
   if (data.isDemo) return;
   await data.signOut();
-  showSignIn();
+  // Start again from a clean page, so nothing from this account stays in the
+  // tab: not the hidden pages, a new token on screen, or the address (#196).
+  location.replace(location.pathname + location.search);
 });
 
 // --- Loading ------------------------------------------------------------------
