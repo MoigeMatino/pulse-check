@@ -122,6 +122,7 @@ def test_the_series_counts_checks_and_leaves_empty_buckets_empty(test_db, owner)
         "median_ms": 100,  # nearest rank: the lower of the two good checks
         "usual_ms": None,  # no history before the range
         "ratio": None,
+        "unusual": False,
     }
     empty = points[0]
     assert (empty["checks"], empty["avg_ms"], empty["max_ms"]) == (0, None, None)

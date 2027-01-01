@@ -195,5 +195,7 @@ def add_speed(
             point["median_ms"] = ms
             point["usual_ms"] = usual_ms
             point["ratio"] = round(ms / usual_ms, 2) if enough and usual_ms else None
+            # The page highlights the same buckets this module judges (#195).
+            point["unusual"] = point["ratio"] is not None and unusual(ms, usual_ms)
         summaries[site] = summary(points)
     return summaries
