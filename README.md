@@ -72,7 +72,7 @@ PulseCheck aims to help businesses and individuals maintain their online presenc
 - **Database**: PostgreSQL (SQLite for testing)
 - **Task Queue**: Celery with Redis (also used for rate limiting)
 - **SSL Checking**: Python `socket` and `ssl` libraries
-- **Notifications**: Twilio (SMS), Amazon SES (email), Slack SDK
+- **Notifications**: email over SMTP (Brevo on the live app), Slack webhooks
 - **Frontend**: plain HTML, CSS and JavaScript modules served by the API, charts drawn in SVG; no build step
 - **Testing**: Pytest on SQLite, no Docker needed; GitHub Actions on every pull request
 
@@ -183,6 +183,9 @@ Not built yet: SMS alerts.
 ### Usage
 Every route is under `/api/v1`. Interactive docs are at http://localhost:8000/docs.
 
+- **Forgot password:** `POST /api/v1/auth/password-reset` with `{"email": ...}` emails a link
+  (single use, 30 minutes); the page at that link calls `/auth/password-reset/confirm`. The
+  answer is the same whether or not the email has an account.
 - **Personal access tokens**, for scripts and the MCP server: make one while logged in with
   `POST /api/v1/auth/api-keys` (`{"name": "Laptop", "scope": "read"}`; `write` can also change
   things), list them with `GET`, revoke one with `DELETE /api/v1/auth/api-keys/{id}`. The token is

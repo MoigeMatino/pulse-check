@@ -323,3 +323,24 @@ passwords. A fast hash can also be looked up by index.
 **Cost.** A lost token can't be recovered, only replaced. The old `key` column stays, empty, so
 older code can start after a rollback (decision 010); old keys stop working under that older code.
 Recording "last used" is one write per request made with a token.
+
+## 026. Forgot password: one answer for everyone, links from settings, email through Brevo (1 January 2027)
+
+**Decision.** "Forgot password?" emails a link holding a random token (32 bytes): single use,
+30 minutes, stored as a SHA-256, carried in the URL fragment (`/#reset=…`). Asking always gets
+the same answer, and the lookup, the limit (3 an hour per account, counted in the database) and
+the email all run after the answer. The link's address comes from `APP_URL` or Render's
+`RENDER_EXTERNAL_URL`, never from the request. Using a link ends every session and cancels the
+account's other links. Emails match whatever their capitals. Email goes through Brevo's free SMTP.
+**Why.** The owner was locked out of her own account with no way back (#174 added an owner-only
+command as a stopgap). The same answer and the after-the-answer work stop the form from telling
+anyone which emails have accounts, by words or by timing. Building the link from the Host header
+is a known hole: a forged request makes PulseCheck email the real owner a link to the attacker's
+server. The fragment keeps the token out of access logs. Redis rate limiting is off on the free
+host, so the limit that matters (emails to one inbox) lives in the database. Brevo, not Resend:
+without a domain of our own, Resend only sends to the account owner's address; Brevo sends from a
+verified single address to anyone, 300 a day free.
+**Cost.** Mail sent "from" a Gmail address through another service can land in spam; a domain of
+our own fixes it later. The answer can't say "no such account", so a person who mistypes their
+email just gets no email. The per-account limit doesn't stop one caller trying many addresses;
+that needs per-address limiting once Redis is back.
