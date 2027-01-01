@@ -14,6 +14,7 @@ import {
   ratioTicks,
   certificateRows,
   certificatesOff,
+  certificatesWanted,
   renewalLines,
   bucketAt,
   bucketWords,
@@ -555,4 +556,15 @@ test("the overview graph's scale says usual and how many times slower (#200)", (
   assert.deepEqual(ratioTicks(3).map((t) => t.label), ["usual", "2× slower", "3× slower"]);
   assert.deepEqual(ratioTicks(4).map((t) => [t.value, t.label]), [[1, "usual"], [2, "2× slower"], [4, "4× slower"]]);
   assert.deepEqual(ratioTicks(10).map((t) => t.value), [1, 5, 10]);
+});
+
+test("certificates have their own page, and certificate items lead there (#201)", () => {
+  assert.deepEqual(parseRoute("#/certificates"), { page: "certificates" });
+  const [late] = needsYou([certSite("Shop", 24, { state: "late", usual_days_left: 30, late_by_days: 6 })], NOW);
+  assert.equal(late.href, "#/certificates");
+  const [soon] = needsYou([certSite("New", 12)], NOW);
+  assert.equal(soon.href, "#/certificates");
+  assert.equal(needsYou([{ ...certSite("Shop", 80), status: "down", status_since: NOW.toISOString() }], NOW)[0].href, undefined);
+  assert.equal(certificatesWanted([certSite("Shop", 81, { state: "on_track", usual_days_left: 30 }),
+    certSite("Docs", 24, { state: "late", usual_days_left: 30, late_by_days: 6 }), certSite("New", 12)]), 2);
 });

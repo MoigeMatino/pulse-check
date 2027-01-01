@@ -412,9 +412,10 @@ arrive when it's urgent; a broken automatic renewal is visible weeks earlier, fr
 PulseCheck already keeps. "Later than every earlier one" stops load-balanced servers with
 different certificates from looking like renewals. Two renewals, because one could be a manual
 renewal at any time. Rounding, because a certificate replaced at 00:01 with 29 days 23 hours
-left was renewed "at 30 days", as renewal tools say. The Certificates section sits after Your
-sites: it's the detail behind the cards' "Certificate 12 d", and the side column is for what
-needs you.
+left was renewed "at 30 days", as renewal tools say. The Certificates list first sat after
+Your sites; the owner found that placement odd, so it's now its own page in the side menu
+(#201), with a badge counting certificates that want attention, and certificate items under
+Needs you link there.
 **Cost.** Learning takes two renewals: about four months for a 90-day certificate, two years for
 a yearly one. Daily checks come from the GitHub Actions backup timer, which can skip a day; a
 renewal only has to be seen once, so that's tolerable. A site whose renewal point varies a lot
