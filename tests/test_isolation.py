@@ -167,7 +167,7 @@ def test_the_database_refuses_a_duplicate_even_without_the_api(test_db, alice_si
 
 def test_a_new_api_key_belongs_to_its_user(client, test_db, bob):
     response = client.post("/auth/api-keys", headers=bob)
-    assert response.status_code == 200
+    assert response.status_code == 201
 
     key = test_db.exec(select(APIKey)).one()
     bob_user = test_db.exec(select(User).where(User.email == "bob@example.com")).one()

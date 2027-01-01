@@ -7,6 +7,7 @@ from sqlmodel import Session
 
 from app.api.v1.models import APIKey, SSLLog, Website
 from app.api.v1.schemas import SSLLogResponse, SSLStatusResponse
+from app.auth import hash_refresh_token
 
 
 # Test the /websites/{website_id}/ssl-checks endpoint
@@ -35,7 +36,7 @@ def test_check_website_ssl(client, test_db: Session, logged_in_user):
 # Test the /ssl-checks endpoint
 def test_check_ssl(client, test_db: Session):
     # Ad-hoc checks need an API key; the check itself is replaced, so no network.
-    key = APIKey(key="test-key", is_active=True)
+    key = APIKey(key_hash=hash_refresh_token("test-key"), prefix="test-key")
     test_db.add(key)
     test_db.commit()
     checked = {
