@@ -104,6 +104,16 @@ beside its icons, and the circle at the top right opens a menu instead of signin
   don't press buttons, and a modal left open blocks every click after it. Check what's under
   the pointer before blaming the page.
 
+## Follow-up: one gradient (#213)
+
+The owner liked the design but not the mix of blues, purples and pinks: she wanted the sites to
+read as shades of one colour, as before #206. The sites now share one gradient from cyan to
+Grafana's blue. A gradient can't keep six colours as far apart as a mix of hues: searching
+cyan-to-blue arcs, the best six without violet are 13.8 apart at the closest (the first greens
+were 6.7). So the sites are spread evenly along the gradient instead of picked by a hash of
+their id: four sites take steps 1, 3, 4 and 6. A paused site is grey and leaves its step to
+the others. Decision 034.
+
 ## Questions you could be asked
 
 - **Why did you separate status colours from site colours?** Because one colour was carrying two
@@ -118,5 +128,9 @@ beside its icons, and the circle at the top right opens a menu instead of signin
 - **What's the profile menu's accessibility story?** The ARIA menu button pattern: the button has
   `aria-haspopup` and `aria-expanded`, items are `menuitem`s with roving focus, and Escape
   returns focus to the button. It was driven by keyboard in a real browser.
+- **Why spread the sites along the gradient instead of hashing their ids?** With one hue, the
+  neighbouring steps are the closest colours. A hash can put two sites on neighbours; spreading
+  keeps a few sites at the gradient's far ends and middle. The cost is that adding a site can
+  shift the others.
 - **What did it cost?** The sidebar takes 200 px on wide screens, yellow is given up as a status,
   and the old turquoise brand is gone.

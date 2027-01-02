@@ -483,3 +483,17 @@ nothing. Icons without words make people remember what each one means.
 would be (the nearest pair is 21.5 apart); the fourth status hue (yellow) is given up to keep
 orange and red apart. The sidebar takes 200 px on a wide screen. The old turquoise brand is
 gone: the pulse line is green now.
+
+## 034. Site colours are one gradient of blues, spread evenly (2 January 2027)
+
+**Decision.** The six site colours from decision 033 (blues, purples, pinks) become one gradient
+from cyan to Grafana's blue: `#03EFED`, `#00D8F0`, `#00C0EE`, `#00A7E6`, `#008DD8`, `#3A72C2`
+(#213). Watched sites, in id order, are spread evenly along it; paused sites are grey.
+**Why.** The owner liked the new design but wanted the sites to read as shades of one colour,
+as before #206, without pink or purple. A gradient that stays out of violet can't keep every
+pair 20 apart: the best six manage 13.8 (measured over cyan-to-blue arcs), twice the first
+greens' 6.7. Spreading the sites along the gradient, instead of picking a step from each id's
+hash, keeps a handful of sites far apart (four sites: steps 1, 3, 4 and 6), where a hash could
+put two on neighbouring steps. A paused site is in no graph, so it gives its step to the others.
+**Cost.** Adding or pausing a site can move the others to new steps. With more than about four
+sites, neighbours are only 13.8 apart, so the names beside ribbons and bars matter more.

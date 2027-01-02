@@ -224,13 +224,14 @@ Since #211 the dashboard uses Grafana's dark theme, and colour has two jobs that
 - **Status colours** say how something is: green is up, orange needs a look (slow, settling,
   refusing, a certificate renewal that's late), red is down. They only ever appear beside words
   ("Down · 12 min"), so colour is never the only signal.
-- **Site colours** say which site: each site gets one of six blues, purples, cyans and pinks,
-  picked from its id so it stays the same (#198). It keeps that colour everywhere: its avatar,
-  card graph, ribbon and certificate bar, whatever its status.
+- **Site colours** say which site: one gradient of six steps from cyan to Grafana's blue (#213).
+  Watched sites, in id order, are spread evenly along it, so four sites take the 1st, 3rd, 4th
+  and 6th steps rather than two neighbours. A site keeps its colour everywhere: its avatar, card
+  graph, ribbon and certificate bar, whatever its status. A paused site is grey: it's in no graph.
 
-The site colours are measured, not eyeballed: every pair is at least 20 apart in CIELAB ΔE (about
-2 is just noticeable), and each is at least 56 from the green, orange and red, so no site can be
-mistaken for a status. Tests hold them to it. Before #211 a site's avatar turned coral when it
+The site colours are measured, not eyeballed: the closest pair is 13.8 apart in CIELAB ΔE (about
+2 is just noticeable; the first greens were only 6.7), each step is darker than the one before,
+and each is at least 51 from the green, orange and red, so no site can be mistaken for a status. Tests hold them to it. Before #211 a site's avatar turned coral when it
 went down, so the same circle meant "Shop" one minute and "down" the next.
 
 ## The Certificates page
