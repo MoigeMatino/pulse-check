@@ -9,7 +9,7 @@ server.
     python scripts/record_demo.py      (or: make demo-data)
 
 Writes web/demo/dashboards.json, incidents.json, failed-checks.json,
-checks.json and preferences.json. The same seed
+checks.json, tokens.json and preferences.json. The same seed
 gives the same files.
 """
 
@@ -46,7 +46,7 @@ from app.api.v1.models import (  # noqa: E402
 )
 from app.api.v1.routes.incidents import to_read  # noqa: E402
 from app.api.v1.routes.notifications import _read as preferences  # noqa: E402
-from app.api.v1.schemas import CheckRead, UptimeLogResponse  # noqa: E402
+from app.api.v1.schemas import APIKeyRead, CheckRead, UptimeLogResponse  # noqa: E402
 from app.dashboard import build  # noqa: E402
 from app.incidents import record_check  # noqa: E402
 
@@ -187,6 +187,31 @@ def phases(rng, ms):
 
 
 MAIN_VIEWS = ("24h", "7d", "30d")
+
+
+def sample_tokens():
+    """Made-up access tokens for the demo's Tokens page (#202), as GET
+    /auth/api-keys lists them. No secret exists behind them: the prefixes
+    start with "demo" so they can't pass for real ones."""
+    tokens = [
+        # name, scope, prefix, made, last used, expires (days from NOW; None: never)
+        ("Claude Code", "read", "demo7k2q", -9, timedelta(minutes=-4), 81),
+        ("Laptop script", "write", "demo3xw8", -30, None, None),
+        ("Old CI job", "read", "demo9pfm", -100, timedelta(days=-12), -10),
+    ]
+    return [
+        APIKeyRead(
+            id=UUID(int=n + 1),
+            name=name,
+            prefix=prefix,
+            scope=scope,
+            is_active=True,
+            created_at=NOW + timedelta(days=made),
+            expires_at=None if expires is None else NOW + timedelta(days=expires),
+            last_used_at=None if used is None else NOW + used,
+        ).model_dump(mode="json")
+        for n, (name, scope, prefix, made, used, expires) in enumerate(tokens)
+    ]
 
 
 def main():
@@ -378,6 +403,9 @@ def main():
     )
     (OUT / "checks.json").write_text(
         json.dumps({"checks": checks, "truncated": False}, separators=(",", ":")) + "\n"
+    )
+    (OUT / "tokens.json").write_text(
+        json.dumps(sample_tokens(), separators=(",", ":")) + "\n"
     )
     (OUT / "preferences.json").write_text(
         json.dumps(prefs, separators=(",", ":")) + "\n"
