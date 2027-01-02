@@ -1,6 +1,7 @@
 import logging
 import random
 import socket
+import time
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 from uuid import UUID
@@ -107,6 +108,58 @@ def refuse_private_host(request: httpx.Request) -> None:
 REFUSALS = {401, 403, 429}
 
 
+PHASES = ("connect_ms", "tls_ms", "wait_ms", "download_ms")
+# Which of httpcore's trace steps makes up each phase (#203). DNS happens inside
+# connect_tcp, so connecting includes the address lookup.
+PHASE_STEPS = {
+    "connect_tcp": "connect_ms",
+    "start_tls": "tls_ms",
+    "send_request_headers": "wait_ms",
+    "send_request_body": "wait_ms",
+    "receive_response_headers": "wait_ms",
+    "receive_response_body": "download_ms",
+}
+
+
+class PhaseTimer:
+    """httpcore's `trace` extension calls this as each step of a request
+    starts and completes. With redirects it sees every request; a new request
+    starts once the last one's answer is read, so only the final request's
+    phases are kept: the one whose answer the check judges."""
+
+    def __init__(self, clock=None):
+        self.clock = clock or (lambda: time.perf_counter() * 1000)
+        self.spent: dict[str, float] = {}
+        self.started: dict[str, float] = {}
+        self.answered = False
+
+    def __call__(self, name: str, info: dict | None = None) -> None:
+        step, _, moment = name.rpartition(".")
+        phase = PHASE_STEPS.get(step.rpartition(".")[2])
+        if phase is None:
+            return
+        if moment == "started":
+            if self.answered:  # the start of the next request (a redirect)
+                self.spent, self.started, self.answered = {}, {}, False
+            self.started[phase] = self.clock()
+        elif moment == "complete" and phase in self.started:
+            took = self.clock() - self.started.pop(phase)
+            self.spent[phase] = self.spent.get(phase, 0) + took
+            if phase == "download_ms":
+                self.answered = True
+
+    def phases(self, secure: bool) -> dict:
+        """Milliseconds per phase, or all None if no answer was read. A reused
+        connection has no connecting or handshake this time: 0, not unknown.
+        Plain http has no handshake at all: None."""
+        if not self.answered:
+            return dict.fromkeys(PHASES)
+        found = {p: round(self.spent.get(p, 0)) for p in PHASES}
+        if not secure:
+            found["tls_ms"] = None
+        return found
+
+
 def check_http(url: str) -> dict:
     """Request the page, following redirects. Up means the final answer is
     below 400: a site that redirects to its login page is still up. A refusal
@@ -119,7 +172,9 @@ def check_http(url: str) -> dict:
         # not be able to redirect the check into a private network.
         event_hooks={"request": [refuse_private_host]},
     ) as client:
-        response = client.get(url)
+        timer = PhaseTimer()
+        response = client.get(url, extensions={"trace": timer})
+    phases = timer.phases(secure=response.url.scheme == "https")
     if response.status_code in REFUSALS:
         return {
             "is_up": False,
@@ -128,6 +183,7 @@ def check_http(url: str) -> dict:
             "response_time": round(response.elapsed.total_seconds() * 1000),
             "error_message": f"Refused the check with HTTP {response.status_code}: "
             "the site answered, but won't serve automated checks",
+            **phases,
         }
     is_up = response.status_code < 400
     return {
@@ -138,6 +194,7 @@ def check_http(url: str) -> dict:
         "error_message": None
         if is_up
         else f"Answered with HTTP {response.status_code}",
+        **phases,
     }
 
 

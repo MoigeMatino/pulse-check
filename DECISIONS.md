@@ -504,3 +504,24 @@ to the others.
 **Cost.** "Up" and the sites share the turquoise family again, so the words beside each status
 carry the meaning. Adding or pausing a site can move the others to new steps, and with more than
 about four sites neighbours are only 9.8 apart, so the names beside ribbons and bars matter.
+
+## 035. A site's graph shows where its time goes (2 January 2027)
+
+**Decision.** Each HTTP check records four phases of its final request, in milliseconds:
+connecting (DNS included), the TLS handshake, waiting (request sent until the answer starts) and
+downloading (#203). They're timed with httpcore's `trace` extension, which httpx already
+passes through, so no new dependency. The dashboard gives each bucket the median of each phase.
+A site's page draws them as stacked ribbons in shades of the site's colour, and this graph
+replaces the average-and-slowest line chart. Failed checks move to a strip under the graph:
+a bar per slice, grey when all answered, amber when some failed, orange when none did.
+**Why.** The overview says a site is slower than usual; this says why. The owner chose one graph
+over two (the two had the same shape). Phases are kept for the final request only, since its
+answer is the one the check judges and `response_time` already measures it. Medians per phase,
+like every other speed figure, so one slow check doesn't move a slice. The strip uses the
+status colours' own meanings (amber needs a look, orange down), so a single failure no longer
+looks like an outage, and speed and failures stop sharing one space.
+**Cost.** The parts' medians add up to roughly, not exactly, the median total; the hover says
+so. The dashed "slowest" line is gone from the graph (the value is in the hover and the 95%
+tile). Checks from before the migration and ping checks have no phases, so those slices show
+one plain band; DNS can't be split from connecting without resolving separately. The dashboard
+runs four more median queries per load.

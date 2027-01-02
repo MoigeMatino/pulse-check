@@ -7,7 +7,7 @@ import {
   incidentTimeline, mcpCommand, parseTime, preferencesBody, refusingNote, renewalLines, siteHover, sortIncidents, statusPill, tokenLine, visibleTokens,
   when,
 } from "./lib.js";
-import { $, avatar, drawChart, RANGE_WORDS, setHover, siteColor, statusBadge } from "./ui.js";
+import { $, avatar, drawPhases, RANGE_WORDS, setHover, siteColor, statusBadge } from "./ui.js";
 
 /** The error, with its HTTP status unless the error already says it. */
 function errorText(message, code) {
@@ -104,15 +104,11 @@ export function renderSite({ loaded, route, view }) {
     button.setAttribute("aria-pressed", String(button.dataset.view === view));
   }
   $("site-scope").textContent = RANGE_WORDS[view];
-  drawChart(
-    { svg: $("site-chart"), yLabels: $("site-y"), xLabels: $("site-x") },
-    {
-      series: site.series,
-      dashed: site.series.map((p) => ({ avg_ms: p.max_ms })),
-      start: main.start, end: main.end, view,
-      label: `${site.name}: average response time, ${RANGE_WORDS[view]}, with the slowest dashed`,
-      color: siteColor(site),
-    }
+  // One graph (#203): the response time, split into where it went.
+  drawPhases(
+    { svg: $("site-chart"), yLabels: $("site-y"), xLabels: $("site-x"), legend: $("site-legend"), strip: $("site-checks") },
+    { series: site.series, start: main.start, end: main.end, view, color: siteColor(site),
+      label: `${site.name}: response time and where it went, ${RANGE_WORDS[view]}` }
   );
   setHover($("site-chart-area"), site.series.length, (i) => siteHover(site.series[i], main.bucket_seconds, view));
 

@@ -170,11 +170,30 @@ def response_time(rng, site, moment):
     )
 
 
+def phases(rng, ms):
+    """Split a check's time into its phases (#203). Each check opens a new
+    connection, so every one connects and shakes hands; a slow spell is the
+    server thinking, so the extra time goes to waiting."""
+    connect = max(4, round(rng.gauss(18, 4)))
+    tls = max(6, round(rng.gauss(26, 5)))
+    download = max(1, round(rng.gauss(6, 2)))
+    wait = max(5, ms - connect - tls - download)
+    return {
+        "connect_ms": connect,
+        "tls_ms": tls,
+        "wait_ms": wait,
+        "download_ms": download,
+    }
+
+
 MAIN_VIEWS = ("24h", "7d", "30d")
 
 
 def main():
     rng = random.Random(29)
+    phase_rng = random.Random(
+        203
+    )  # its own, so the other sample numbers stay as they were
     engine = create_engine("sqlite://", poolclass=StaticPool)
     SQLModel.metadata.create_all(engine)
 
@@ -238,6 +257,7 @@ def main():
                         response_time=ms,
                         status_code=503 if failing else 200,
                         error_message="Answered with HTTP 503" if failing else None,
+                        **(phases(phase_rng, ms) if ms else {}),
                     )
                 )
                 incident = record_check(

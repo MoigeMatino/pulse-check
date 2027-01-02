@@ -97,10 +97,27 @@ sides: one slow check shouldn't move a half-hour.
 
 **Hover for the numbers.** Point at either graph (or tap it, or focus it and use the arrow keys)
 and a box gives that half-hour's values: on the overview, each site's time against its usual,
-slower ones first; on a site's page, the average, the slowest and how many checks failed. A
+slower ones first; on a site's page, each part of the check, the typical and slowest answer, and
+how many checks failed. A
 screen reader hears the same values. The page
 refreshes every minute. `/?demo` shows recorded sample data, played through the
 real incident and alert code, so anyone can try it without an account.
+
+**Where the time goes (#203).** A site's page has one graph: its response time, split into the
+four parts of a check, stacked in the order they happen. Connecting (including looking up the
+address), the secure handshake (setting up https), waiting for the server (from sending the
+request until the answer starts), and downloading the rest. So when the overview says a site is
+slow, its page says why: a thick *waiting* band is the server working; a thick *connecting*
+band is the network or the address lookup. Each check times its parts with httpx's `trace`
+hook, which reports as each step starts and ends; after a redirect only the final request
+counts, because that's the answer the check judges. Each slice shows each part's median, so
+the parts add up to roughly, not exactly, the typical answer. Slices that aren't split (checks
+from before 2 January 2027, and ping checks) show their typical time as one plain band. Failed
+checks have their own strip under the graph, one small bar per slice: grey when every check
+answered, amber when some failed, orange when none did (the site was down, and the ribbons
+leave a gap). Before, a full-height orange block marked any slice with a failure, so one
+failed check in six looked the same as an outage, and it sat behind the speed it wasn't about. It replaced the old average-and-slowest line: one fact in
+one place. The slowest answer is still in the hover box and the "Slow answer (95%)" tile.
 
 Click a site for its own page: its chart, its failed checks with their errors and its incidents,
 and buttons to rename, pause or delete it (Delete sits apart, so it isn't hit by mistake). Its

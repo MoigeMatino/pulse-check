@@ -29,4 +29,5 @@ learned.
 | 21 | [Shades of up](21-shades-of-up.md) | done |
 | 22 | [The Certificates page](22-certificates-page.md) | done |
 | 23 | [Ribbons on the overview](23-overview-ribbons.md) | done |
-| 24 | [A UI/UX review: a Grafana-style layout](24-ux-review.md) | done (#212); follow-up #213 in review |
+| 24 | [A UI/UX review: a Grafana-style layout](24-ux-review.md) | done (#212, #214) |
+| 25 | [Where the time goes](25-where-the-time-goes.md) | in review |
