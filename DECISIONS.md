@@ -539,3 +539,20 @@ outages are already the headline. A logo that loops is noise; one that beats whe
 says the page is live, and while waiting, that something is happening.
 **Cost.** Without a pointer (a glance, a screenshot) the overview doesn't say which ribbon is
 which; the cards below and the hover do. With reduced motion the pulse says nothing.
+
+## 037. A click on a graph opens a snapshot of that moment, in a drawer (2 January 2027)
+
+**Decision.** (#218) Clicking a graph (or Enter on it, or a second tap), or a bar in its checks
+strip, opens a drawer from the right with that slice: its numbers, each site against its usual,
+the failed checks with their errors, and the incidents and alerts in it; on a site's page, every
+check with its phases. The overview gains the checks strip. A new `GET /checks?start=&end=`
+returns the checks of the caller's sites in a window of at most 12 hours, capped at 2000 rows
+with a `truncated` flag. "What happened" reuses the "Today" wording (`incidentEvents`).
+**Why.** The owner wanted the hover's "3 checks failed" to lead somewhere: a small dashboard for
+a point in time. She chose the drawer over an inline panel. On a wide screen the drawer takes the
+side column's place and the page narrows, because an overlay hid the right edge of the graph,
+which is where the latest and most interesting slices are. 12 hours is the widest slice (30
+days in 60); the cap keeps one answer small.
+**Cost.** One more endpoint to secure and test; a second request per snapshot. The demo carries a
+day of checks (about 260 KB, loaded only when a snapshot opens), so older demo snapshots have
+numbers but no check list. Touch needs two taps, one to see the box and one to open it.

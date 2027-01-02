@@ -83,6 +83,15 @@ await run(`document.getElementById('demo-pointer').style.opacity = '1'`);
 await run(`window.__point('#summary')`); await sleep(3000);       // speed and downtime, in words
 await click('.views button[data-view="Weeks"]'); await sleep(3500);
 await click('.views button[data-view="Days"]'); await sleep(1500);
+// A snapshot (#218): Blog's amber bar, the half-hour its checks failed, then Later, Shop going down.
+await run(`(async () => {
+  const bar = [...document.querySelectorAll('#chart-checks rect')].at(-2);
+  await window.__point('#chart-checks rect:nth-last-of-type(2)');
+  const b = bar.getBoundingClientRect();
+  bar.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: b.left + b.width / 2, clientY: b.top + b.height / 2 }));
+})()`); await sleep(5000);
+await click('#snapshot-later'); await sleep(4000);
+await click('#snapshot-close'); await sleep(1200);
 await scroll(620); await sleep(4000);               // the site cards and their graphs
 await scroll(0); await sleep(800);
 await click('#cards .card-link'); await sleep(4000); // one site: its chart and failed checks
