@@ -8,8 +8,8 @@ server.
 
     python scripts/record_demo.py      (or: make demo-data)
 
-Writes web/demo/dashboards.json, incidents.json, failed-checks.json and
-preferences.json. The same seed
+Writes web/demo/dashboards.json, incidents.json, failed-checks.json,
+checks.json and preferences.json. The same seed
 gives the same files.
 """
 
@@ -46,7 +46,7 @@ from app.api.v1.models import (  # noqa: E402
 )
 from app.api.v1.routes.incidents import to_read  # noqa: E402
 from app.api.v1.routes.notifications import _read as preferences  # noqa: E402
-from app.api.v1.schemas import UptimeLogResponse  # noqa: E402
+from app.api.v1.schemas import CheckRead, UptimeLogResponse  # noqa: E402
 from app.dashboard import build  # noqa: E402
 from app.incidents import record_check  # noqa: E402
 
@@ -344,6 +344,19 @@ def main():
             ]
             for w in sites
         }
+        # Every check of the last day, as GET /checks answers, for the
+        # snapshots (#218). Older slices' snapshots say the demo keeps a day.
+        checks = [
+            CheckRead.model_validate(log).model_dump(mode="json")
+            for log in db.exec(
+                select(UptimeLog)
+                .where(
+                    UptimeLog.website_id.in_([w.id for w in sites]),
+                    UptimeLog.timestamp >= NOW - timedelta(days=1),
+                )
+                .order_by(UptimeLog.timestamp, UptimeLog.id)
+            ).all()
+        ]
         prefs = preferences(db, user).model_dump(mode="json")
 
     def encode(value):
@@ -362,6 +375,9 @@ def main():
     )
     (OUT / "failed-checks.json").write_text(
         json.dumps(failed, separators=(",", ":")) + "\n"
+    )
+    (OUT / "checks.json").write_text(
+        json.dumps({"checks": checks, "truncated": False}, separators=(",", ":")) + "\n"
     )
     (OUT / "preferences.json").write_text(
         json.dumps(prefs, separators=(",", ":")) + "\n"
