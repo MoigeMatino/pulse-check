@@ -196,7 +196,7 @@ body:has(#signin:not([hidden])) .backdrop { display: grid; place-items: center; 
 .key-dash { width: 16px; border-top: 2px dashed var(--text); }
 .key-slow { width: 16px; height: 9px; border-radius: 2px; background: var(--warn); }
 .key-fail { width: 16px; height: 9px; border-radius: 2px; background: var(--down); }
-.key-sites { width: 16px; height: 9px; border-radius: 2px; background: linear-gradient(180deg, #b877d9 0 33%, #5794f2 33% 66%, #70dbed 66%); }
+.key-sites { width: 16px; height: 9px; border-radius: 2px; background: linear-gradient(180deg, #3a72c2 0 33%, #00a7e6 33% 66%, #03efed 66%); }
 /* The overview's ribbons (#208) */
 .ribbon-chart .y-labels { display: none; }
 .ribbon-chart .chart-plot, .ribbon-chart .x-labels { padding-left: 0; }
@@ -371,7 +371,7 @@ dialog > h2, dialog > p { margin: 0 0 12px; }
 .tl-axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 .tl-axis span:first-child { transform: none; }
 .cert-legend i { width: 20px; height: 9px; border-radius: 3px; }
-.cert-legend .key-current { background: linear-gradient(90deg, #5794f2 0 33%, #b877d9 33% 66%, #70dbed 66%); }
+.cert-legend .key-current { background: linear-gradient(90deg, #03efed, #00a7e6, #3a72c2); }
 .cert-legend .key-earlier { background: #3a3e47; }
 .cert-legend .key-usual { width: 2px; height: 14px; border-radius: 1px; background: var(--strong); }
 .cert-legend .key-late { background: var(--warn); }

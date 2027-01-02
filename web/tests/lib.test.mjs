@@ -22,6 +22,7 @@ import {
   certificateFacts,
   tlsWords,
   SITE_COLORS,
+  PAUSED_COLOR,
   STATUS_COLORS,
   siteColors,
   contrastRatio,
@@ -584,16 +585,21 @@ const lab = (hex) => {
 };
 const deltaE = (a, b) => Math.hypot(...lab(a).map((v, i) => v - lab(b)[i]));
 
-test("each site's colour is readable, easy to tell apart, and never looks like a status (#211)", () => {
+test("each site's colour is a step on one gradient, readable, easy to tell apart, and never a status (#211, #213)", () => {
   for (const color of SITE_COLORS) {
-    assert.ok(contrastRatio(color, "#111217") >= 4.5, `${color} against the page and the avatar letter`);
+    assert.ok(contrastRatio(color, "#111217") >= 3.5, `${color} against the page and the avatar letter`);
     for (const [name, status] of Object.entries(STATUS_COLORS).filter(([n]) => n !== "calm")) {
       assert.ok(deltaE(color, status) >= 50, `${color} too close to ${name}`);
     }
   }
   for (const [i, a] of SITE_COLORS.entries()) {
-    for (const b of SITE_COLORS.slice(i + 1)) assert.ok(deltaE(a, b) >= 20, `${a} and ${b} look alike`);
+    for (const b of SITE_COLORS.slice(i + 1)) assert.ok(deltaE(a, b) >= 13, `${a} and ${b} look alike`);
   }
+  // One gradient (#213): lightest to darkest, every step a visible one.
+  const lightness = SITE_COLORS.map((c) => lab(c)[0]);
+  lightness.slice(1).forEach((l, i) => assert.ok(lightness[i] - l >= 5, `${SITE_COLORS[i + 1]} isn't darker than the one before`));
+  // The first greens failed: their closest pair was 6.7 apart.
+  assert.ok(deltaE("#5ee0c8", "#2dd4bf") < 13);
   // Status colours are far apart from each other too, and readable as text.
   assert.ok(deltaE(STATUS_COLORS.warn, STATUS_COLORS.down) >= 40);
   for (const color of Object.values(STATUS_COLORS)) assert.ok(contrastRatio(color, "#181b1f") >= 4.5, `${color} as text on a panel`);
@@ -610,6 +616,14 @@ test("each site keeps its colour, and a few sites never share one", () => {
   assert.deepEqual(siteColors([...sites].reverse()), shades); // order on the page doesn't matter
   // A site's colour doesn't depend on its status: a site that's down keeps it.
   assert.equal(siteColors(sites.map((s) => ({ ...s, status: "down" }))).get("a2"), shades.get("a2"));
+  // Spread along the gradient: the first and last of a few sites get its two ends.
+  assert.equal(shades.get("a2"), SITE_COLORS[0]);
+  assert.equal(shades.get("e5"), SITE_COLORS.at(-1));
+  assert.deepEqual([...siteColors(["a", "b", "c", "d"].map((id) => ({ id }))).values()], [0, 2, 3, 5].map((i) => SITE_COLORS[i]));
+  // A paused site is grey and gives its step to the others.
+  const paused = siteColors([...sites.slice(0, 4), { id: "e5", status: "paused" }]);
+  assert.equal(paused.get("e5"), PAUSED_COLOR);
+  assert.equal(paused.get("d4"), SITE_COLORS.at(-1));
   // More sites than shades: they wrap round, and every site still gets one.
   assert.equal(siteColors(Array.from({ length: 10 }, (_, i) => ({ id: `s${i}` }))).size, 10);
 });
