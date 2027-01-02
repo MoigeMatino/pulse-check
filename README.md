@@ -71,6 +71,11 @@ PulseCheck aims to help businesses and individuals maintain their online presenc
    - `GET /dashboard?range=24h|7d|30d&until=` gives every panel in one call: each site's status
      and since when, uptime %, typical and slow response times, days of certificate left, open
      incidents, chart points and latest checks.
+   - Click either graph, or a bar in the checks strip under it, for a snapshot of that half-hour
+     (#218): a drawer from the right with the checks, how each site did against its usual, the
+     failed checks with their errors and what happened (incidents, alerts). On a site's page it
+     lists every check one by one, with where its time went. `GET /checks?start=&end=` serves it:
+     at most 12 hours, your own sites only.
    - A page per site (its response time split into where it went: connecting, the secure
      handshake, waiting for the server, downloading; failed checks and incidents; rename, pause,
      delete), an incidents

@@ -122,6 +122,20 @@ leave a gap). Before, a full-height orange block marked any slice with a failure
 failed check in six looked the same as an outage, and it sat behind the speed it wasn't about. It replaced the old average-and-slowest line: one fact in
 one place. The slowest answer is still in the hover box and the "Slow answer (95%)" tile.
 
+**A snapshot of one moment (#218).** The hover says *that* something happened in a half-hour
+("3 checks failed"); a click says *what*. Click either graph (tap it twice on a phone, or press
+Enter on it), or a bar in the checks strip under it, and a drawer opens from the right, a small
+dashboard for that slice: how many checks ran and failed, how each site did against its usual,
+each failed check with its error, and what happened (incidents starting and ending, alerts
+sent). Earlier and Later step a slice at a time; a line on the graph marks the slice. On a
+site's page the drawer lists every check in the slice, one by one, each with a small bar of
+where its time went. The overview now has the checks strip too, the same grey, amber and
+orange bars as a site's page. On a wide screen the drawer takes the side column's place and the
+page narrows beside it, so the graph stays in view; on a phone it covers the page. The numbers
+come from a new endpoint, `GET /checks?start=&end=`, which returns the checks of your own sites
+in a window of at most 12 hours (the widest slice), capped at 2000 and saying when there were
+more. The demo records the last day's checks, so a snapshot older than that says so.
+
 Click a site for its own page: its chart, its failed checks with their errors and its incidents,
 and buttons to rename, pause or delete it (Delete sits apart, so it isn't hit by mistake). Its
 certificate section has the switch for certificate checks.

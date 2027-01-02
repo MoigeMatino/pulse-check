@@ -5,7 +5,7 @@
 import * as data from "./data.js";
 import {
   certificateAnswer, certificateFacts, certificateRows, certificatesOff, certificateStats, certificatesWanted, certificateTimeline, clock, shorterCertificates, listWords, downtimeSummary, escapeHtml as e, forYourInformation, formatMs, formatPercent, needsYou,
-  overviewStatus,
+  overviewSnapshot, overviewStatus,
   parseRoute, parseTime, recentWords, sparkline, speedStory, statusPill, usualHover, todayEvents, typicalSite, when,
   resetTokenFrom,
 } from "./lib.js";
@@ -13,7 +13,8 @@ import {
   clearNewToken, renderAlerts, renderIncidents, renderSite, renderTokens, setupAlerts, setupExplain, setupSite,
   setupTokens,
 } from "./pages.js";
-import { $, avatar, drawRibbons, RANGE, RANGE_WORDS, setHover, siteColor, statusBadge, useColors } from "./ui.js";
+import { $, avatar, drawCheckStrip, drawRibbons, RANGE, RANGE_WORDS, setHover, siteColor, statusBadge, useColors } from "./ui.js";
+import { openSnapshot, overviewBody, setUpSnapshot } from "./snapshot.js";
 import { beat, whileWaiting } from "./logo.js";
 import { setupProfileMenu } from "./menu.js";
 
@@ -261,8 +262,18 @@ function renderChart(chart, incidents, now) {
       label: `One ribbon per site, as thick as its time to answer against its usual, ${RANGE_WORDS[view]}`,
     }
   );
-  setHover($("chart-area"), s.series.length,
-    (i) => usualHover(chart.sites, i, s.series, chart.bucket_seconds, view));
+  // A click on the graph or its checks strip opens that time's snapshot (#218).
+  const area = $("chart-area"), seconds = chart.bucket_seconds;
+  const pick = (index) => openSnapshot({
+    area, count: s.series.length, index, render: overviewBody,
+    load: async (i) => {
+      const from = parseTime(s.series[i].start), to = new Date(+from + seconds * 1000);
+      const found = await data.checks(from, to);
+      return overviewSnapshot({ sites: chart.sites, i, seconds, view, checks: found.checks, incidents, truncated: found.truncated });
+    },
+  });
+  drawCheckStrip($("chart-checks"), s.series, pick);
+  setHover(area, s.series.length, (i) => usualHover(chart.sites, i, s.series, seconds, view), pick);
 
   // Under the chart, in words: is any site slower than usual, and where did the downtime go?
   const speed = speedStory(chart.sites, view);
@@ -497,6 +508,7 @@ function failed(error) {
 }
 
 async function start() {
+  setUpSnapshot();
   $("signin").hidden = true;
   $("app").hidden = false;
   await load().then(beat, failed); // one beat to say hello (#216)

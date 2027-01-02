@@ -324,6 +324,30 @@ class NotificationPreferencesUpdate(BaseModel):
 # --- Dashboard: one response for every panel, for one time range -------------
 
 
+class CheckRead(BaseModel):
+    """One check, as a snapshot lists it (#218)."""
+
+    website_id: UUID
+    timestamp: datetime
+    is_up: bool
+    refused: bool = False
+    status_code: Optional[int]
+    response_time: Optional[int]
+    error_message: Optional[str]
+    connect_ms: Optional[int] = None
+    tls_ms: Optional[int] = None
+    wait_ms: Optional[int] = None
+    download_ms: Optional[int] = None
+
+    class Config:
+        from_attributes = True
+
+
+class CheckList(BaseModel):
+    checks: list[CheckRead]
+    truncated: bool  # more checks than one answer gives
+
+
 class DashboardPhases(BaseModel):
     connect_ms: Optional[int]  # address lookup and connecting
     tls_ms: Optional[int]  # the secure handshake; None over plain http
