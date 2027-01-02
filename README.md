@@ -63,8 +63,9 @@ PulseCheck aims to help businesses and individuals maintain their online presenc
      since when; one on where the downtime went; a card per site with its
      own graph; what needs you, what's worth knowing and what happened today; add a site. Refreshes every minute. `/?demo` shows
      recorded sample data.
-   - Grafana's dark palette (#211): green, orange and red only ever mean up, needs a look and
-     down, always beside words; each site keeps its own shade of one cyan-to-blue gradient. A
+   - A Grafana-style layout in PulseCheck's own colours (#211, #213): aqua, amber and orange mean
+     up, needs a look and down, always beside words; each site keeps its own step on one
+     mint-to-teal gradient. A
      labelled sidebar (a tab bar on a phone) and a profile menu (tokens, alerts, change password,
      sign out).
    - `GET /dashboard?range=24h|7d|30d&until=` gives every panel in one call: each site's status

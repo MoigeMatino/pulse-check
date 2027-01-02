@@ -219,20 +219,24 @@ test passes and the marker must come off. That keeps the list of what's broken h
 
 ## Colour: which site, and how it is
 
-Since #211 the dashboard uses Grafana's dark theme, and colour has two jobs that never mix:
+Since #211 the dashboard is laid out like Grafana (a sidebar, a row of stat tiles, panels), and
+since #213 it wears PulseCheck's own colours again: the near-black frame and aqua accent of the
+earlier design. Colour has two jobs:
 
-- **Status colours** say how something is: green is up, orange needs a look (slow, settling,
-  refusing, a certificate renewal that's late), red is down. They only ever appear beside words
-  ("Down · 12 min"), so colour is never the only signal.
-- **Site colours** say which site: one gradient of six steps from cyan to Grafana's blue (#213).
+- **Status colours** say how something is: aqua is up, amber needs a look (slow, settling,
+  refusing, a certificate renewal that's late), soft orange is down. They only ever appear beside
+  words ("Down · 12 min"), so colour is never the only signal.
+- **Site colours** say which site: one gradient of six steps from pale mint to deep teal (#213).
   Watched sites, in id order, are spread evenly along it, so four sites take the 1st, 3rd, 4th
   and 6th steps rather than two neighbours. A site keeps its colour everywhere: its avatar, card
   graph, ribbon and certificate bar, whatever its status. A paused site is grey: it's in no graph.
 
-The site colours are measured, not eyeballed: the closest pair is 13.8 apart in CIELAB ΔE (about
-2 is just noticeable; the first greens were only 6.7), each step is darker than the one before,
-and each is at least 51 from the green, orange and red, so no site can be mistaken for a status. Tests hold them to it. Before #211 a site's avatar turned coral when it
-went down, so the same circle meant "Shop" one minute and "down" the next.
+The site colours are measured, not eyeballed: the closest pair is 9.8 apart in CIELAB ΔE (about
+2 is just noticeable; the first greens, in no order, were only 6.7), each step is darker than the
+one before, and each is at least 50 from the amber and orange, so no site looks like a warning.
+"Up" is aqua from the same family as the sites; that's safe only because a status always has
+words beside it. Tests hold all of this. Before #211 a site's avatar turned coral when it went
+down, so the same circle meant "Shop" one minute and "down" the next.
 
 ## The Certificates page
 

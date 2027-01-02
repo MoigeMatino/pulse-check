@@ -464,6 +464,8 @@ site was; the hover and the sentence under the graph say it.
 
 ## 033. Grafana's palette, with status and identity kept apart (2 January 2027)
 
+*Colours superseded by decision 034 (#213): the layout stays; the palette is PulseCheck's own again.*
+
 **Decision.** After a UI/UX review (#211) the dashboard uses Grafana's dark theme: canvas
 `#111217`, panels `#181b1f`, text `#ccccdc`, primary blue buttons, Inter for tabular numbers.
 Green `#73BF69`, orange `#FF9830` and red `#F2495C` mean up, needs a look and down, and appear
@@ -484,16 +486,21 @@ would be (the nearest pair is 21.5 apart); the fourth status hue (yellow) is giv
 orange and red apart. The sidebar takes 200 px on a wide screen. The old turquoise brand is
 gone: the pulse line is green now.
 
-## 034. Site colours are one gradient of blues, spread evenly (2 January 2027)
+## 034. Grafana's layout, PulseCheck's colours; sites on one turquoise gradient (2 January 2027)
 
-**Decision.** The six site colours from decision 033 (blues, purples, pinks) become one gradient
-from cyan to Grafana's blue: `#03EFED`, `#00D8F0`, `#00C0EE`, `#00A7E6`, `#008DD8`, `#3A72C2`
-(#213). Watched sites, in id order, are spread evenly along it; paused sites are grey.
-**Why.** The owner liked the new design but wanted the sites to read as shades of one colour,
-as before #206, without pink or purple. A gradient that stays out of violet can't keep every
-pair 20 apart: the best six manage 13.8 (measured over cyan-to-blue arcs), twice the first
-greens' 6.7. Spreading the sites along the gradient, instead of picking a step from each id's
-hash, keeps a handful of sites far apart (four sites: steps 1, 3, 4 and 6), where a hash could
-put two on neighbouring steps. A paused site is in no graph, so it gives its step to the others.
-**Cost.** Adding or pausing a site can move the others to new steps. With more than about four
-sites, neighbours are only 13.8 apart, so the names beside ribbons and bars matter more.
+**Decision.** Keep the layout from decision 033 (sidebar, stat tiles, panels, the restructured
+Certificates page) but go back to PulseCheck's earlier colours: the near-black frame `#080908`,
+panels `#14171a`, the aqua accent `#5ee0c8` for buttons, links and "up", amber `#f2c25b` for
+needs a look and soft orange `#ff9a6b` for down (#213). The six site colours become one gradient
+from pale mint to deep teal: `#9CFCAC`, `#74F6A6`, `#50EDAE`, `#2EE0BF`, `#25B6BB`, `#24748F`.
+Watched sites, in id order, are spread evenly along it; paused sites are grey.
+**Why.** The owner liked the new structure but not Grafana's colours, nor sites in blue, purple
+and pink: she wanted the earlier look, with sites as shades of one colour as before #206. A
+one-hue gradient can't keep pairs as far apart as a mix of hues: the best six turquoise steps
+whose lightest step still reads as colour, not grey, manage 9.8 ΔE (the first greens, in no
+order, were 6.7). Spreading the sites along the gradient instead of hashing ids keeps a handful
+far apart (four sites: steps 1, 3, 4 and 6). A paused site is in no graph, so it gives its step
+to the others.
+**Cost.** "Up" and the sites share the turquoise family again, so the words beside each status
+carry the meaning. Adding or pausing a site can move the others to new steps, and with more than
+about four sites neighbours are only 9.8 apart, so the names beside ribbons and bars matter.

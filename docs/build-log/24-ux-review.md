@@ -1,4 +1,4 @@
-# 24. A UI/UX review, and Grafana's palette (#211)
+# 24. A UI/UX review: a Grafana-style layout (#211, #213)
 
 ## In plain words
 
@@ -6,9 +6,10 @@ The owner wasn't happy with how the dashboard looked, and asked for a proper rev
 works for the person using it, starting with the Certificates page. The review found one big
 problem: colour meant two different things. A site's circle was its own colour while it was up
 and turned coral when it went down, so a colour told you which site one minute and that
-something was wrong the next. Now the dashboard uses Grafana's dark look, where green, orange and
-red only ever mean up, needs a look and down, always with words beside them, and each site keeps
-its own blue, purple or cyan everywhere. The Certificates page now says each thing once, in the
+something was wrong the next. Now the dashboard is laid out like Grafana, status colours (aqua, amber,
+orange) only ever sit beside words, and each site keeps its own step on one mint-to-teal
+gradient everywhere. After a first pass in Grafana's colours, the owner chose PulseCheck's own
+near-black and aqua again (#213). The Certificates page now says each thing once, in the
 order you'd ask: is anything wrong, four numbers, the timeline, one table. The menu has words
 beside its icons, and the circle at the top right opens a menu instead of signing you out.
 
@@ -104,15 +105,18 @@ beside its icons, and the circle at the top right opens a menu instead of signin
   don't press buttons, and a modal left open blocks every click after it. Check what's under
   the pointer before blaming the page.
 
-## Follow-up: one gradient (#213)
+## Follow-up: PulseCheck's colours, one gradient (#213)
 
-The owner liked the design but not the mix of blues, purples and pinks: she wanted the sites to
-read as shades of one colour, as before #206. The sites now share one gradient from cyan to
-Grafana's blue. A gradient can't keep six colours as far apart as a mix of hues: searching
-cyan-to-blue arcs, the best six without violet are 13.8 apart at the closest (the first greens
-were 6.7). So the sites are spread evenly along the gradient instead of picked by a hash of
-their id: four sites take steps 1, 3, 4 and 6. A paused site is grey and leaves its step to
-the others. Decision 034.
+The owner liked the new structure but not its colours: she wanted the earlier look back, with
+the sites as shades of one colour as before #206 rather than blue, purple and pink. So the
+layout stays and the colours return: the near-black frame, the aqua accent for buttons, links
+and "up", amber for needs a look and soft orange for down. The sites share one gradient from
+pale mint to deep teal. A first try started at a very pale mint, which went grey once thinned
+out in a ribbon, so the light end is more saturated. A one-hue gradient can't keep six colours
+as far apart as a mix of hues: the best are 9.8 apart at the closest (the first greens were
+6.7). So the sites are spread evenly along the gradient instead of picked by a hash of their
+id: four sites take steps 1, 3, 4 and 6. A paused site is grey and leaves its step to the
+others. Decision 034.
 
 ## Questions you could be asked
 
@@ -132,5 +136,9 @@ the others. Decision 034.
   neighbouring steps are the closest colours. A hash can put two sites on neighbours; spreading
   keeps a few sites at the gradient's far ends and middle. The cost is that adding a site can
   shift the others.
+- **Why keep Grafana's layout but not its colours?** The layout answered usability problems
+  (a labelled nav, one fact in one place, tiles that say what needs you); the colours were
+  taste, and PulseCheck's own aqua is part of its identity. The rule that status always has
+  words lets "up" share the sites' turquoise family safely.
 - **What did it cost?** The sidebar takes 200 px on wide screens, yellow is given up as a status,
   and the old turquoise brand is gone.
