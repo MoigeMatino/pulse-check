@@ -510,3 +510,8 @@ dialog > h2, dialog > p { margin: 0 0 12px; }
   .cert-facts td::before { content: attr(data-label); font-size: 12px; color: var(--muted); }
   .cert-facts td > :not(:first-child) { grid-column: 2; }
 }
+
+/* The demo's "making and revoking tokens is off" note, pointed at when you try (#202). */
+#token-demo.nudge { animation: nudge 1.6s ease-out; }
+@keyframes nudge { 0%, 40% { color: var(--primary); } 100% { color: var(--muted); } }
+@media (prefers-reduced-motion: reduce) { #token-demo.nudge { animation: none; color: var(--primary); } }

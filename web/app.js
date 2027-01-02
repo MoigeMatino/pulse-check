@@ -178,7 +178,7 @@ function render(refreshing = false) {
   } else if (page === "certificates") {
     renderCertificates(main.sites, now);
   } else if (page === "tokens" && !refreshing) {
-    renderTokens({ tokens: state.tokens, now: new Date() });
+    renderTokens({ tokens: state.tokens, now }); // the demo's clock in the demo (#202)
   }
   if (page !== "tokens") clearNewToken();
   const site = page === "site" && main.sites.find((s) => s.id === state.route.id);

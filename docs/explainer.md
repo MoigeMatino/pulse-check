@@ -104,7 +104,10 @@ against its usual, top of the stack first; on a site's page, each part of the ch
 and slowest answer, and how many checks failed. A
 screen reader hears the same values. The page
 refreshes every minute. `/?demo` shows recorded sample data, played through the
-real incident and alert code, so anyone can try it without an account.
+real incident and alert code, so anyone can try it without an account. Its Tokens page shows three
+made-up tokens (their prefixes start with "demo", and no secret exists behind them), timed by the
+recording's clock like everything else; trying to make or revoke one points at the note that
+says the demo changes nothing (#202).
 
 **Where the time goes (#203).** A site's page has one graph: its response time, split into the
 four parts of a check, stacked in the order they happen. Connecting (including looking up the

@@ -89,7 +89,7 @@ export async function resetPassword(token, password) {
 }
 
 export async function tokens() {
-  if (isDemo) return [];
+  if (isDemo) return recorded("tokens"); // made up: see record_demo.py (#202)
   return call("/auth/api-keys");
 }
 
