@@ -16,7 +16,7 @@
 
 <!-- Signing in. Shown until there's a session. -->
 <section id="signin" class="signin" hidden>
-  <div class="wordmark"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12.5H7l2.2-5.5 3.6 11 2.2-5.5h6.5"></path></svg>pulsecheck</div>
+  <div class="wordmark"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12.5H7l2.2-5.5 3.6 11 2.2-5.5h6.5"></path><path class="trace" pathLength="1" d="M2.5 12.5H7l2.2-5.5 3.6 11 2.2-5.5h6.5"></path></svg>pulsecheck</div>
   <div class="signin-head">
     <h1 id="signin-title">Sign in</h1>
     <p class="muted" id="signin-intro">See whether your sites are up, and hear when they aren't.</p>
@@ -41,7 +41,7 @@
 <!-- The dashboard. -->
 <div id="app" class="app" hidden>
   <header class="topbar">
-    <a class="wordmark" href="#/" aria-label="PulseCheck, overview"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12.5H7l2.2-5.5 3.6 11 2.2-5.5h6.5"></path></svg>pulsecheck</a>
+    <a class="wordmark" href="#/" aria-label="PulseCheck, overview"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12.5H7l2.2-5.5 3.6 11 2.2-5.5h6.5"></path><path class="trace" pathLength="1" d="M2.5 12.5H7l2.2-5.5 3.6 11 2.2-5.5h6.5"></path></svg>pulsecheck</a>
     <p class="demo-note" id="demo-note" hidden><span class="long">Sample data, recorded for this demo. Nothing here is a real site.</span><span class="short">Demo: sample data</span></p>
     <div class="profile">
       <button type="button" class="avatar-button" id="profile-button" aria-haspopup="menu" aria-expanded="false" aria-controls="profile-menu">
@@ -71,68 +71,71 @@
       <a href="#/alerts" data-nav="alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span class="nav-label">Alerts</span></a>
     </nav>
 
-    <main class="main" data-page="overview">
+    <!-- The headline spans both columns, so "Needs you" starts level with the tiles (#216). -->
+    <div class="overview" data-page="overview">
       <section class="answer" id="status" aria-labelledby="status-head" hidden>
         <h1 id="status-head"></h1>
         <p id="status-body"></p>
       </section>
+      <div class="overview-cols">
+        <main class="main">
 
-      <div class="tiles" id="overview-tiles"></div>
+          <div class="tiles" id="overview-tiles"></div>
 
-      <section class="panel" aria-labelledby="chart-title">
-        <div class="section-head">
-          <h2 id="chart-title">Response time</h2>
-          <span class="muted small" id="chart-scope"></span>
-          <div class="views" role="group" aria-label="Time range">
-            <button type="button" data-view="Days">Days</button>
-            <button type="button" data-view="Weeks">Weeks</button>
-            <button type="button" data-view="Months">Months</button>
-          </div>
-        </div>
-        <p class="chart-explain">Each ribbon is one site. Its thickness is how long the site took to answer against its usual: twice as thick is twice as slow.</p>
-        <figure class="chart ribbon-chart">
-          <div class="chart-plot">
-            <div class="y-labels num" id="y-labels" aria-hidden="true"></div>
-            <div class="chart-area" id="chart-area">
-              <svg id="chart" viewBox="0 0 1000 220" preserveAspectRatio="none" role="img"></svg>
-              <div class="chart-notes" id="chart-notes" aria-hidden="true"></div>
+          <section class="panel" aria-labelledby="chart-title">
+            <div class="section-head">
+              <h2 id="chart-title">Response time</h2>
+              <span class="muted small" id="chart-scope"></span>
+              <div class="views" role="group" aria-label="Time range">
+                <button type="button" data-view="Days">Days</button>
+                <button type="button" data-view="Weeks">Weeks</button>
+                <button type="button" data-view="Months">Months</button>
+              </div>
             </div>
-          </div>
-          <div class="x-labels num" id="x-labels" aria-hidden="true"></div>
-          <figcaption class="legend">
-            <span><i class="key-sites"></i> each site, in its colour</span>
-            <span><i class="key-slow"></i> slower than usual</span>
-            <span><i class="key-fail"></i> checks failed</span>
-          </figcaption>
-        </figure>
-        <div class="summary" id="summary"></div>
-      </section>
+            <p class="chart-explain">Each ribbon is one site. Its thickness is how long the site took to answer against its usual: twice as thick is twice as slow.</p>
+            <figure class="chart ribbon-chart">
+              <div class="chart-plot">
+                <div class="y-labels num" id="y-labels" aria-hidden="true"></div>
+                <div class="chart-area" id="chart-area">
+                  <svg id="chart" viewBox="0 0 1000 220" preserveAspectRatio="none" role="img"></svg>
+                </div>
+              </div>
+              <div class="x-labels num" id="x-labels" aria-hidden="true"></div>
+              <figcaption class="legend">
+                <span><i class="key-sites"></i> each site in its colour: point at the graph to see which</span>
+                <span><i class="key-slow"></i> slower than usual</span>
+              </figcaption>
+            </figure>
+            <div class="summary" id="summary"></div>
+          </section>
 
-      <section aria-labelledby="sites-title">
-        <div class="section-head">
-          <h2 id="sites-title">Your sites</h2>
-          <button type="button" class="primary small push" data-action="add">Add a site</button>
-        </div>
-        <div class="cards" id="cards"></div>
-        <div id="paused"></div>
-        <p class="form-error" id="paused-error" role="alert"></p>
-      </section>
-    </main>
+          <section aria-labelledby="sites-title">
+            <div class="section-head">
+              <h2 id="sites-title">Your sites</h2>
+              <button type="button" class="primary small push" data-action="add">Add a site</button>
+            </div>
+            <div class="cards" id="cards"></div>
+            <div id="paused"></div>
+            <p class="form-error" id="paused-error" role="alert"></p>
+          </section>
+        </main>
 
-    <aside class="side" data-page="overview">
-      <section aria-labelledby="needs-title">
-        <h2 id="needs-title">Needs you</h2>
-        <div class="list" id="needs"></div>
-      </section>
-      <section aria-labelledby="fyi-title" id="fyi-section" hidden>
-        <h2 id="fyi-title">For your information</h2>
-        <div class="list" id="fyi"></div>
-      </section>
-      <section aria-labelledby="today-title">
-        <h2 id="today-title">Today</h2>
-        <div class="list" id="today"></div>
-      </section>
-    </aside>
+        <aside class="side">
+          <section aria-labelledby="needs-title">
+            <h2 id="needs-title">Needs you</h2>
+            <div class="list" id="needs"></div>
+          </section>
+          <section aria-labelledby="fyi-title" id="fyi-section" hidden>
+            <h2 id="fyi-title">For your information</h2>
+            <div class="list" id="fyi"></div>
+          </section>
+          <section aria-labelledby="today-title">
+            <h2 id="today-title">Today</h2>
+            <div class="list" id="today"></div>
+          </section>
+        </aside>
+      </div>
+    </div>
 
     <!-- One site -->
     <main class="page" data-page="site" hidden>

@@ -86,8 +86,11 @@ So the graph draws each site against *its own* usual time to answer, as ribbons 
 ribbon per site, touching, like cron-job.org's execution history. A ribbon's **thickness** is the
 site's time divided by its usual, so a site at its usual keeps a steady thickness and a site
 twice as slow is twice as thick. Ribbons are stacked calmest at the bottom, so a slow site swells
-on top and doesn't lift the others. Orange covers the stretch when a site was slower than usual,
-red where its checks failed. While a site is still learning its usual, its thickness is
+on top and doesn't lift the others. Amber covers the stretch when a site was slower than usual.
+There are no names on the graph: point at it and the box lists every site with its colour, in
+the order the ribbons are stacked, top first (#216). Failed checks aren't drawn here: outages are
+in the headline, "Needs you" and the sentence on where the downtime went, and each site's page
+has the detail. While a site is still learning its usual, its thickness is
 against its own median, so it shows from the first check. "Usual" is the
 site's median at that hour of the day over the week before, so a site that's always slow, or
 always busy at 2 PM, isn't news. A site counts as slower than usual at 1.5 times its usual *and*
@@ -96,9 +99,9 @@ history, it's "still learning", and nothing is called slow. Medians, not average
 sides: one slow check shouldn't move a half-hour.
 
 **Hover for the numbers.** Point at either graph (or tap it, or focus it and use the arrow keys)
-and a box gives that half-hour's values: on the overview, each site's time against its usual,
-slower ones first; on a site's page, each part of the check, the typical and slowest answer, and
-how many checks failed. A
+and a box gives that half-hour's values: on the overview, each site's colour and its time
+against its usual, top of the stack first; on a site's page, each part of the check, the typical
+and slowest answer, and how many checks failed. A
 screen reader hears the same values. The page
 refreshes every minute. `/?demo` shows recorded sample data, played through the
 real incident and alert code, so anyone can try it without an account.
@@ -122,6 +125,12 @@ one place. The slowest answer is still in the hover box and the "Slow answer (95
 Click a site for its own page: its chart, its failed checks with their errors and its incidents,
 and buttons to rename, pause or delete it (Delete sits apart, so it isn't hit by mistake). Its
 certificate section has the switch for certificate checks.
+
+**The logo's pulse (#216).** The pulse line in the logo beats only when something happens: once
+when you arrive, once each time the data refreshes (so you can see it's live and just checked),
+and for as long as you're waiting on the server (signing in, switching Days, Weeks or Months,
+opening a page), if that takes more than a quarter of a second. It never loops on its own, and
+with reduced motion switched on it stays still.
 
 **Getting around.** A sidebar with a word beside every icon; on a phone, a tab bar along the
 bottom, with the words under the icons. Your initial at the top right opens a menu: who is signed

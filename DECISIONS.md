@@ -525,3 +525,17 @@ so. The dashed "slowest" line is gone from the graph (the value is in the hover 
 tile). Checks from before the migration and ping checks have no phases, so those slices show
 one plain band; DNS can't be split from connecting without resolving separately. The dashboard
 runs four more median queries per load.
+
+## 036. The overview names sites in its hover; the logo beats when something happens (3 January 2027)
+
+**Decision.** (#216) The overview graph loses the site names at its right edge and its red
+failed-checks overlay; the hover box lists each site with its colour, in the order the ribbons
+are stacked. "Needs you" starts level with the stat tiles: the headline spans both columns.
+Single-column pages are centred in the space beside the nav. The logo's pulse beats once on
+arrival, once per refresh, and continuously while a requested load takes over 250 ms.
+**Why.** The owner found the edge names untidy and the Certificates page left-aligned on wide
+screens. The red overlay only marked slices where every check failed, a sliver nobody saw, and
+outages are already the headline. A logo that loops is noise; one that beats when data arrives
+says the page is live, and while waiting, that something is happening.
+**Cost.** Without a pointer (a glance, a screenshot) the overview doesn't say which ribbon is
+which; the cards below and the hover do. With reduced motion the pulse says nothing.

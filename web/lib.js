@@ -543,7 +543,7 @@ export function typicalSite(sites) {
 // are stacked calmest first, so a slow site swells on top and moves nothing.
 
 export const RIBBON_MAX = 4; // thicker than 4× usual is drawn as 4×
-const RIBBON_FAILED = 0.35; // a failed stretch: a thin coral band, not nothing
+const RIBBON_FAILED = 0.35; // a failed stretch: a thin band, so the ribbon doesn't vanish
 
 const middle = (values) => {
   const sorted = values.filter((v) => v != null).sort((a, b) => a - b);
@@ -579,7 +579,6 @@ export function ribbonStack(sites) {
     return {
       site, lower, upper,
       unusual: site.series.map((p) => Boolean(p.unusual)),
-      failed: site.series.map((p) => p.checks > 0 && p.failed === p.checks),
     };
   });
   return { bands, height: Math.max(1, ...floor) };
@@ -684,8 +683,13 @@ export function bucketWords(startIso, seconds, view) {
 const checksWords = (n) => `${n} check${n === 1 ? "" : "s"}`;
 
 /** The overview graph's box for one bucket: each site's time against its
- * usual, slower-than-usual sites first. */
+ * usual, with its colour, in the order the ribbons are stacked, top first, so
+ * the box names the colours under the pointer (#216). Sites with no ribbon
+ * come last. */
 export function usualHover(sites, i, combined, seconds, view) {
+  const colors = siteColors(sites);
+  const stacked = ribbonStack(sites).bands.map((b) => b.site.id).reverse();
+  const place = (s) => (stacked.includes(s.id) ? stacked.indexOf(s.id) : stacked.length);
   const rows = sites
     .filter((s) => s.status !== "paused" && s.series[i])
     .map((s) => {
@@ -697,9 +701,11 @@ export function usualHover(sites, i, combined, seconds, view) {
           : p.unusual
             ? `${p.median_ms} ms · ${timesWords(p.ratio)} usual (${p.usual_ms} ms)`
             : `${p.median_ms} ms · usually ${p.usual_ms} ms`;
-      return { name: s.name, text, tone: p.unusual ? "warn" : p.median_ms == null && p.checks ? "down" : "calm", ratio: p.ratio ?? -1 };
+      return { name: s.name, text, tone: p.unusual ? "warn" : p.median_ms == null && p.checks ? "down" : "calm",
+        color: colors.get(s.id), place: place(s) };
     })
-    .sort((a, b) => (b.tone === "warn") - (a.tone === "warn") || b.ratio - a.ratio || a.name.localeCompare(b.name));
+    .sort((a, b) => a.place - b.place || a.name.localeCompare(b.name))
+    .map(({ place, ...row }) => row);
   const failed = combined?.[i]?.failed ?? 0;
   return {
     title: bucketWords(combined?.[i]?.start ?? sites[0]?.series[i]?.start, seconds, view),

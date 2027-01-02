@@ -54,6 +54,20 @@ html, body { background: var(--canvas); }
 
 .wordmark { display: inline-flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 700; letter-spacing: -0.03em; color: var(--strong); text-decoration: none; }
 .wordmark:hover { text-decoration: none; }
+/* The pulse (#216): a bright stretch runs along the line once (.beat), or
+   again and again while waiting on the server (.busy). See logo.js. */
+.wordmark .mark .trace { stroke: #dffbf4; stroke-width: 2.8; stroke-dasharray: 0.22 1; stroke-dashoffset: 0.22; opacity: 0;
+  filter: drop-shadow(0 0 2px rgba(94, 224, 200, 0.9)); }
+.wordmark.beat .mark .trace { animation: logo-pulse 1.1s cubic-bezier(.45, 0, .25, 1) 1; }
+.wordmark.busy .mark .trace { animation: logo-pulse 1.1s cubic-bezier(.45, 0, .25, 1) infinite; }
+@keyframes logo-pulse {
+  0% { stroke-dashoffset: 0.22; opacity: 1; }
+  85% { opacity: 1; }
+  100% { stroke-dashoffset: -1; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wordmark .mark .trace { animation: none !important; }
+}
 .wordmark .mark { width: 26px; height: 26px; flex: none; fill: none; stroke: var(--ok); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 
 /* --- Controls ---------------------------------------------------------------- */
@@ -135,7 +149,11 @@ body:has(#signin:not([hidden])) .backdrop { display: grid; place-items: center; 
 .badge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--down); color: #140a04; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
 .badge.warn { background: var(--warn); color: #140f03; }
 
-.main, .page { flex: 999 1 600px; min-width: 0; padding-top: 24px; display: flex; flex-direction: column; gap: 24px; }
+.main, .page, .overview { flex: 999 1 600px; min-width: 0; padding-top: 24px; display: flex; flex-direction: column; gap: 24px; }
+/* Single-column pages sit in the middle of the space beside the nav (#216). */
+.page { margin-inline: auto; }
+.overview-cols { display: flex; align-items: flex-start; gap: 24px; }
+.overview .main, .overview .side { padding-top: 0; }
 .side { flex: 0 1 320px; min-width: 280px; padding-top: 24px; display: flex; flex-direction: column; gap: 24px; }
 .page.narrow { max-width: 680px; }
 .page h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
@@ -206,18 +224,15 @@ body:has(#signin:not([hidden])) .backdrop { display: grid; place-items: center; 
 /* The overview's ribbons (#208) */
 .ribbon-chart .y-labels { display: none; }
 .ribbon-chart .chart-plot, .ribbon-chart .x-labels { padding-left: 0; }
-.chart-notes { position: absolute; inset: 0; pointer-events: none; }
 .panel-lede { margin: -4px 0 12px; max-width: 760px; }
 .key-phase { display: inline-block; width: 16px; height: 9px; border-radius: 2px; }
-.ribbon-name { position: absolute; right: 8px; transform: translateY(-50%); font-size: 12px; font-weight: 600; line-height: 1;
-  white-space: nowrap; color: var(--strong); text-shadow: 0 0 4px var(--panel), 0 0 2px var(--panel); }
-.ribbon-name.slow { color: var(--warn); }
 /* Hover, tap or arrow keys over a graph (#195) */
 .hover-line { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--text); opacity: .4; pointer-events: none; }
 .hover-box { position: absolute; top: 6px; min-width: 190px; max-width: 300px; padding: 8px 10px; border-radius: 4px;
   background: var(--raised); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6); font-size: 12px; pointer-events: none; z-index: 2; }
 .hover-title { color: var(--muted); margin-bottom: 6px; }
 .hover-row { display: flex; justify-content: space-between; gap: 14px; padding: 2px 0; }
+.hover-row .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 7px; vertical-align: -1px; }
 .hover-row.warn span:first-child, .hover-row.warn .num { color: var(--warn); }
 .hover-row.down .num { color: var(--down); }
 .hover-note { margin-top: 6px; color: var(--down); }
@@ -410,7 +425,8 @@ dialog > h2, dialog > p { margin: 0 0 12px; }
   .demo-note .long { display: none; }
   .demo-note .short { display: inline; }
   .layout { display: block; padding: 0 14px 96px; }
-  .main, .page, .side { padding-top: 18px; }
+  .page, .overview { padding-top: 18px; }
+  .overview-cols { display: block; }
   .side { margin-top: 24px; min-width: 0; }
   .sidenav { position: fixed; top: auto; bottom: 0; left: 0; right: 0; z-index: 20; height: auto; flex-direction: row; justify-content: space-around;
     padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); border-right: 0; border-top: 1px solid var(--line); }
