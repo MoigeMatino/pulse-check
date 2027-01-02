@@ -34,6 +34,8 @@ import {
   bucketWords,
   usualHover,
   siteHover,
+  phaseStack,
+  runs,
   hoverSentence,
   clock,
   timesWords,
@@ -551,14 +553,37 @@ test("the overview box puts slower-than-usual sites first, in words", () => {
   assert.equal(box.note, "6 checks failed");
 });
 
-test("a site's box gives the average, slowest and checks, or says there were none", () => {
+test("a site's box gives each part, the typical and slowest answer and checks, or says there were none (#203)", () => {
   const start = new Date(Date.UTC(2026, 11, 29, 14)).toISOString();
-  const box = siteHover({ start, checks: 6, failed: 1, avg_ms: 120, max_ms: 300 }, 1800, "Days");
-  assert.deepEqual(box.rows.map((r) => r.text), ["120 ms", "300 ms", "6, 1 failed"]);
+  const phases = { connect_ms: 18, tls_ms: 26, wait_ms: 70, download_ms: 6 };
+  const box = siteHover({ start, checks: 6, failed: 1, avg_ms: 130, median_ms: 120, max_ms: 300, phases }, 1800, "Days");
+  assert.deepEqual(box.rows.map((r) => [r.name, r.text]), [
+    ["Downloading", "6 ms"], ["Waiting for the server", "70 ms"], ["Secure handshake", "26 ms"], ["Connecting", "18 ms"],
+    ["Typical answer", "120 ms"], ["Slowest", "300 ms"], ["Checks", "6, 1 failed"],
+  ]);
+  // Older checks and pings aren't split: the box says so.
+  const plain = siteHover({ start, checks: 6, failed: 0, median_ms: 120, max_ms: 300, phases: null }, 1800, "Days");
+  assert.deepEqual(plain.rows.map((r) => r.name), ["Typical answer", "Slowest", "Checks"]);
+  assert.match(plain.note, /Not split into parts/);
   assert.deepEqual(siteHover({ start, checks: 0, failed: 0, avg_ms: null, max_ms: null }, 1800, "Days").rows.map((r) => r.text),
     ["none in this time"]);
   assert.equal(hoverSentence({ title: "2 PM–2:30 PM", rows: [{ name: "Average", text: "120 ms" }], note: "1 check failed" }),
     "2 PM–2:30 PM. Average: 120 ms. 1 check failed.");
+});
+
+test("phases stack in the order they happen, with gaps where a slice isn't split (#203)", () => {
+  const p = (connect, tls, wait, download) => ({ phases: { connect_ms: connect, tls_ms: tls, wait_ms: wait, download_ms: download }, median_ms: 1 });
+  const series = [{ phases: null, median_ms: 90 }, p(10, 20, 100, 5), p(12, 22, 300, 6), { phases: null, median_ms: null }];
+  const { bands, whole, height, measured } = phaseStack(series);
+  assert.deepEqual(bands.map((b) => b.phase.key), ["connect_ms", "tls_ms", "wait_ms", "download_ms"]);
+  assert.deepEqual(bands[2].lower, [null, 30, 34, null]); // waiting sits on connecting and the handshake
+  assert.deepEqual(bands[3].upper, [null, 135, 340, null]);
+  assert.deepEqual(whole, [90, null, null, null]); // answered, not split: one plain band
+  assert.equal(height, 340);
+  assert.equal(measured, 2);
+  // Plain http: no handshake band at all.
+  assert.deepEqual(phaseStack([p(10, null, 100, 5)]).bands.map((b) => b.phase.key), ["connect_ms", "wait_ms", "download_ms"]);
+  assert.deepEqual(runs([null, 1, 2, null, 3]), [[1, 2], [4, 4]]);
 });
 
 test("certificates have their own page, and certificate items lead there (#201)", () => {

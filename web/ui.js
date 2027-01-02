@@ -1,8 +1,8 @@
 // Pieces the pages share: element lookup, site avatars, the response-time chart.
 
 import {
-  areaPath, bucketAt, chartPoints, clock, escapeHtml as e, failedSpans, hoverSentence, niceMax, parseTime, ribbonStack,
-  siteColors, smoothPath, STATUS_COLORS, timesWords,
+  bucketAt, clock, escapeHtml as e, failedSpans, hoverSentence, niceMax, parseTime, phaseStack,
+  ribbonStack, runs, siteColors, smoothPath, STATUS_COLORS, timesWords,
 } from "./lib.js";
 
 export const $ = (id) => document.getElementById(id);
@@ -153,33 +153,52 @@ export function drawRibbons({ svg, yLabels, xLabels, notes }, { sites, start, en
     `<span>${e(axisLabel(new Date(+from + ((to - from) * i) / 6), view))}</span>`).join("");
 }
 
-export function drawChart({ svg, yLabels, xLabels }, { series, dashed = [], start, end, view, label, color = "#5EE0C8" }) {
-  const max = niceMax([...series, ...dashed].map((p) => p.avg_ms));
+/** A site's response-time graph (#203): where its checks' time went, as
+ * touching ribbons in shades of the site's colour, connecting at the bottom.
+ * Slices not split into parts (older checks, pings) show their typical time as
+ * one plain band; slices with a failed check are shaded. */
+export function drawPhases({ svg, yLabels, xLabels, legend }, { series, start, end, view, label, color }) {
   const W = 1000, H = 220;
-  const points = chartPoints(series, W, H, max);
-  const width = W / Math.max(1, series.length - 1);
-  const spans = failedSpans(series.map((p) => ({ checks: p.failed ? 1 : 0, failed: p.failed ? 1 : 0 })));
-  // Half a slice either side of the failed points, kept inside the graph.
-  const shading = spans.map(([a, b]) => {
-    const from = Math.max(0, a * width - width / 2), to = Math.min(W, b * width + width / 2);
-    return `<rect x="${from}" y="0" width="${to - from}" height="${H}" fill="${C.down}" opacity="0.18"></rect>`;
-  }).join("");
+  const { bands, whole, height, measured } = phaseStack(series);
+  const max = niceMax([height]);
+  const count = Math.max(1, series.length);
+  const x = (i) => (count === 1 ? W / 2 : (i / (count - 1)) * W);
+  const y = (v) => H - (v / max) * H;
+  const edge = (values, [a, b]) => values.slice(a, b + 1).map((v, i) => [x(a + i), y(v)]);
+  const ribbon = (upper, lower, run, opacity) => {
+    const top = smoothPath(edge(upper, run));
+    const bottom = lower ? smoothPath(edge(lower, run).reverse()).slice(1) : `${x(run[1])},${H}L${x(run[0])},${H}`;
+    return `<path d="${top}L${bottom}Z" fill="${color}" fill-opacity="${opacity}"></path>
+      <path d="${top}" fill="none" stroke="${color}" stroke-opacity="${Math.min(1, opacity + 0.3)}" stroke-width="1.4" vector-effect="non-scaling-stroke"></path>`;
+  };
+  const OPACITY = [0.2, 0.34, 0.55, 0.85];
+  const stretches = runs(series.map((p) => (p.phases ? 1 : null)));
+  const width = W / Math.max(1, count - 1);
+  const failed = failedSpans(series.map((p) => ({ checks: 1, failed: p.failed ? 1 : 0 })))
+    .map(([a, b]) => {
+      const from = Math.max(0, x(a) - width / 2), to = Math.min(W, x(b) + width / 2);
+      return `<rect x="${from}" y="0" width="${to - from}" height="${H}" fill="${C.down}" opacity="0.18"></rect>`;
+    }).join("");
   const grid = [0, 0.5, 1].map((t) => `<line x1="0" x2="${W}" y1="${t * H}" y2="${t * H}" stroke="#22262a" vector-effect="non-scaling-stroke"></line>`).join("");
-  const fill = `fill-${svg.id}`;
-  svg.innerHTML = `
-    <defs><linearGradient id="${fill}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".30"></stop><stop offset="1" stop-color="${color}" stop-opacity=".03"></stop></linearGradient></defs>
-    ${grid}${shading}
-    <path d="${areaPath(points, H)}" fill="url(#${fill})"></path>
-    <path d="${smoothPath(chartPoints(dashed, W, H, max))}" fill="none" stroke="#e9ece3" stroke-width="1.6" stroke-dasharray="6 6" opacity=".6" vector-effect="non-scaling-stroke"></path>
-    <path d="${smoothPath(points)}" fill="none" stroke="${color}" stroke-width="2.5" vector-effect="non-scaling-stroke"></path>`;
+  svg.innerHTML = grid + failed
+    + runs(whole).map((run) => ribbon(whole, null, run, 0.22)).join("")
+    + bands.map((band, n) => stretches.map((run) => ribbon(band.upper, band.lower, run, OPACITY[n] ?? 0.5)).join("")).join("");
   svg.closest("figure")?.style.setProperty("--site", color);
-  const failedBuckets = series.filter((p) => p.failed).length;
-  svg.setAttribute("aria-label",
-    `${label}, on a scale up to ${max} ms. ` +
-    (failedBuckets ? `Checks failed in ${failedBuckets} of ${series.length} periods.` : "No checks failed."));
+
+  // A swatch per phase, top of the stack first, as on the graph.
+  const key = (opacity, words) => `<span><i class="key-phase" style="background:${color};opacity:${opacity}"></i> ${e(words)}</span>`;
+  legend.innerHTML = [...bands].reverse().map((band) => key(OPACITY[bands.indexOf(band)] + 0.1, band.phase.name)).join("")
+    + (whole.some((v) => v != null) ? key(0.3, "not split into parts") : "")
+    + (failed ? `<span><i class="key-fail"></i> checks failed</span>` : "");
+
+  svg.setAttribute("aria-label", `${label}, on a scale up to ${max} ms. ` + (measured
+    ? bands.map((b) => {
+      const values = series.map((p) => p.phases?.[b.phase.key]).filter((v) => v != null).sort((p, q) => p - q);
+      return `${b.phase.name} typically ${values[Math.floor((values.length - 1) / 2)]} ms`;
+    }).join(", ") + "."
+    : "Not split into parts yet."));
   yLabels.innerHTML = `<span>${max} ms</span><span>${max / 2} ms</span><span>0</span>`;
   const from = parseTime(start), to = parseTime(end);
   xLabels.innerHTML = Array.from({ length: 7 }, (_, i) =>
     `<span>${e(axisLabel(new Date(+from + ((to - from) * i) / 6), view))}</span>`).join("");
-  return max;
 }

@@ -155,7 +155,7 @@
         <div class="stats" id="site-stats"></div>
         <section class="panel" aria-labelledby="site-chart-title">
           <div class="section-head">
-            <h2 id="site-chart-title">Response time</h2>
+            <h2 id="site-chart-title">Response time, and where it goes</h2>
             <span class="muted small" id="site-scope"></span>
             <div class="views" id="site-views" role="group" aria-label="Time range">
               <button type="button" data-view="Days">Days</button>
@@ -163,6 +163,8 @@
               <button type="button" data-view="Months">Months</button>
             </div>
           </div>
+          <p class="muted small panel-lede">Each check in four parts, stacked in the order they happen. A thick
+            "waiting" band is the server; a thick "connecting" band is the network or the address lookup.</p>
           <figure class="chart">
             <div class="chart-plot">
               <div class="y-labels num" id="site-y" aria-hidden="true"></div>
@@ -171,11 +173,7 @@
               </div>
             </div>
             <div class="x-labels num" id="site-x" aria-hidden="true"></div>
-            <figcaption class="legend">
-              <span><i class="key-line"></i> average</span>
-              <span><i class="key-dash"></i> slowest</span>
-              <span><i class="key-fail"></i> checks failed</span>
-            </figcaption>
+            <figcaption class="legend" id="site-legend"></figcaption>
           </figure>
         </section>
         <div class="two-col">

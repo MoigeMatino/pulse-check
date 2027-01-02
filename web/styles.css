@@ -192,8 +192,6 @@ body:has(#signin:not([hidden])) .backdrop { display: grid; place-items: center; 
 .chart-explain { margin: -4px 0 12px; font-size: 13px; color: var(--muted); }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px; font-size: 12px; color: var(--muted); }
 .legend i { display: inline-block; vertical-align: middle; margin-right: 6px; }
-.key-line { width: 16px; height: 3px; border-radius: 2px; background: var(--site, var(--info)); }
-.key-dash { width: 16px; border-top: 2px dashed var(--text); }
 .key-slow { width: 16px; height: 9px; border-radius: 2px; background: var(--warn); }
 .key-fail { width: 16px; height: 9px; border-radius: 2px; background: var(--down); }
 .key-sites { width: 16px; height: 9px; border-radius: 2px; background: linear-gradient(180deg, #24748f 0 33%, #2ee0bf 33% 66%, #9cfcac 66%); }
@@ -201,6 +199,8 @@ body:has(#signin:not([hidden])) .backdrop { display: grid; place-items: center; 
 .ribbon-chart .y-labels { display: none; }
 .ribbon-chart .chart-plot, .ribbon-chart .x-labels { padding-left: 0; }
 .chart-notes { position: absolute; inset: 0; pointer-events: none; }
+.panel-lede { margin: -4px 0 12px; max-width: 760px; }
+.key-phase { display: inline-block; width: 16px; height: 9px; border-radius: 2px; }
 .ribbon-name { position: absolute; right: 8px; transform: translateY(-50%); font-size: 12px; font-weight: 600; line-height: 1;
   white-space: nowrap; color: var(--strong); text-shadow: 0 0 4px var(--panel), 0 0 2px var(--panel); }
 .ribbon-name.slow { color: var(--warn); }

@@ -586,6 +586,46 @@ export function ribbonStack(sites) {
 }
 
 
+// Where a check's time goes (#203), in the order it's spent: stacked from
+// the bottom, so the ribbons read left to right like the request itself.
+export const PHASES = [
+  { key: "connect_ms", name: "Connecting", hint: "the network or the address lookup" },
+  { key: "tls_ms", name: "Secure handshake", hint: "setting up https" },
+  { key: "wait_ms", name: "Waiting for the server", hint: "the server working out its answer" },
+  { key: "download_ms", name: "Downloading", hint: "the size of the page" },
+];
+
+/** A site's series as stacked phase ribbons: each band's lower and upper
+ * edge per bucket, null where the bucket isn't split into phases. A phase no
+ * bucket measured (the handshake of a plain-http site) is left out. `whole`
+ * is the typical time of buckets that have answers but no phases (checks from
+ * before #203, or pings), drawn as one plain band so the graph has no hole. */
+export function phaseStack(series) {
+  const shown = PHASES.filter((ph) => series.some((p) => p.phases?.[ph.key] != null));
+  let floor = series.map((p) => (p.phases ? 0 : null));
+  const bands = shown.map((phase) => {
+    const lower = floor;
+    const upper = series.map((p, i) => (p.phases ? lower[i] + (p.phases[phase.key] ?? 0) : null));
+    floor = upper;
+    return { phase, lower, upper };
+  });
+  const whole = series.map((p) => (!p.phases && p.median_ms != null ? p.median_ms : null));
+  const tops = [...floor, ...whole].filter((v) => v != null);
+  return { bands, whole, height: tops.length ? Math.max(...tops) : 0, measured: floor.filter((v) => v != null).length };
+}
+
+/** The runs of consecutive buckets that have a value: [[first, last], ...]. */
+export function runs(values) {
+  const found = [];
+  values.forEach((v, i) => {
+    if (v == null) return;
+    const last = found.at(-1);
+    if (last && last[1] === i - 1) last[1] = i;
+    else found.push([i, i]);
+  });
+  return found;
+}
+
 /** 3 → "3×", 3.4 → "3.4×", 12.6 → "13×". */
 export function timesWords(ratio) {
   return `${ratio >= 10 ? Math.round(ratio) : Math.round(ratio * 10) / 10}×`;
@@ -668,17 +708,26 @@ export function usualHover(sites, i, combined, seconds, view) {
   };
 }
 
-/** A site's graph box for one bucket: typical and slowest answer, and checks. */
+/** A site's graph box for one bucket (#203): each part's time, top of the
+ * stack first as on the graph, then the typical and slowest answer and the
+ * checks. A bucket not split into parts says why. */
 export function siteHover(point, seconds, view) {
-  const rows = point.checks
-    ? [
-        { name: "Average", text: point.avg_ms == null ? "no answers" : `${point.avg_ms} ms`, tone: "calm" },
-        { name: "Slowest", text: point.max_ms == null ? "–" : `${point.max_ms} ms`, tone: "calm" },
-        { name: "Checks", text: point.failed ? `${point.checks}, ${point.failed} failed` : `${point.checks}, all fine`,
-          tone: point.failed ? "down" : "calm" },
-      ]
-    : [{ name: "Checks", text: "none in this time", tone: "calm" }];
-  return { title: bucketWords(point.start, seconds, view), rows, note: "" };
+  const title = bucketWords(point.start, seconds, view);
+  if (!point.checks) return { title, rows: [{ name: "Checks", text: "none in this time", tone: "calm" }], note: "" };
+  const parts = point.phases
+    ? PHASES.filter((ph) => point.phases[ph.key] != null)
+      .map((ph) => ({ name: ph.name, text: `${point.phases[ph.key]} ms`, tone: "" })).reverse()
+    : [];
+  const rows = [
+    ...parts,
+    { name: "Typical answer", text: point.median_ms == null ? "no answers" : `${point.median_ms} ms`, tone: "calm" },
+    { name: "Slowest", text: point.max_ms == null ? "–" : `${point.max_ms} ms`, tone: "calm" },
+    { name: "Checks", text: point.failed ? `${point.checks}, ${point.failed} failed` : `${point.checks}, all fine`,
+      tone: point.failed ? "down" : "calm" },
+  ];
+  const note = point.phases ? "Each part's typical time, so together they're close to, not exactly, the typical answer."
+    : point.median_ms != null ? "Not split into parts: checked before PulseCheck timed them, or by ping." : "";
+  return { title, rows, note };
 }
 
 /** The box as one sentence, for screen readers. */
