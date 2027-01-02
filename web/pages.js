@@ -341,6 +341,16 @@ async function copy(text, button) {
   setTimeout(() => (button.textContent = button.dataset.label), 2000);
 }
 
+// In the demo, trying to make or revoke a token points at the note that says
+// it's off, instead of an error repeating it (#202).
+function nudgeDemoNote() {
+  const note = $("token-demo");
+  note.classList.remove("nudge");
+  void note.offsetWidth; // restart the highlight
+  note.classList.add("nudge");
+  note.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
 export function setupTokens({ reload }) {
   const form = $("token-form");
   for (const id of ["token-copy", "command-copy"]) $(id).dataset.label = $(id).textContent;
@@ -348,6 +358,7 @@ export function setupTokens({ reload }) {
     event.preventDefault();
     $("token-error").textContent = "";
     $("token-saved").textContent = "";
+    if (data.isDemo) return nudgeDemoNote();
     const name = form.name.value.trim();
     if (!name) return ($("token-error").textContent = "Give the token a name, so you can tell it apart later.");
     const button = form.querySelector("button[type=submit]");
@@ -376,8 +387,9 @@ export function setupTokens({ reload }) {
   $("token-list").addEventListener("click", async (event) => {
     const button = event.target.closest("[data-revoke]");
     if (!button) return;
-    const sure = confirm(`Revoke "${button.dataset.name}"? Anything using it stops working at once. This can't be undone.`);
-    if (!sure) return;
+    // The demo changes nothing, so it doesn't ask "are you sure?" first: it says so (#202).
+    if (data.isDemo) return nudgeDemoNote();
+    if (!confirm(`Revoke "${button.dataset.name}"? Anything using it stops working at once. This can't be undone.`)) return;
     $("token-error").textContent = "";
     try {
       await data.revokeToken(button.dataset.revoke);
