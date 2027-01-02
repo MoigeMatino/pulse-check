@@ -28,4 +28,5 @@ learned.
 | 20 | [Hover for the numbers](20-graph-hover.md) | done |
 | 21 | [Shades of up](21-shades-of-up.md) | done |
 | 22 | [The Certificates page](22-certificates-page.md) | done |
-| 23 | [Ribbons on the overview](23-overview-ribbons.md) | in review |
+| 23 | [Ribbons on the overview](23-overview-ribbons.md) | done |
+| 24 | [A UI/UX review, and Grafana's palette](24-ux-review.md) | in review |

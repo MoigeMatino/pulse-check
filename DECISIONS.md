@@ -461,3 +461,25 @@ shows from the first check.
 **Cost.** A site above a slow one still rises with it when several are slow at once. Thickness is
 harder to compare by eye than a line's height. The cap at 4× hides how much slower a very slow
 site was; the hover and the sentence under the graph say it.
+
+## 033. Grafana's palette, with status and identity kept apart (2 January 2027)
+
+**Decision.** After a UI/UX review (#211) the dashboard uses Grafana's dark theme: canvas
+`#111217`, panels `#181b1f`, text `#ccccdc`, primary blue buttons, Inter for tabular numbers.
+Green `#73BF69`, orange `#FF9830` and red `#F2495C` mean up, needs a look and down, and appear
+nowhere else; a status is always a dot and words. Each site has one colour from Grafana's blues,
+purples, cyans and pinks, everywhere and whatever its status. The Certificates page is
+restructured so each fact appears once: the answer, four stat tiles, the timeline, the
+shorter-certificate notice, one table. The icon rail becomes a labelled sidebar (a labelled tab
+bar on a phone), and the avatar opens a profile menu instead of signing you out (#180).
+**Why.** The owner wasn't happy with the palette and suggested Grafana's. The review found the
+deeper problem: colour meant two things. A site's avatar was its own shade while up and coral
+when down, and "amber" meant slow, settling, refusing and late. Grafana's separation (thresholds
+for state, a palette for series) fixes that. The site colours are measured: every pair at least
+20 apart in CIELAB ΔE, each at least 56 from the three status colours, all readable on the page
+(contrast at least 4.5). The Certificates page said the same expiry three times and summed up
+nothing. Icons without words make people remember what each one means.
+**Cost.** Six site colours from blues to pinks are closer to each other than a full rainbow
+would be (the nearest pair is 21.5 apart); the fourth status hue (yellow) is given up to keep
+orange and red apart. The sidebar takes 200 px on a wide screen. The old turquoise brand is
+gone: the pulse line is green now.
