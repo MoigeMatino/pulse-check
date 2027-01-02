@@ -903,35 +903,33 @@ export function mcpCommand(token, appUrl) {
 // Sites that are up each get a shade from mint to teal, so a page of healthy sites isn't one
 // flat colour. The colours that mean something (coral, amber, grey) stay as they are.
 
-// Each site's own colour (#211): from Grafana's blues, purples and cyans, so
-// it never looks like a status. Every pair is at least 20 apart in CIELAB ΔE,
-// and each is at least 56 from the green, orange and red that mean up, needs a
-// look and down. Status is always a dot and a word besides.
-export const SITE_COLORS = ["#5794F2", "#B877D9", "#70DBED", "#E5A8E2", "#82B5D8", "#F9D9F9"];
+// Each site's own colour (#213): one gradient in PulseCheck's turquoise family,
+// from pale mint to deep teal, lightest to darkest. The closest pair is 9.8
+// apart in CIELAB ΔE (the first greens, in no order, were 6.7), each is at
+// least 50 from the amber and orange that mean needs a look and down, and all
+// are readable on the page. "Up" is aqua from the same family: status always
+// has words beside it, so the two are never confused.
+export const SITE_COLORS = ["#9CFCAC", "#74F6A6", "#50EDAE", "#2EE0BF", "#25B6BB", "#24748F"];
 
 /** Status colours (Grafana's): the only place green, orange and red appear. */
-export const STATUS_COLORS = { ok: "#73BF69", warn: "#FF9830", down: "#F2495C", calm: "#8E8E9E" };
+export const STATUS_COLORS = { ok: "#5EE0C8", warn: "#F2C25B", down: "#FF9A6B", calm: "#828A86" };
 
-/** A small, stable number from a site's id (FNV-1a). */
-export function idHash(id) {
-  let hash = 2166136261;
-  for (const ch of String(id)) hash = Math.imul(hash ^ ch.codePointAt(0), 16777619) >>> 0;
-  return hash;
-}
-
-/** Each site's colour: its id picks one; if another site already has it, the
- * next free one. Sites are taken in id order, so the same sites always get the
- * same colours, whatever their status. */
+/** Each site's colour (#213): watched sites in id order are spread evenly
+ * along the gradient, so a few sites get steps far apart (four take the 1st,
+ * 3rd, 4th and 6th) instead of two landing side by side. The same sites always
+ * get the same colours, whatever their order on the page; being down or slow
+ * changes nothing. A paused site is in no graph: it's quiet grey, and leaves
+ * its step to the sites still watched. Adding or pausing a site can move the
+ * others along. More sites than steps: they wrap round. */
+export const PAUSED_COLOR = "#5B6260";
 export function siteColors(sites) {
-  const shades = new Map(), taken = new Set();
-  for (const site of [...sites].sort((a, b) => String(a.id).localeCompare(String(b.id)))) {
-    let i = idHash(site.id) % SITE_COLORS.length;
-    for (let tries = 0; taken.has(i) && tries < SITE_COLORS.length; tries++) i = (i + 1) % SITE_COLORS.length;
-    taken.add(i);
-    shades.set(site.id, SITE_COLORS[i]);
-    if (taken.size === SITE_COLORS.length) taken.clear(); // more sites than shades: start again
-  }
-  return shades;
+  const sorted = [...sites].sort((a, b) => String(a.id).localeCompare(String(b.id)));
+  const watched = sorted.filter((s) => s.status !== "paused");
+  const steps = SITE_COLORS.length, n = watched.length;
+  const step = (i) => (n === 1 ? 0 : n <= steps ? Math.round((i * (steps - 1)) / (n - 1)) : i % steps);
+  const colors = new Map(sorted.filter((s) => s.status === "paused").map((s) => [s.id, PAUSED_COLOR]));
+  watched.forEach((s, i) => colors.set(s.id, SITE_COLORS[step(i)]));
+  return colors;
 }
 
 /** WCAG contrast ratio between two colours (#rrggbb). */

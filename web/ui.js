@@ -6,9 +6,9 @@ import {
 } from "./lib.js";
 
 export const $ = (id) => document.getElementById(id);
-// What each status looks like: Grafana's green, orange and red, grey when quiet.
+// What each status looks like: aqua, amber and soft orange, grey when quiet.
 const C = STATUS_COLORS;
-export const TONE = { down: C.down, recovering: C.warn, refusing: C.warn, waiting: C.calm, up: C.ok, paused: "#6E6F7A" };
+export const TONE = { down: C.down, recovering: C.warn, refusing: C.warn, waiting: C.calm, up: C.ok, paused: "#5B6260" };
 const TONE_NAME = { down: "down", recovering: "warn", refusing: "warn", waiting: "calm", up: "ok", paused: "calm" };
 export const toneOf = (status) => TONE_NAME[status] ?? "calm";
 export const RANGE = { Days: "24h", Weeks: "7d", Months: "30d" };
@@ -22,7 +22,7 @@ export function useColors(sites) {
 
 /** A site's own colour, whatever its status: it says which site, never how it is. */
 export function siteColor(site) {
-  return colors.get(site.id) ?? "#5794F2";
+  return colors.get(site.id) ?? "#5EE0C8";
 }
 
 /** A status as a coloured dot and words: colour is never the only signal. */
@@ -153,7 +153,7 @@ export function drawRibbons({ svg, yLabels, xLabels, notes }, { sites, start, en
     `<span>${e(axisLabel(new Date(+from + ((to - from) * i) / 6), view))}</span>`).join("");
 }
 
-export function drawChart({ svg, yLabels, xLabels }, { series, dashed = [], start, end, view, label, color = "#5794F2" }) {
+export function drawChart({ svg, yLabels, xLabels }, { series, dashed = [], start, end, view, label, color = "#5EE0C8" }) {
   const max = niceMax([...series, ...dashed].map((p) => p.avg_ms));
   const W = 1000, H = 220;
   const points = chartPoints(series, W, H, max);
@@ -164,13 +164,13 @@ export function drawChart({ svg, yLabels, xLabels }, { series, dashed = [], star
     const from = Math.max(0, a * width - width / 2), to = Math.min(W, b * width + width / 2);
     return `<rect x="${from}" y="0" width="${to - from}" height="${H}" fill="${C.down}" opacity="0.18"></rect>`;
   }).join("");
-  const grid = [0, 0.5, 1].map((t) => `<line x1="0" x2="${W}" y1="${t * H}" y2="${t * H}" stroke="#2c2f36" vector-effect="non-scaling-stroke"></line>`).join("");
+  const grid = [0, 0.5, 1].map((t) => `<line x1="0" x2="${W}" y1="${t * H}" y2="${t * H}" stroke="#22262a" vector-effect="non-scaling-stroke"></line>`).join("");
   const fill = `fill-${svg.id}`;
   svg.innerHTML = `
     <defs><linearGradient id="${fill}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".30"></stop><stop offset="1" stop-color="${color}" stop-opacity=".03"></stop></linearGradient></defs>
     ${grid}${shading}
     <path d="${areaPath(points, H)}" fill="url(#${fill})"></path>
-    <path d="${smoothPath(chartPoints(dashed, W, H, max))}" fill="none" stroke="#ccccdc" stroke-width="1.6" stroke-dasharray="6 6" opacity=".6" vector-effect="non-scaling-stroke"></path>
+    <path d="${smoothPath(chartPoints(dashed, W, H, max))}" fill="none" stroke="#e9ece3" stroke-width="1.6" stroke-dasharray="6 6" opacity=".6" vector-effect="non-scaling-stroke"></path>
     <path d="${smoothPath(points)}" fill="none" stroke="${color}" stroke-width="2.5" vector-effect="non-scaling-stroke"></path>`;
   svg.closest("figure")?.style.setProperty("--site", color);
   const failedBuckets = series.filter((p) => p.failed).length;
