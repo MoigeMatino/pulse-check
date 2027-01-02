@@ -236,6 +236,47 @@ body:has(#signin:not([hidden])) .backdrop { display: grid; place-items: center; 
 .hover-row.warn span:first-child, .hover-row.warn .num { color: var(--warn); }
 .hover-row.down .num { color: var(--down); }
 .hover-note { margin-top: 6px; color: var(--down); }
+.hover-hint { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); color: var(--primary); }
+.hover-hint .by-touch { display: none; }
+@media (hover: none) { .hover-hint .by-pointer { display: none; } .hover-hint .by-touch { display: inline; } }
+.pin-line { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--primary); pointer-events: none; }
+.ribbon-chart .check-strip { padding-left: 0; }
+.check-strip svg.pickable { cursor: pointer; }
+.chart-area svg { cursor: pointer; }
+
+/* A snapshot of one moment (#218): a drawer from the right, under the top bar. */
+.drawer { position: fixed; top: 56px; right: 0; bottom: 0; z-index: 15; width: min(460px, 100vw); overflow-y: auto;
+  background: var(--panel); border-left: 1px solid var(--line); box-shadow: -16px 0 40px rgba(0, 0, 0, 0.55);
+  animation: drawer-in .18s ease-out; }
+@keyframes drawer-in { from { transform: translateX(24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .drawer { animation: none; } }
+/* On a wide screen the page makes room: the drawer takes the side column's place. */
+@media (min-width: 1100px) {
+  body.snapshot-open .layout { padding-right: calc(min(460px, 100vw) + 24px); }
+  body.snapshot-open .overview .side { display: none; }
+}
+.drawer-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  padding: 18px 20px 14px; background: var(--panel); border-bottom: 1px solid var(--line-weak); }
+.drawer-head h2 { margin: 0 0 2px; font-size: 17px; outline: none; }
+.drawer-nav { display: flex; gap: 6px; }
+.drawer-nav button { min-width: 34px; }
+.drawer-body { padding: 14px 20px 28px; }
+.drawer-body[aria-busy] { opacity: .55; }
+.snap-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.snap-stats .stat { padding: 10px 12px; }
+.snap-h { font-size: 12px; text-transform: none; color: var(--muted); font-weight: 600; margin: 20px 0 6px; }
+.snap-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.snap-table td { padding: 8px 10px 8px 0; border-top: 1px solid var(--line-weak); vertical-align: top; }
+.snap-table td:last-child { padding-right: 0; text-align: right; white-space: nowrap; }
+.snap-table a { color: var(--strong); text-decoration: none; }
+.snap-table a:hover { text-decoration: underline; }
+.drawer .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 8px; vertical-align: -1px; }
+.snap-list { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.snap-list li { display: grid; grid-template-columns: 68px 1fr; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line-weak); }
+.snap-list b { color: var(--strong); font-weight: 600; margin-right: 4px; }
+.part-bar { display: flex; height: 6px; margin-top: 6px; border-radius: 2px; overflow: hidden; background: var(--line-weak); }
+.part-bar i { display: block; height: 100%; }
+
 .summary { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
 .summary:empty { display: none; }
 .summary p { margin: 0; }
@@ -420,6 +461,7 @@ dialog > h2, dialog > p { margin: 0 0 12px; }
 }
 /* A phone: the nav is a labelled tab bar along the bottom. */
 @media (max-width: 720px) {
+  .drawer { bottom: 64px; border-left: 0; } /* above the bottom nav */
   .topbar { padding: 0 14px; }
   .demo-note { font-size: 11px; margin-left: 0; }
   .demo-note .long { display: none; }

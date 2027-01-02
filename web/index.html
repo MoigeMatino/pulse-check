@@ -100,10 +100,20 @@
                   <svg id="chart" viewBox="0 0 1000 220" preserveAspectRatio="none" role="img"></svg>
                 </div>
               </div>
+              <div class="check-strip" aria-hidden="true">
+                <svg id="chart-checks" viewBox="0 0 1000 12" preserveAspectRatio="none"></svg>
+              </div>
               <div class="x-labels num" id="x-labels" aria-hidden="true"></div>
               <figcaption class="legend">
                 <span><i class="key-sites"></i> each site in its colour: point at the graph to see which</span>
                 <span><i class="key-slow"></i> slower than usual</span>
+              </figcaption>
+              <figcaption class="legend strip-legend">
+                <span>Checks:</span>
+                <span><i class="key-check ok"></i> every check answered</span>
+                <span><i class="key-check warn"></i> some failed</span>
+                <span><i class="key-check down"></i> none answered</span>
+                <span class="muted">Click the graph or a bar for a snapshot of that time</span>
               </figcaption>
             </figure>
             <div class="summary" id="summary"></div>
@@ -185,6 +195,7 @@
               <span><i class="key-check ok"></i> every check answered</span>
               <span><i class="key-check warn"></i> some failed</span>
               <span><i class="key-check down"></i> none answered</span>
+              <span class="muted">Click the graph or a bar for that time's checks, one by one</span>
             </figcaption>
           </figure>
         </section>
@@ -370,6 +381,22 @@
     <button type="button" class="primary danger" id="delete-confirm">Delete</button>
   </div>
 </dialog>
+
+<!-- A snapshot of one moment (#218): opens from the right, over the side column. -->
+<aside class="drawer" id="snapshot" role="dialog" aria-modal="false" aria-labelledby="snapshot-title" hidden>
+  <div class="drawer-head">
+    <div>
+      <h2 id="snapshot-title" tabindex="-1"></h2>
+      <span class="muted small"><span id="snapshot-day"></span> · a snapshot</span>
+    </div>
+    <div class="drawer-nav">
+      <button type="button" class="ghost small" id="snapshot-earlier" aria-label="Earlier">‹</button>
+      <button type="button" class="ghost small" id="snapshot-later" aria-label="Later">›</button>
+      <button type="button" class="ghost small" id="snapshot-close" aria-label="Close the snapshot">✕</button>
+    </div>
+  </div>
+  <div class="drawer-body" id="snapshot-body" aria-live="polite"></div>
+</aside>
 </div>
 </body>
 </html>

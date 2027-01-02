@@ -4,10 +4,11 @@
 import * as data from "./data.js";
 import {
   alertLine, escapeHtml as e, explanationView, formatDuration, formatMs, formatPercent, INCIDENT_STATE_WORDS,
-  incidentTimeline, mcpCommand, parseTime, preferencesBody, refusingNote, renewalLines, siteHover, sortIncidents, statusPill, tokenLine, visibleTokens,
+  incidentTimeline, mcpCommand, parseTime, preferencesBody, refusingNote, renewalLines, siteHover, siteSnapshot, sortIncidents, statusPill, tokenLine, visibleTokens,
   when,
 } from "./lib.js";
 import { $, avatar, drawPhases, RANGE_WORDS, setHover, siteColor, statusBadge } from "./ui.js";
+import { openSnapshot, siteBody } from "./snapshot.js";
 
 /** The error, with its HTTP status unless the error already says it. */
 function errorText(message, code) {
@@ -104,13 +105,23 @@ export function renderSite({ loaded, route, view }) {
     button.setAttribute("aria-pressed", String(button.dataset.view === view));
   }
   $("site-scope").textContent = RANGE_WORDS[view];
-  // One graph (#203): the response time, split into where it went.
+  // One graph (#203): the response time, split into where it went. A click
+  // opens that time's snapshot, every check one by one (#218).
+  const area = $("site-chart-area"), seconds = main.bucket_seconds, color = siteColor(site);
+  const pick = (index) => openSnapshot({
+    area, count: site.series.length, index, render: (m) => siteBody(m, color),
+    load: async (i) => {
+      const point = site.series[i], from = parseTime(point.start), to = new Date(+from + seconds * 1000);
+      const found = await data.checks(from, to, site.id);
+      return siteSnapshot({ point, seconds, view, checks: found.checks, truncated: found.truncated });
+    },
+  });
   drawPhases(
     { svg: $("site-chart"), yLabels: $("site-y"), xLabels: $("site-x"), legend: $("site-legend"), strip: $("site-checks") },
-    { series: site.series, start: main.start, end: main.end, view, color: siteColor(site),
+    { series: site.series, start: main.start, end: main.end, view, color, pick,
       label: `${site.name}: response time and where it went, ${RANGE_WORDS[view]}` }
   );
-  setHover($("site-chart-area"), site.series.length, (i) => siteHover(site.series[i], main.bucket_seconds, view));
+  setHover(area, site.series.length, (i) => siteHover(site.series[i], seconds, view), pick);
 
   const list = (failures?.data ?? []).slice().reverse();
   $("site-failures").innerHTML = list.length

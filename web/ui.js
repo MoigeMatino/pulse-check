@@ -48,8 +48,8 @@ function axisLabel(date, view) {
  * under them (#195). Call it on every draw: the listeners are added once and
  * read the latest data, so the minute's refresh keeps an open box current.
  * `describe(i)` gives { title, rows: [{ name, text, tone }], note }. */
-export function setHover(area, count, describe) {
-  area.hover = { count, describe };
+export function setHover(area, count, describe, pick = null) {
+  area.hover = { count, describe, pick };
   if (area.hoverShow) return area.hoverShow(area.hoverIndex);
   const svg = area.querySelector("svg");
   const line = Object.assign(document.createElement("div"), { className: "hover-line", hidden: true });
@@ -74,7 +74,8 @@ export function setHover(area, count, describe) {
     line.style.left = `${x * 100}%`;
     box.innerHTML = `<div class="hover-title">${e(info.title)}</div>` +
       info.rows.map((r) => `<div class="hover-row ${r.tone}"><span>${r.color ? `<i class="swatch" style="background:${e(r.color)}"></i>` : ""}${e(r.name)}</span><span class="num">${e(r.text)}</span></div>`).join("") +
-      (info.note ? `<div class="hover-note">${e(info.note)}</div>` : "");
+      (info.note ? `<div class="hover-note">${e(info.note)}</div>` : "") +
+      (area.hover.pick ? `<div class="hover-hint"><span class="by-pointer">Click</span><span class="by-touch">Tap again</span> for a snapshot of this time</div>` : "");
     // Beside the line, on whichever side keeps the box inside the graph.
     box.style.left = x > 0.55 ? "" : `calc(${x * 100}% + 12px)`;
     box.style.right = x > 0.55 ? `calc(${(1 - x) * 100}% + 12px)` : "";
@@ -88,7 +89,16 @@ export function setHover(area, count, describe) {
     return bucketAt((event.clientX - r.left) / r.width, area.hover.count);
   };
   svg.addEventListener("pointermove", (event) => show(under(event)));
-  svg.addEventListener("pointerdown", (event) => show(under(event)));
+  svg.addEventListener("pointerdown", (event) => {
+    area.tapWas = area.hoverIndex; // a first tap shows the box; a second opens the snapshot
+    show(under(event));
+  });
+  // A click opens that time's snapshot (#218); so does Enter on the graph.
+  svg.addEventListener("click", (event) => {
+    const i = under(event);
+    if (!area.hover.pick || (event.pointerType && event.pointerType !== "mouse" && area.tapWas !== i)) return;
+    area.hover.pick(i);
+  });
   // A mouse leaving hides the box; a finger lifting keeps it, until a tap elsewhere.
   svg.addEventListener("pointerleave", (event) => event.pointerType === "mouse" && hide());
   document.addEventListener("pointerdown", (event) => !area.contains(event.target) && hide());
@@ -97,9 +107,43 @@ export function setHover(area, count, describe) {
     const last = area.hover.count - 1, now = area.hoverIndex;
     const to = { ArrowLeft: (now ?? last + 1) - 1, ArrowRight: (now ?? -1) + 1, Home: 0, End: last }[event.key];
     if (event.key === "Escape") return hide();
+    if (event.key === "Enter" && area.hover.pick && now != null) return area.hover.pick(now);
     if (to == null) return;
     event.preventDefault();
     show(to);
+  });
+}
+
+/** Mark the slice a snapshot shows (#218), or none. */
+export function pinSlice(area, i, count) {
+  let pin = area.querySelector(".pin-line");
+  if (!pin) {
+    pin = Object.assign(document.createElement("div"), { className: "pin-line" });
+    area.append(pin);
+  }
+  pin.hidden = i == null;
+  if (i != null) pin.style.left = `${(count > 1 ? i / (count - 1) : 0.5) * 100}%`;
+}
+
+/** The checks, a strip under a graph (#203, on the overview since #218): one
+ * bar per slice, centred under its point, grey when every check answered,
+ * amber when some failed, orange when none did. A click on a bar calls
+ * `pick` with its slice. */
+export function drawCheckStrip(strip, series, pick = null) {
+  const W = 1000, count = Math.max(1, series.length);
+  const x = (i) => (count === 1 ? W / 2 : (i / (count - 1)) * W);
+  // Narrow enough that the end bars, held inside the frame, don't cover their neighbours.
+  const bar = (count === 1 ? W : W / (count - 1)) * 0.62;
+  strip.innerHTML = series.map((p, i) => {
+    if (!p.checks) return "";
+    const fill = !p.failed ? "#343a38" : p.failed === p.checks ? C.down : C.warn;
+    const left = Math.min(W - bar, Math.max(0, x(i) - bar / 2));
+    return `<rect x="${left}" y="0" width="${bar}" height="12" rx="1.5" fill="${fill}"></rect>`;
+  }).join("");
+  strip.classList.toggle("pickable", Boolean(pick));
+  strip.onclick = pick && ((event) => {
+    const r = strip.getBoundingClientRect();
+    pick(bucketAt((event.clientX - r.left) / r.width, count));
   });
 }
 
@@ -150,7 +194,7 @@ export function drawRibbons({ svg, yLabels, xLabels }, { sites, start, end, view
  * touching ribbons in shades of the site's colour, connecting at the bottom.
  * Slices not split into parts (older checks, pings) show their typical time as
  * one plain band. Failed checks get their own strip underneath. */
-export function drawPhases({ svg, yLabels, xLabels, legend, strip }, { series, start, end, view, label, color }) {
+export function drawPhases({ svg, yLabels, xLabels, legend, strip }, { series, start, end, view, label, color, pick = null }) {
   const W = 1000, H = 220;
   const { bands, whole, height, measured } = phaseStack(series);
   const max = niceMax([height]);
@@ -177,16 +221,7 @@ export function drawPhases({ svg, yLabels, xLabels, legend, strip }, { series, s
   legend.innerHTML = [...bands].reverse().map((band) => key(OPACITY[bands.indexOf(band)] + 0.1, band.phase.name)).join("")
     + (whole.some((v) => v != null) ? key(0.3, "not split into parts") : "");
 
-  // The checks, a strip under the graph: one bar per slice, grey when every
-  // check answered, amber when some failed, orange when none did (down).
-  // Each bar is centred under its slice's point on the graph.
-  const bar = (W / count) * 0.76;
-  strip.innerHTML = series.map((p, i) => {
-    if (!p.checks) return "";
-    const fill = !p.failed ? "#343a38" : p.failed === p.checks ? C.down : C.warn;
-    const left = Math.min(W - bar, Math.max(0, x(i) - bar / 2));
-    return `<rect x="${left}" y="0" width="${bar}" height="12" rx="1.5" fill="${fill}"></rect>`;
-  }).join("");
+  drawCheckStrip(strip, series, pick);
 
   svg.setAttribute("aria-label", `${label}, on a scale up to ${max} ms. ` + (measured
     ? bands.map((b) => {

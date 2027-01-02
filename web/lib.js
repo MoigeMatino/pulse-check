@@ -152,9 +152,17 @@ function localDay(date) {
  * and the alerts sent about them. */
 export function todayEvents(incidents, now) {
   const today = localDay(now);
+  return incidentEvents(incidents, (at) => localDay(at) === today)
+    .sort((a, b) => parseTime(b.at) - parseTime(a.at));
+}
+
+/** What happened, in words: incidents starting and ending, and alerts sent,
+ * for the moments `keep` (a Date test) accepts, in no particular order. "Today"
+ * and a snapshot's "What happened" (#218) share the wording. */
+export function incidentEvents(incidents, keep) {
   const events = [];
   const add = (at, kind, title, detail) => {
-    if (at && localDay(parseTime(at)) === today) events.push({ at, kind, title, detail });
+    if (at && keep(parseTime(at))) events.push({ at, kind, title, detail });
   };
   for (const i of incidents) {
     const name = i.website_name;
@@ -173,7 +181,7 @@ export function todayEvents(incidents, now) {
       add(alert.sent_at, "alert", `${how}: ${name} ${what}`, "");
     }
   }
-  return events.sort((a, b) => parseTime(b.at) - parseTime(a.at));
+  return events;
 }
 
 /** The short list at the top right: sites down or settling, then certificates
@@ -701,7 +709,7 @@ export function usualHover(sites, i, combined, seconds, view) {
           : p.unusual
             ? `${p.median_ms} ms · ${timesWords(p.ratio)} usual (${p.usual_ms} ms)`
             : `${p.median_ms} ms · usually ${p.usual_ms} ms`;
-      return { name: s.name, text, tone: p.unusual ? "warn" : p.median_ms == null && p.checks ? "down" : "calm",
+      return { id: s.id, name: s.name, text, tone: p.unusual ? "warn" : p.median_ms == null && p.checks ? "down" : "calm",
         color: colors.get(s.id), place: place(s) };
     })
     .sort((a, b) => a.place - b.place || a.name.localeCompare(b.name))
@@ -996,4 +1004,75 @@ export function contrastRatio(a, b) {
   };
   const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
+}
+
+// ---- A snapshot of one slice of a graph (#218) ----
+
+/** A check's result, in words: its time, a refusal, or why it failed. */
+export function checkResult(c) {
+  if (c.is_up) return c.response_time == null ? "Answered" : `Answered in ${c.response_time} ms`;
+  const code = c.status_code;
+  if (c.refused) return `Refused us${code ? ` (HTTP ${code})` : ""}`;
+  const text = c.error_message ?? "Failed";
+  return code && !String(text).includes(String(code)) ? `${text} (HTTP ${code})` : text;
+}
+
+const isFailure = (c) => !c.is_up && !c.refused;
+
+/** The overview's snapshot of slice i: the slice's numbers, each site that
+ * slice against its usual (in the graph's order, with its colour), the failed
+ * checks, and what happened. `checks` are that slice's checks, oldest first. */
+export function overviewSnapshot({ sites, i, seconds, view, checks, incidents, truncated = false }) {
+  const from = parseTime(sites.find((s) => s.series[i])?.series[i].start);
+  const to = new Date(+from + seconds * 1000);
+  const hover = usualHover(sites, i, null, seconds, view);
+  const watched = sites.filter((s) => s.status !== "paused" && s.series[i]);
+  const total = watched.reduce((n, s) => n + s.series[i].checks, 0);
+  const failedCount = watched.reduce((n, s) => n + s.series[i].failed, 0);
+  const answering = watched.filter((s) => s.series[i].checks && s.series[i].failed < s.series[i].checks).length;
+  const checked = watched.filter((s) => s.series[i].checks).length;
+  const byId = new Map(sites.map((s) => [s.id, s]));
+  const colors = siteColors(sites);
+  return {
+    from, to,
+    title: bucketWords(from.toISOString(), seconds, view),
+    stats: [
+      { label: "Checks", value: String(total), tone: "" },
+      { label: "Failed", value: String(failedCount), tone: failedCount ? "warn" : "" },
+      { label: "Sites answering", value: `${answering} of ${checked}`, tone: answering < checked ? "down" : "" },
+    ],
+    sites: hover.rows.map((row) => {
+      const s = watched.find((x) => x.id === row.id);
+      const p = s.series[i];
+      return { ...row, checks: !p.checks ? "no checks" : p.failed ? `${p.failed} of ${p.checks} failed` : `all ${p.checks} answered`,
+        checksTone: !p.failed ? "" : p.failed === p.checks ? "down" : "warn", href: `#/sites/${s.id}` };
+    }),
+    failed: checks.filter(isFailure).map((c) => ({
+      at: c.timestamp, site: byId.get(c.website_id)?.name ?? "A site", color: colors.get(c.website_id), result: checkResult(c),
+    })),
+    events: incidentEvents(incidents, (at) => at >= from && at < to).sort((a, b) => parseTime(a.at) - parseTime(b.at)),
+    note: truncated ? "More checks than one snapshot lists: these are the first." : "",
+  };
+}
+
+/** A site page's snapshot of slice i: the slice's numbers, then every check
+ * one by one, with its result and where its time went. */
+export function siteSnapshot({ point, seconds, view, checks, truncated = false }) {
+  const from = parseTime(point.start), to = new Date(+from + seconds * 1000);
+  return {
+    from, to,
+    title: bucketWords(point.start, seconds, view),
+    stats: [
+      { label: "Checks", value: String(point.checks), tone: "" },
+      { label: "Failed", value: String(point.failed), tone: point.failed ? (point.failed === point.checks ? "down" : "warn") : "" },
+      { label: "Typical answer", value: point.median_ms == null ? "none" : `${point.median_ms} ms`, tone: "" },
+    ],
+    checks: checks.map((c) => ({
+      at: c.timestamp,
+      result: checkResult(c),
+      tone: c.is_up ? "" : c.refused ? "warn" : "down",
+      parts: PHASES.filter((ph) => c[ph.key] != null).map((ph) => ({ name: ph.name, ms: c[ph.key] })),
+    })),
+    note: truncated ? "More checks than one snapshot lists: these are the first." : "",
+  };
 }

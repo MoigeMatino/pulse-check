@@ -4,6 +4,10 @@ import { test } from "node:test";
 
 import {
   areaPath,
+  checkResult,
+  incidentEvents,
+  overviewSnapshot,
+  siteSnapshot,
   chartPoints,
   downtimeSummary,
   minutesWords,
@@ -801,4 +805,71 @@ test("ribbons touch, calmest at the bottom, so a slow site swells on top", () =>
   assert.equal(height, 4.35);
   assert.deepEqual(bands[2].unusual, [false, true]);
   assert.deepEqual(ribbonStack([]).bands, []);
+});
+
+test("a check's result in words: its time, a refusal, or why it failed (#218)", () => {
+  assert.equal(checkResult({ is_up: true, response_time: 120 }), "Answered in 120 ms");
+  assert.equal(checkResult({ is_up: false, refused: true, status_code: 403 }), "Refused us (HTTP 403)");
+  assert.equal(checkResult({ is_up: false, status_code: 503, error_message: "Answered with HTTP 503" }), "Answered with HTTP 503");
+  assert.equal(checkResult({ is_up: false, status_code: 500, error_message: "Server error" }), "Server error (HTTP 500)");
+  assert.equal(checkResult({ is_up: false, error_message: null }), "Failed");
+});
+
+test("the overview's snapshot: the slice's numbers, each site, the failed checks and what happened in it (#218)", () => {
+  const start = "2026-12-29T16:30:00+00:00";
+  const at = (m) => new Date(Date.UTC(2026, 11, 29, 16, 30 + m)).toISOString().replace("Z", ""); // m minutes into the slice
+  const pt = (over) => ({ start, checks: 6, failed: 0, median_ms: 100, usual_ms: 100, ratio: 1, unusual: false, ...over });
+  const sites = [
+    { id: "s", name: "Shop", status: "up", series: [pt({})] },
+    { id: "b", name: "Blog", status: "recovering", series: [pt({ failed: 3, median_ms: 300, usual_ms: 298 })] },
+    { id: "o", name: "Old", status: "paused", series: [pt({ checks: 0 })] },
+  ];
+  const checks = [
+    { website_id: "b", timestamp: at(1), is_up: false, refused: false, status_code: 503, error_message: "Answered with HTTP 503" },
+    { website_id: "s", timestamp: at(2), is_up: true, response_time: 98 },
+    { website_id: "s", timestamp: at(3), is_up: false, refused: true, status_code: 403 }, // a refusal isn't a failure
+  ];
+  const incidents = [{
+    website_name: "Blog", kind: "down", started_at: at(1), last_error: "Answered with HTTP 503", recovered_at: at(31), times_down: 1,
+    alerts: [{ channel: "email", kind: "down", status: "sent", sent_at: at(11) }, { channel: "email", kind: "down", status: "failed", sent_at: at(12) }],
+  }];
+  const snap = overviewSnapshot({ sites, i: 0, seconds: 1800, view: "Days", checks, incidents });
+
+  assert.equal(+snap.to - +snap.from, 1800 * 1000);
+  assert.deepEqual(snap.stats.map((s) => [s.label, s.value, s.tone]), [
+    ["Checks", "12", ""], ["Failed", "3", "warn"], ["Sites answering", "2 of 2", ""],
+  ]);
+  // Sites as in the graph's box, paused ones left out, with how their checks went.
+  assert.deepEqual(snap.sites.map((s) => [s.name, s.checks, s.checksTone, s.href]), [
+    ["Blog", "3 of 6 failed", "warn", "#/sites/b"], ["Shop", "all 6 answered", "", "#/sites/s"],
+  ].sort((a, b) => snap.sites.findIndex((s) => s.name === a[0]) - snap.sites.findIndex((s) => s.name === b[0])));
+  assert.deepEqual(snap.failed.map((f) => [f.site, f.result]), [["Blog", "Answered with HTTP 503"]]);
+  assert.equal(snap.failed[0].color, siteColors(sites).get("b"));
+  // What happened inside the slice, oldest first: the recovery at 17:01 is in the next one, the failed alert isn't news.
+  assert.deepEqual(snap.events.map((e) => e.title), ["Blog stopped answering", "Emailed you: Blog is down"]);
+  assert.equal(snap.note, "");
+  assert.match(overviewSnapshot({ sites, i: 0, seconds: 1800, view: "Days", checks, incidents, truncated: true }).note, /first/);
+});
+
+test("a site's snapshot lists every check with its result and where its time went (#218)", () => {
+  const point = { start: "2026-12-29T16:30:00+00:00", checks: 2, failed: 1, median_ms: 120 };
+  const snap = siteSnapshot({ point, seconds: 1800, view: "Days", checks: [
+    { timestamp: "2026-12-29T16:31:00", is_up: false, refused: false, status_code: 503, error_message: "Answered with HTTP 503" },
+    { timestamp: "2026-12-29T16:36:00", is_up: true, response_time: 120, connect_ms: 18, tls_ms: null, wait_ms: 96, download_ms: 6 },
+  ] });
+  assert.deepEqual(snap.stats.map((s) => [s.label, s.value, s.tone]), [
+    ["Checks", "2", ""], ["Failed", "1", "warn"], ["Typical answer", "120 ms", ""],
+  ]);
+  assert.deepEqual(snap.checks.map((c) => [c.result, c.tone]), [["Answered with HTTP 503", "down"], ["Answered in 120 ms", ""]]);
+  // Plain http has no handshake, so that part is left out rather than shown as zero.
+  assert.deepEqual(snap.checks[1].parts, [
+    { name: "Connecting", ms: 18 }, { name: "Waiting for the server", ms: 96 }, { name: "Downloading", ms: 6 },
+  ]);
+  assert.deepEqual(snap.checks[0].parts, []);
+});
+
+test("incident events can be kept to any window; Today still reads newest first (#218)", () => {
+  const incidents = [{ website_name: "Shop", kind: "down", started_at: "2026-12-29T14:01:00", recovered_at: "2026-12-29T14:40:00", times_down: 1, alerts: [] }];
+  const inside = incidentEvents(incidents, (at) => at < new Date("2026-12-29T14:30:00Z"));
+  assert.deepEqual(inside.map((e) => e.title), ["Shop stopped answering"]);
 });

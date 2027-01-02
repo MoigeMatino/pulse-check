@@ -169,6 +169,22 @@ export async function failedChecks(websiteId, after) {
   return call(`/websites/${encodeURIComponent(websiteId)}/uptime-logs?${query}`);
 }
 
+/** The checks in [start, end) (Dates), oldest first, for a snapshot (#218):
+ * every site's, or one site's. The demo keeps the last day's checks only. */
+export async function checks(start, end, websiteId = null) {
+  if (isDemo) {
+    const all = (await recorded("checks")).checks;
+    const list = all.filter((c) => {
+      const t = parseTime(c.timestamp);
+      return t >= start && t < end && (!websiteId || c.website_id === websiteId);
+    });
+    return { checks: list, truncated: false };
+  }
+  const query = new URLSearchParams({ start: start.toISOString(), end: end.toISOString() });
+  if (websiteId) query.set("website_id", websiteId);
+  return call(`/checks?${query}`);
+}
+
 /** Change a site: { name }, { is_active }, { ssl_check_enabled }. */
 export async function updateSite(websiteId, changes) {
   if (isDemo) throw new Error(DEMO_OFF);
