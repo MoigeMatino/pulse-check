@@ -33,6 +33,12 @@ ROUTES = [
     ("POST", "/websites/{id}/ssl-checks", None),
     ("GET", "/websites/{id}/incidents", None),
     ("GET", "/dashboard?website_id={id}", None),
+    # A snapshot's checks (#218): the window is required, so it rides along.
+    (
+        "GET",
+        "/checks?website_id={id}&start=2026-12-29T13:30:00&end=2026-12-29T14:00:00",
+        None,
+    ),
 ]
 
 
@@ -93,7 +99,8 @@ def test_another_users_website_looks_like_it_does_not_exist(
 
 
 def test_every_website_route_is_covered():
-    covered = {(method, path) for method, path, _ in ROUTES}
+    # Parameters after the website's id (a required window, say) don't change the route.
+    covered = {(method, path.split("&")[0]) for method, path, _ in ROUTES}
     for route in app.routes:
         path = getattr(route, "path", "").removeprefix("/api/v1")
         dependant = getattr(route, "dependant", None)

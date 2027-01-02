@@ -11,7 +11,9 @@ T0 = datetime(2026, 12, 29, 13, 30, tzinfo=timezone.utc)
 
 
 def add_site(db, user, name="shop"):
-    site = Website(id=uuid4(), user_id=user.id, name=name, url=f"https://{name}.example")
+    site = Website(
+        id=uuid4(), user_id=user.id, name=name, url=f"https://{name}.example"
+    )
     db.add(site)
     db.commit()
     return site
@@ -42,12 +44,22 @@ def test_a_slice_lists_its_checks_oldest_first_with_where_the_time_went(
     client, test_db, logged_in_user
 ):
     site = add_site(test_db, logged_in_user["user"])
-    add_check(test_db, site, T0 + timedelta(minutes=6), connect_ms=18, tls_ms=26, wait_ms=70, download_ms=6)
+    add_check(
+        test_db,
+        site,
+        T0 + timedelta(minutes=6),
+        connect_ms=18,
+        tls_ms=26,
+        wait_ms=70,
+        download_ms=6,
+    )
     add_check(test_db, site, T0 + timedelta(minutes=1), ok=False)
     add_check(test_db, site, T0 - timedelta(minutes=1))  # before the slice
     add_check(test_db, site, T0 + timedelta(minutes=30))  # the next slice starts here
 
-    body = client.get("/checks", params=window(), headers=logged_in_user["headers"]).json()
+    body = client.get(
+        "/checks", params=window(), headers=logged_in_user["headers"]
+    ).json()
 
     assert body["truncated"] is False
     assert [c["is_up"] for c in body["checks"]] == [False, True]
@@ -76,12 +88,16 @@ def test_only_your_own_sites(client, test_db, logged_in_user):
     add_check(test_db, mine, T0 + timedelta(minutes=1))
     add_check(test_db, theirs, T0 + timedelta(minutes=2))
 
-    body = client.get("/checks", params=window(), headers=logged_in_user["headers"]).json()
+    body = client.get(
+        "/checks", params=window(), headers=logged_in_user["headers"]
+    ).json()
     assert [c["website_id"] for c in body["checks"]] == [str(mine.id)]
 
     # Asking for their site by id is the same as a site that doesn't exist.
     response = client.get(
-        "/checks", params=window(website_id=str(theirs.id)), headers=logged_in_user["headers"]
+        "/checks",
+        params=window(website_id=str(theirs.id)),
+        headers=logged_in_user["headers"],
     )
     assert response.status_code == 404
 
@@ -123,7 +139,9 @@ def test_too_many_checks_says_so(client, test_db, logged_in_user, monkeypatch):
     site = add_site(test_db, logged_in_user["user"])
     for minute in (1, 2, 3):
         add_check(test_db, site, T0 + timedelta(minutes=minute))
-    body = client.get("/checks", params=window(), headers=logged_in_user["headers"]).json()
+    body = client.get(
+        "/checks", params=window(), headers=logged_in_user["headers"]
+    ).json()
     assert len(body["checks"]) == 2
     assert body["truncated"] is True
 
