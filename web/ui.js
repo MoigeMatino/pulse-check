@@ -73,7 +73,7 @@ export function setHover(area, count, describe) {
     const x = count > 1 ? i / (count - 1) : 0.5;
     line.style.left = `${x * 100}%`;
     box.innerHTML = `<div class="hover-title">${e(info.title)}</div>` +
-      info.rows.map((r) => `<div class="hover-row ${r.tone}"><span>${e(r.name)}</span><span class="num">${e(r.text)}</span></div>`).join("") +
+      info.rows.map((r) => `<div class="hover-row ${r.tone}"><span>${r.color ? `<i class="swatch" style="background:${e(r.color)}"></i>` : ""}${e(r.name)}</span><span class="num">${e(r.text)}</span></div>`).join("") +
       (info.note ? `<div class="hover-note">${e(info.note)}</div>` : "");
     // Beside the line, on whichever side keeps the box inside the graph.
     box.style.left = x > 0.55 ? "" : `calc(${x * 100}% + 12px)`;
@@ -105,8 +105,8 @@ export function setHover(area, count, describe) {
 
 /** The overview graph (#208): one ribbon per site, touching, each as thick as
  * the site's time against its usual. Amber over a slow stretch, coral over a
- * failed one; the site's name at the end of its ribbon. */
-export function drawRibbons({ svg, yLabels, xLabels, notes }, { sites, start, end, view, label }) {
+ * The hover names each colour's site (#216); failures are on each site's page. */
+export function drawRibbons({ svg, yLabels, xLabels }, { sites, start, end, view, label }) {
   const W = 1000, H = 220;
   const { bands, height } = ribbonStack(sites);
   const top = Math.max(height, bands.length * 1.6); // room above a calm stack
@@ -131,14 +131,7 @@ export function drawRibbons({ svg, yLabels, xLabels, notes }, { sites, start, en
     };
     return `<path d="${d}" fill="${color}" fill-opacity="0.42"></path>
       <path d="${smoothPath(edge(band.upper))}" fill="none" stroke="${color}" stroke-width="1.6" vector-effect="non-scaling-stroke"></path>
-      ${over(band.unusual, C.warn, "slow")}${over(band.failed, C.down, "fail")}`;
-  }).join("");
-
-  // Each site's name at the end of its ribbon, level with its middle.
-  notes.innerHTML = bands.map((band) => {
-    const mid = (band.upper.at(-1) + band.lower.at(-1)) / 2;
-    const slow = band.site.speed?.state === "unusual";
-    return `<span class="ribbon-name${slow ? " slow" : ""}" style="top:${(y(mid) / H) * 100}%">${e(band.site.name)}</span>`;
+      ${over(band.unusual, C.warn, "slow")}`;
   }).join("");
 
   const slow = bands.filter((b) => b.site.speed?.state === "unusual");

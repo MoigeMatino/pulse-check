@@ -533,23 +533,28 @@ test("a slice's time range, with the day for the longer views", () => {
   assert.match(bucketWords(start, 3 * 3600, "Weeks"), /^\S+ \d+, .+–.+$|^\d+ \S+, .+–.+$/);
 });
 
-test("the overview box puts slower-than-usual sites first, in words", () => {
+test("the overview box lists sites as the ribbons are stacked, top first, each with its colour (#216)", () => {
   const start = new Date(Date.UTC(2026, 11, 29, 14)).toISOString();
   const pt = (over) => ({ start, checks: 6, failed: 0, median_ms: 100, usual_ms: 100, ratio: 1, unusual: false, ...over });
   const sites = [
-    { name: "Shop", status: "up", series: [pt({})] },
-    { name: "Docs", status: "up", series: [pt({ median_ms: 285, usual_ms: 95, ratio: 3, unusual: true })] },
-    { name: "New", status: "up", series: [pt({ median_ms: 80, usual_ms: null, ratio: null })] },
-    { name: "Down", status: "down", series: [pt({ median_ms: null, ratio: null, failed: 6 })] },
-    { name: "Old", status: "paused", series: [pt({})] },
+    { id: "s", name: "Shop", status: "up", series: [pt({})] },
+    { id: "d", name: "Docs", status: "up", speed: { state: "unusual", peak_ratio: 3 },
+      series: [pt({ median_ms: 285, usual_ms: 95, ratio: 3, unusual: true })] },
+    { id: "n", name: "New", status: "up", series: [pt({ median_ms: 80, usual_ms: null, ratio: null })] },
+    { id: "x", name: "Down", status: "down", series: [pt({ median_ms: null, ratio: null, failed: 6 })] },
+    { id: "o", name: "Old", status: "paused", series: [pt({})] },
   ];
   const box = usualHover(sites, 0, [{ start, failed: 6 }], 1800, "Days");
+  // Docs swells on top of the stack, New is calmest at the bottom; Down has no ribbon, so it comes last.
   assert.deepEqual(box.rows.map((r) => [r.name, r.text, r.tone]), [
     ["Docs", "285 ms · 3× usual (95 ms)", "warn"],
     ["Shop", "100 ms · usually 100 ms", "calm"],
-    ["Down", "no answers", "down"],
     ["New", "80 ms · still learning its usual", "calm"],
+    ["Down", "no answers", "down"],
   ]);
+  // Each row carries its site's colour, the same one its ribbon is drawn in.
+  const colors = siteColors(sites);
+  box.rows.forEach((r) => assert.equal(r.color, colors.get(sites.find((s) => s.name === r.name).id)));
   assert.equal(box.note, "6 checks failed");
 });
 
@@ -777,7 +782,7 @@ test("a ribbon's thickness is the site's time against its usual", () => {
   assert.deepEqual(ribbonThickness(ribbonSite("A", [slice(100, 100), slice(200, 100), slice(50, 100)])), [1, 2, 0.5]);
   // Capped both ways, so one spike can't swallow the graph and a fast slice still shows.
   assert.deepEqual(ribbonThickness(ribbonSite("A", [slice(900, 100), slice(5, 100)])), [RIBBON_MAX, 0.2]);
-  // No checks: nothing. Every check failed: a thin band (it's drawn coral).
+  // No checks: nothing. Every check failed: a thin band, so the ribbon doesn't vanish.
   assert.deepEqual(ribbonThickness(ribbonSite("A", [slice(null, 100, { checks: 0 }), slice(null, 100, { failed: 6 })])), [0, 0.35]);
   // Still learning its usual: against its own median, so it shows from the first check.
   assert.deepEqual(ribbonThickness(ribbonSite("A", [slice(100, null), slice(200, null), slice(300, null)])), [0.5, 1, 1.5]);
@@ -794,7 +799,6 @@ test("ribbons touch, calmest at the bottom, so a slow site swells on top", () =>
   assert.deepEqual(bands[0].lower, [0, 0]);
   assert.deepEqual(bands[2].upper, [1.5 + 1 + 1, 1 + 0.35 + 3]);
   assert.equal(height, 4.35);
-  assert.deepEqual(bands[1].failed, [false, true]);
   assert.deepEqual(bands[2].unusual, [false, true]);
   assert.deepEqual(ribbonStack([]).bands, []);
 });

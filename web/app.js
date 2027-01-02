@@ -14,6 +14,7 @@ import {
   setupTokens,
 } from "./pages.js";
 import { $, avatar, drawRibbons, RANGE, RANGE_WORDS, setHover, siteColor, statusBadge, useColors } from "./ui.js";
+import { beat, whileWaiting } from "./logo.js";
 import { setupProfileMenu } from "./menu.js";
 
 const REFRESH_MS = 60_000;
@@ -99,7 +100,7 @@ $("signin-form").addEventListener("submit", async (event) => {
       setMode("signin", "Password changed. Sign in with the new one.");
       return;
     }
-    await (mode === "create" ? data.signUp : data.signIn)(email, password);
+    await whileWaiting((mode === "create" ? data.signUp : data.signIn)(email, password));
     form.reset();
     // Whoever signs in starts at the overview, with nothing kept from before:
     // the last address may be another account's site (#196).
@@ -128,7 +129,9 @@ $("signout").addEventListener("click", async () => {
 async function load({ refreshing = false } = {}) {
   const route = state.route;
   const range = RANGE[state.view];
-  const [main, incidents, me] = await Promise.all([data.dashboard(range), data.incidents(), data.me()]);
+  // The logo beats while a page or range you asked for is loading (#216).
+  const asked = Promise.all([data.dashboard(range), data.incidents(), data.me()]);
+  const [main, incidents, me] = await (refreshing ? asked : whileWaiting(asked));
   // In the demo, "now" is the moment the data was recorded.
   const now = data.isDemo ? parseTime(main.generated_at) : new Date();
   if (route.page === "site") {
@@ -252,7 +255,7 @@ function renderChart(chart, incidents, now) {
   $("chart-scope").textContent = RANGE_WORDS[view];
 
   drawRibbons(
-    { svg: $("chart"), yLabels: $("y-labels"), xLabels: $("x-labels"), notes: $("chart-notes") },
+    { svg: $("chart"), yLabels: $("y-labels"), xLabels: $("x-labels") },
     {
       sites: chart.sites, start: chart.start, end: chart.end, view,
       label: `One ribbon per site, as thick as its time to answer against its usual, ${RANGE_WORDS[view]}`,
@@ -496,12 +499,12 @@ function failed(error) {
 async function start() {
   $("signin").hidden = true;
   $("app").hidden = false;
-  await load().catch(failed);
+  await load().then(beat, failed); // one beat to say hello (#216)
 }
 
 // Refresh every minute while the page is visible.
 setInterval(() => {
-  if (!document.hidden && !$("app").hidden && !data.isDemo) load({ refreshing: true }).catch(failed);
+  if (!document.hidden && !$("app").hidden && !data.isDemo) load({ refreshing: true }).then(beat, failed); // a beat: just checked
 }, REFRESH_MS);
 
 (async () => {
