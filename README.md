@@ -8,7 +8,7 @@
 > `/` after starting the stack, or `/?demo` for recorded sample data. The plan is in
 > [docs/build-log/00-revamp-plan.md](docs/build-log/00-revamp-plan.md).
 
-[![A 47-second walk through the PulseCheck demo: the overview, a site, incidents and alert settings](docs/demo/pulsecheck-demo.gif)](docs/demo/pulsecheck-demo.mp4)
+[![A one-minute walk through the PulseCheck demo: the overview, a site, incidents, certificates, the profile menu and alert settings](docs/demo/pulsecheck-demo.gif)](docs/demo/pulsecheck-demo.mp4)
 
 *Recorded sample data. [Watch the MP4](docs/demo/pulsecheck-demo.mp4), or see a [still of the overview](docs/images/dashboard.png).*
 
@@ -41,10 +41,11 @@ PulseCheck aims to help businesses and individuals maintain their online presenc
    - Learns when each certificate usually renews (from the daily history: the expiry date jumps
      forward) and warns when one is late: a stopped automatic renewal shows weeks before the
      expiry reminders matter.
-   - A Certificates page: what needs you, the renewals and expiries coming up, a timeline of
-     every site's certificates, a heads-up when the industry's shrinking certificate lifetimes
-     will affect a site, and each certificate's issuer, lifetime, renewal record, time without a
-     valid certificate, TLS version, key and names.
+   - A Certificates page: what needs you; four numbers (how many need you, what expires next,
+     renewals in the past year, time without a valid certificate); a timeline of every site's
+     certificates; a heads-up when the industry's shrinking certificate lifetimes will affect a
+     site; and one table with each certificate's status, expiry, next renewal, issuer, TLS
+     version, key, names and lifetime.
 3. **Incidents**:
    - Groups failed checks into one incident per problem, from the first failure until the site has
      stayed up for 30 minutes (the flapping window), so a site bouncing up and down is one incident.
@@ -57,11 +58,15 @@ PulseCheck aims to help businesses and individuals maintain their online presenc
      `/notification-preferences`.
 6. **Dashboard**:
    - A page at `/`: sign in, and the first line says what needs you ("Shop is down. Your other 3
-     sites are answering."). Then one ribbon per site (a day, a week or a month), each as thick
-     as its time against its own usual, so a slow site swells, in amber, with a sentence saying
+     sites are answering."). Then four numbers, and one ribbon per site (a day, a week or a month), each as thick
+     as its time against its own usual, so a slow site swells, in orange, with a sentence saying
      since when; one on where the downtime went; a card per site with its
      own graph; what needs you, what's worth knowing and what happened today; add a site. Refreshes every minute. `/?demo` shows
      recorded sample data.
+   - Grafana's dark palette (#211): green, orange and red only ever mean up, needs a look and
+     down, always beside words; each site keeps its own blue, purple or cyan everywhere. A
+     labelled sidebar (a tab bar on a phone) and a profile menu (tokens, alerts, change password,
+     sign out).
    - `GET /dashboard?range=24h|7d|30d&until=` gives every panel in one call: each site's status
      and since when, uptime %, typical and slow response times, days of certificate left, open
      incidents, chart points and latest checks.

@@ -4,7 +4,7 @@
 
 import * as data from "./data.js";
 import {
-  certificateAnswer, certificateFacts, certificateRows, certificatesOff, certificatesWanted, certificateTimeline, clock, comingUp, shorterCertificates, listWords, downtimeSummary, escapeHtml as e, forYourInformation, formatMs, formatPercent, needsYou,
+  certificateAnswer, certificateFacts, certificateRows, certificatesOff, certificateStats, certificatesWanted, certificateTimeline, clock, shorterCertificates, listWords, downtimeSummary, escapeHtml as e, forYourInformation, formatMs, formatPercent, needsYou,
   overviewStatus,
   parseRoute, parseTime, recentWords, sparkline, speedStory, statusPill, usualHover, todayEvents, typicalSite, when,
   resetTokenFrom,
@@ -13,7 +13,8 @@ import {
   clearNewToken, renderAlerts, renderIncidents, renderSite, renderTokens, setupAlerts, setupExplain, setupSite,
   setupTokens,
 } from "./pages.js";
-import { $, avatar, drawRibbons, RANGE, RANGE_WORDS, setHover, siteColor, siteShade, TONE, useShades } from "./ui.js";
+import { $, avatar, drawRibbons, RANGE, RANGE_WORDS, setHover, siteColor, statusBadge, useColors } from "./ui.js";
+import { setupProfileMenu } from "./menu.js";
 
 const REFRESH_MS = 60_000;
 const SHORT_RANGE = { Days: "last 24 hours", Weeks: "last 7 days", Months: "last 30 days" };
@@ -113,7 +114,7 @@ $("signin-form").addEventListener("submit", async (event) => {
   }
 });
 $("signout").addEventListener("click", async () => {
-  if (data.isDemo) return;
+  if (data.isDemo) return ($("menu-note").textContent = "This is a demo: there's no one to sign out.");
   await data.signOut();
   // Start again from a clean page, so nothing from this account stays in the
   // tab: not the hidden pages, a new token on screen, or the address (#196).
@@ -156,10 +157,11 @@ function render(refreshing = false) {
     if (link.dataset.nav === page || (page === "site" && link.dataset.nav === "overview")) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
-  useShades(main.sites);
+  useColors(main.sites);
   renderTop(main, incidents, me, now);
   if (page === "overview") {
     renderStatus(main.sites, incidents, now);
+    renderOverviewTiles(main);
     renderChart(main, incidents, now);
     renderCards(main.sites, now);
     renderSide(main, incidents, now);
@@ -187,29 +189,45 @@ function render(refreshing = false) {
 
 function renderTop(main, incidents, me, now) {
   const s = main.summary;
-  const watched = s.sites - s.by_status.paused; // settling sites are answering: they count as up
-  // A refusing site isn't counted as up: PulseCheck can't tell. It's named beside the count.
-  const refusing = s.by_status.refusing ?? 0;
-  $("up-pill").innerHTML = s.sites
-    ? `<span class="stack" aria-hidden="true">${main.sites.slice(0, 4).map((site) => avatar(site)).join("")}</span>
-       <span><b class="num">${s.by_status.up + s.by_status.recovering} of ${watched}</b> <span class="muted small">sites up${refusing ? ` · ${refusing} refusing` : ""}</span></span>`
-    : `<span class="muted">No sites yet</span>`;
-  const down = s.by_status.down;
-  $("down-pill").hidden = !down;
-  $("down-pill").innerHTML = `<b class="num">${down}</b> <span class="small">down</span>`;
   $("account-email").textContent = me.email;
   $("account-initial").textContent = me.email.slice(0, 1).toUpperCase();
   const sentToday = todayEvents(incidents, now).filter((ev) => ev.kind === "alert").length;
   $("alerts-today").textContent = sentToday ? `${sentToday} alert${sentToday > 1 ? "s" : ""} sent today` : "No alerts today";
-  $("nav-badge").hidden = !s.open_incidents;
-  $("nav-badge").textContent = s.open_incidents;
+  // Each badge says what it counts, to a screen reader as well.
+  const badge = (id, count, words) => {
+    $(id).hidden = !count;
+    $(id).textContent = count || "";
+    $(id).setAttribute("aria-label", count ? words : "");
+  };
+  badge("nav-badge", s.open_incidents, `${s.open_incidents} ongoing`);
   const wanted = certificatesWanted(main.sites);
-  $("cert-badge").hidden = !wanted;
-  $("cert-badge").textContent = wanted;
+  badge("cert-badge", wanted, `${wanted} need${wanted === 1 ? "s" : ""} you`);
   $("demo-note").hidden = !data.isDemo;
-  $("signout").setAttribute("aria-label", data.isDemo ? "Demo account" : "Sign out");
 }
 
+/** Stat tiles (#211): a label, a big number, and a line under it. */
+function tiles(list) {
+  return list.map((t) => `<div class="tile${t.tone ? ` t-${t.tone}` : ""}">
+      <div class="tile-label">${e(t.label)}</div>
+      <div class="tile-value num">${e(t.value)}</div>
+      <div class="tile-detail">${e(t.detail ?? "")}</div></div>`).join("");
+}
+
+function renderOverviewTiles(main) {
+  const s = main.summary;
+  const watched = s.sites - s.by_status.paused; // settling sites are answering: they count as up
+  const up = s.by_status.up + s.by_status.recovering;
+  const down = s.by_status.down, refusing = s.by_status.refusing ?? 0;
+  const span = SHORT_RANGE[state.view];
+  $("overview-tiles").innerHTML = s.sites ? tiles([
+    { label: "Sites up", value: `${up} of ${watched}`,
+      detail: [down && `${down} down`, refusing && `${refusing} refusing checks`, s.by_status.paused && `${s.by_status.paused} paused`].filter(Boolean).join(" · ") || "All answering",
+      tone: down ? "down" : refusing ? "warn" : "ok" },
+    { label: "Uptime", value: formatPercent(s.uptime_percent), detail: span },
+    { label: "Typical answer", value: formatMs(typicalSite(main.sites)), detail: "the middle site's median" },
+    { label: "Checks", value: s.checks.toLocaleString(), detail: span },
+  ]) : "";
+}
 
 /** A sentence, then an optional link: used for the answers on the overview. */
 function sentence({ head, body, href, link }) {
@@ -231,7 +249,6 @@ function renderChart(chart, incidents, now) {
     button.setAttribute("aria-pressed", String(button.dataset.view === view));
   }
   const s = chart.summary;
-  $("chart-stats").innerHTML = `Uptime <b class="num">${formatPercent(s.uptime_percent)}</b> · typical site <b class="num">${formatMs(typicalSite(chart.sites))}</b> · <b class="num">${s.checks.toLocaleString()}</b> checks`;
   $("chart-scope").textContent = RANGE_WORDS[view];
 
   drawRibbons(
@@ -250,42 +267,45 @@ function renderChart(chart, incidents, now) {
   $("summary").innerHTML = [speed, down].filter(Boolean).map((line) => `<p>${sentence(line)}</p>`).join("");
 }
 
-// The Certificates page (#206): the answer, what's coming up, the timeline, a
-// heads-up about shorter certificates, and each certificate's facts.
+// The Certificates page (#206, restructured in #211): the answer, four numbers,
+// the timeline, a notice about shorter certificates, then one table.
 function renderCertificates(sites, now) {
   const rows = certificateRows(sites);
   const off = certificatesOff(sites);
   $("certs-empty").hidden = Boolean(rows.length || off.length);
   $("certs-content").hidden = !rows.length && !off.length;
-  $("certs-off").textContent = off.length ? `Certificate checks are off for ${listWords(off)}.` : "";
+  $("certs-off").textContent = off.length ? `Certificate checks are off for ${listWords(off)}. Turn them on from the site's page.` : "";
   const siteLink = (site) => `<a href="#/sites/${encodeURIComponent(site.id)}">${e(site.name)}</a>`;
 
   const answer = certificateAnswer(sites, now);
-  $("cert-answer").textContent = answer?.title ?? "";
-  $("cert-answer").className = `cert-answer ${answer?.tone ?? ""}`;
-  $("cert-answer-detail").textContent = answer?.detail ?? "";
+  $("cert-answer").hidden = !answer;
+  $("cert-answer").className = `cert-answer t-${answer?.tone === "calm" ? "ok" : answer?.tone ?? "ok"}`;
+  $("cert-answer").innerHTML = answer ? `<i aria-hidden="true"></i><div><b>${e(answer.title)}</b>
+      ${answer.detail ? `<span class="muted">${e(answer.detail.replace(/ PulseCheck checks each certificate.*$/, ""))}</span>` : ""}</div>` : "";
 
-  const coming = comingUp(sites, now);
-  $("coming-section").hidden = !coming.length;
-  $("coming").innerHTML = coming.map((item) => `<li class="${item.tone}">
-      <span class="when num">${e(item.at.toLocaleDateString([], { day: "numeric", month: "short" }))}</span>
-      <span><b>${siteLink(item.site)}</b> ${e(item.words)}</span></li>`).join("");
+  const stats = certificateStats(sites, now);
+  $("cert-tiles").innerHTML = stats ? tiles([
+    { label: "Need you", ...stats.wanted },
+    { label: "Next to expire", ...stats.next },
+    { label: "Renewals, past year", ...stats.renewals },
+    { label: "Without a valid certificate", ...stats.invalid },
+  ]) : "";
 
   const drawn = certificateTimeline(sites, now);
   $("timeline-section").hidden = !drawn;
   if (drawn) {
     const pct = (v) => `${(v * 100).toFixed(2)}%`;
-    // The site's own colour; amber and coral only for the certificate itself.
-    const colorOf = (row) => (row.tone === "warn" ? "var(--warn)" : row.tone === "down" ? "var(--down)" : siteShade(row.site));
+    // The site's own colour; orange and red only for a certificate that needs a look.
+    const colorOf = (row) => (row.tone === "warn" ? "var(--warn)" : row.tone === "down" ? "var(--down)" : siteColor(row.site));
     $("cert-timeline").innerHTML = `
       <div class="tl-over" aria-hidden="true"><i class="tl-today" style="left:${pct(drawn.today)}"><span>today</span></i></div>
       ${drawn.rows.map((row) => `<div class="tl-row">
-        <span class="tl-name">${siteLink(row.site)}</span>
+        <span class="tl-name"><i class="dot" style="background:${siteColor(row.site)}" aria-hidden="true"></i>${siteLink(row.site)}</span>
         <div class="tl-track" role="img" aria-label="${e(`${row.site.name}: ${row.note}`)}">
           ${row.bars.map((bar) => `<i class="tl-bar${bar.current ? " current" : ""}" style="left:${pct(bar.from)};width:${pct(bar.to - bar.from)}${bar.current ? `;background:${colorOf(row)}` : ""}"></i>`).join("")}
           ${row.usualAt == null ? "" : `<i class="tl-usual" style="left:${pct(row.usualAt)}"></i>`}
         </div>
-        <span class="tl-note ${row.tone}">${e(row.note)}</span></div>`).join("")}
+        <span class="tl-note num ${row.tone}">${e(row.note.split(" · ")[0])}</span></div>`).join("")}
       <div class="tl-row tl-axis-row" aria-hidden="true"><span></span>
         <div class="tl-axis">${drawn.months.map((m) => `<span style="left:${pct(m.at)}">${e(m.label)}</span>`).join("")}</div><span></span></div>`;
   }
@@ -295,15 +315,17 @@ function renderCertificates(sites, now) {
   $("cert-heads-up").innerHTML = heads.length
     ? `<b>Shorter certificates are coming.</b> ${heads.map((h) => e(h.text)).join(" ")}` : "";
 
-  const facts = certificateFacts(sites);
+  const facts = certificateFacts(sites, now);
   $("facts-section").hidden = !facts.length;
+  const two = (main, sub) => `<div>${e(main)}</div>${sub ? `<div class="sub">${e(sub)}</div>` : ""}`;
   $("cert-facts").innerHTML = facts.map((f) => `<tr>
-      <th scope="row">${siteLink(f.site)}${f.names ? `<div class="cert-names">${e(f.names)}</div>` : ""}</th>
-      <td data-label="Issued by">${e(f.issuer)}</td>
-      <td data-label="Lasts">${e(f.lasts)}</td>
-      <td data-label="Renewed">${e(f.renewed)}</td>
-      <td data-label="Without a valid certificate">${e(f.invalid)}</td>
-      <td data-label="Connection">${e(f.connection)}</td></tr>`).join("");
+      <th scope="row"><div class="site-cell">${avatar(f.site, 24)}<div>${siteLink(f.site)}${f.names ? `<div class="sub">${e(f.names)}</div>` : ""}</div></div></th>
+      <td data-label="Status"><span class="status s-${f.status.tone}"><i aria-hidden="true"></i>${e(f.status.word)}</span>
+        ${f.invalid !== "Never" ? `<div class="sub">Not valid ${e(f.invalid.toLowerCase())} in the past year</div>` : ""}</td>
+      <td data-label="Expires" class="num">${two(f.expires.date, f.expires.left)}</td>
+      <td data-label="Next renewal">${two(f.next, f.renewed)}</td>
+      <td data-label="Issuer">${two(f.issuer, f.connection)}</td>
+      <td data-label="Lasts" class="num">${e(f.lasts)}</td></tr>`).join("");
 }
 
 function renderCards(sites, now) {
@@ -314,11 +336,11 @@ function renderCards(sites, now) {
         <span>is paused. Nothing is being checked.</span></p>
       <button type="button" class="ghost" data-resume="${e(site.id)}">Resume checks</button></div>`).join("");
   if (!watched.length) {
-    $("cards").innerHTML = `<p class="empty">${paused.length ? "Every site is paused." : "No sites yet. Add one and its first check runs within 5 minutes."}</p>${addCard()}`;
+    $("cards").innerHTML = `<p class="empty">${paused.length ? "Every site is paused." : "No sites yet. Add one with the button above, and its first check runs within 5 minutes."}</p>`;
     return;
   }
   $("cards").innerHTML = watched.map((site) => {
-    const color = siteColor(site); // its own shade while up (#198)
+    const color = siteColor(site); // its own colour, whatever its status (#211)
     const graph = sparkline(site.series);
     const graphLabel = graph
       ? `${site.name}: response time ${RANGE_WORDS[state.view]}, between ${graph.low} and ${graph.high} ms${site.series.some((p) => p.failed) ? ", with gaps where checks failed" : ""}`
@@ -327,13 +349,15 @@ function renderCards(sites, now) {
     const last = site.last_checked
       ? `Last check ${when(site.last_checked, now)} · ${site.last_error ? e(site.last_error) : "answered fine"}`
       : "Waiting for the first check";
-    const cert = site.certificate.valid === false ? "invalid" : site.certificate.days_left != null ? `${site.certificate.days_left} d` : "—";
+    const c = site.certificate;
+    const cert = c.valid === false ? "invalid" : c.days_left != null ? `${c.days_left} d` : "—";
+    const certTone = c.valid === false ? " t-down" : c.days_left != null && c.days_left <= (c.warning_days ?? 14) ? " t-warn" : "";
     return `<article class="card${site.status === "down" ? " is-down" : ""}">
       <div class="card-head">${avatar(site, 44)}<div><a class="card-name card-link" href="#/sites/${encodeURIComponent(site.id)}">${e(site.name)}</a>
-        <span class="status num" style="background:${TONE[site.status]}">${e(statusPill(site, now))}</span></div></div>
+        ${statusBadge(site.status, statusPill(site, now))}</div></div>
       <div class="facts"><span><span>Uptime</span> <b class="num">${formatPercent(site.uptime_percent)}</b></span>
         <span><span>Typical</span> <b class="num">${formatMs(site.response_ms_p50)}</b></span>
-        <span><span>Certificate</span> <b class="num">${cert}</b></span></div>
+        <span><span>Certificate</span> <b class="num${certTone}">${cert}</b></span></div>
       <div class="spark-head"><span>Response time, ${e(SHORT_RANGE[state.view])}</span><span class="num">${graph ? `${graph.low}–${graph.high} ms` : ""}</span></div>
       ${graph
         ? `<svg class="spark" viewBox="0 0 270 56" preserveAspectRatio="none" role="img" aria-label="${e(graphLabel)}">
@@ -348,8 +372,9 @@ function renderCards(sites, now) {
   }).join("") + addCard();
 }
 
+// With no sites, the empty grid offers one; otherwise the button by the heading does.
 function addCard() {
-  return `<button type="button" class="add-card" data-action="add">+ Add a site</button>`;
+  return "";
 }
 
 function renderSide(main, incidents, now) {
@@ -357,7 +382,7 @@ function renderSide(main, incidents, now) {
   $("needs").innerHTML = needs.length
     ? needs.map((n) => `<div class="item">${avatar(n.site, 40)}
         <div class="item-text"><a class="item-title card-link" href="${n.href ?? `#/sites/${encodeURIComponent(n.site.id)}`}">${e(n.title)}</a><div class="item-detail">${e(n.detail)}</div></div>
-        <span class="time-pill num" style="background:${n.tone === "down" ? "var(--down)" : "var(--warn)"}">${e(n.pill)}</span></div>`).join("")
+        <span class="time-pill num t-${n.tone}">${e(n.pill)}</span></div>`).join("")
     : `<p class="calm">${main.sites.some((s) => s.status === "refusing")
         ? "Nothing needs you. Every certificate has time left."
         : "Nothing needs you. Every site is up and every certificate has time left."}</p>`;
@@ -366,17 +391,17 @@ function renderSide(main, incidents, now) {
   $("fyi-section").hidden = !fyi.length;
   $("fyi").innerHTML = fyi.map((n) => `<div class="item">${avatar(n.site, 40)}
       <div class="item-text"><a class="item-title card-link" href="#/sites/${encodeURIComponent(n.site.id)}">${e(n.title)}</a><div class="item-detail">${e(n.detail)}</div></div>
-      ${n.pill ? `<span class="time-pill num" style="background:var(--warn)">${e(n.pill)}</span>` : ""}</div>`).join("");
+      ${n.pill ? `<span class="time-pill num t-warn">${e(n.pill)}</span>` : ""}</div>`).join("");
 
   const events = todayEvents(incidents, now).slice(0, 6);
-  const look = { problem: ["!", "#ff9a6b"], good: ["↺", "#f2c25b"], alert: ["→", "#5ee0c8"] };
+  // A quiet log: the time, a small mark for what kind of thing happened, the words.
+  const look = { problem: ["!", "down"], good: ["↺", "ok"], alert: ["→", "calm"] };
   $("today").innerHTML = events.length
-    ? events.map((ev) => {
-        const [glyph, color] = look[ev.kind];
-        return `<div class="item"><span class="icon" aria-hidden="true" style="color:${color};background:${color}22">${glyph}</span>
-          <div class="item-text"><div class="item-title">${e(ev.title)}</div><div class="item-detail">${e(ev.detail)}</div></div>
-          <span class="time-pill num">${clock(ev.at)}</span></div>`;
-      }).join("")
+    ? `<ol class="log">${events.map((ev) => {
+        const [glyph, tone] = look[ev.kind];
+        return `<li><span class="log-time num">${clock(ev.at)}</span><span class="log-mark t-${tone}" aria-hidden="true">${glyph}</span>
+          <div><div class="item-title">${e(ev.title)}</div><div class="item-detail">${e(ev.detail)}</div></div></li>`;
+      }).join("")}</ol>`
     : `<p class="calm">A quiet day so far.</p>`;
 
 
@@ -401,7 +426,7 @@ $("paused").addEventListener("click", async (event) => {
     $("paused-error").textContent = error.message;
   }
 });
-$("cards").addEventListener("click", (event) => {
+document.addEventListener("click", (event) => {
   if (event.target.closest("[data-action=add]")) {
     $("add-error").textContent = data.isDemo ? "This is a demo with recorded data: adding sites is off." : "";
     $("add-dialog").showModal();
@@ -439,6 +464,12 @@ setupSite({
   navigate: (hash) => (location.hash = hash),
 });
 setupExplain({ reload: () => load() });
+setupProfileMenu({
+  changePassword: async () => {
+    if (data.isDemo) return "This is a demo: passwords can't be changed.";
+    return data.askForReset(state.loaded.me.email);
+  },
+});
 setupTokens({
   reload: async () => {
     state.tokens = await data.tokens();

@@ -2,30 +2,32 @@
 
 import {
   areaPath, bucketAt, chartPoints, clock, escapeHtml as e, failedSpans, hoverSentence, niceMax, parseTime, ribbonStack,
-  smoothPath, timesWords, upShades,
+  siteColors, smoothPath, STATUS_COLORS, timesWords,
 } from "./lib.js";
 
 export const $ = (id) => document.getElementById(id);
-export const TONE = { down: "#ff9a6b", recovering: "#f2c25b", refusing: "#f2c25b", waiting: "#9ca3a0", up: "#5ee0c8", paused: "#5b6260" };
+// What each status looks like: Grafana's green, orange and red, grey when quiet.
+const C = STATUS_COLORS;
+export const TONE = { down: C.down, recovering: C.warn, refusing: C.warn, waiting: C.calm, up: C.ok, paused: "#6E6F7A" };
+const TONE_NAME = { down: "down", recovering: "warn", refusing: "warn", waiting: "calm", up: "ok", paused: "calm" };
+export const toneOf = (status) => TONE_NAME[status] ?? "calm";
 export const RANGE = { Days: "24h", Weeks: "7d", Months: "30d" };
 export const RANGE_WORDS = { Days: "the last 24 hours", Weeks: "the last 7 days", Months: "the last 30 days" };
 
-// Each site's shade of "up" (#198), worked out once per draw by useShades().
-let shades = new Map();
-export function useShades(sites) {
-  shades = upShades(sites);
+// Each site's own colour (#211), worked out once per draw by useColors().
+let colors = new Map();
+export function useColors(sites) {
+  colors = siteColors(sites);
 }
 
-/** A site's own colour: its shade while it's up; otherwise what its status
- * means (coral down, amber settling or refusing, grey waiting or paused). */
+/** A site's own colour, whatever its status: it says which site, never how it is. */
 export function siteColor(site) {
-  return site.status === "up" ? shades.get(site.id) ?? TONE.up : TONE[site.status] ?? TONE.up;
+  return colors.get(site.id) ?? "#5794F2";
 }
 
-/** A site's own colour whatever its status: for rows that tell sites apart,
- * where amber and coral mean something else (the certificate timeline, #206). */
-export function siteShade(site) {
-  return shades.get(site.id) ?? TONE.up;
+/** A status as a coloured dot and words: colour is never the only signal. */
+export function statusBadge(status, words) {
+  return `<span class="status s-${toneOf(status)}"><i aria-hidden="true"></i>${e(words)}</span>`;
 }
 
 export function avatar(site, size = 28) {
@@ -118,7 +120,7 @@ export function drawRibbons({ svg, yLabels, xLabels, notes }, { sites, start, en
   const spans = (flags) => failedSpans(flags.map((f) => ({ checks: 1, failed: f ? 1 : 0 })))
     .map(([a, b]) => `<rect x="${x(a) - W / count / 2}" y="0" width="${x(b) - x(a) + W / count}" height="${H}"></rect>`).join("");
   svg.innerHTML = bands.map((band, n) => {
-    const color = siteShade(band.site);
+    const color = siteColor(band.site);
     const d = shape(band);
     // Muted like the ribbons, with the bright edge doing the talking.
     const over = (flags, fill, id) => {
@@ -129,7 +131,7 @@ export function drawRibbons({ svg, yLabels, xLabels, notes }, { sites, start, en
     };
     return `<path d="${d}" fill="${color}" fill-opacity="0.42"></path>
       <path d="${smoothPath(edge(band.upper))}" fill="none" stroke="${color}" stroke-width="1.6" vector-effect="non-scaling-stroke"></path>
-      ${over(band.unusual, "#f2c25b", "slow")}${over(band.failed, "#ff9a6b", "fail")}`;
+      ${over(band.unusual, C.warn, "slow")}${over(band.failed, C.down, "fail")}`;
   }).join("");
 
   // Each site's name at the end of its ribbon, level with its middle.
@@ -151,21 +153,26 @@ export function drawRibbons({ svg, yLabels, xLabels, notes }, { sites, start, en
     `<span>${e(axisLabel(new Date(+from + ((to - from) * i) / 6), view))}</span>`).join("");
 }
 
-export function drawChart({ svg, yLabels, xLabels }, { series, dashed = [], start, end, view, label }) {
+export function drawChart({ svg, yLabels, xLabels }, { series, dashed = [], start, end, view, label, color = "#5794F2" }) {
   const max = niceMax([...series, ...dashed].map((p) => p.avg_ms));
   const W = 1000, H = 220;
   const points = chartPoints(series, W, H, max);
   const width = W / Math.max(1, series.length - 1);
   const spans = failedSpans(series.map((p) => ({ checks: p.failed ? 1 : 0, failed: p.failed ? 1 : 0 })));
-  const shading = spans.map(([a, b]) => `<rect x="${Math.max(0, a * width - width / 2)}" y="0" width="${(b - a + 1) * width}" height="${H}" fill="#ff9a6b" opacity="0.16"></rect>`).join("");
-  const grid = [0, 0.5, 1].map((t) => `<line x1="0" x2="${W}" y1="${t * H}" y2="${t * H}" stroke="#1d2123" vector-effect="non-scaling-stroke"></line>`).join("");
+  // Half a slice either side of the failed points, kept inside the graph.
+  const shading = spans.map(([a, b]) => {
+    const from = Math.max(0, a * width - width / 2), to = Math.min(W, b * width + width / 2);
+    return `<rect x="${from}" y="0" width="${to - from}" height="${H}" fill="${C.down}" opacity="0.18"></rect>`;
+  }).join("");
+  const grid = [0, 0.5, 1].map((t) => `<line x1="0" x2="${W}" y1="${t * H}" y2="${t * H}" stroke="#2c2f36" vector-effect="non-scaling-stroke"></line>`).join("");
   const fill = `fill-${svg.id}`;
   svg.innerHTML = `
-    <defs><linearGradient id="${fill}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5ee0c8" stop-opacity=".30"></stop><stop offset="1" stop-color="#5ee0c8" stop-opacity=".03"></stop></linearGradient></defs>
+    <defs><linearGradient id="${fill}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".30"></stop><stop offset="1" stop-color="${color}" stop-opacity=".03"></stop></linearGradient></defs>
     ${grid}${shading}
     <path d="${areaPath(points, H)}" fill="url(#${fill})"></path>
-    <path d="${smoothPath(chartPoints(dashed, W, H, max))}" fill="none" stroke="#e9ece3" stroke-width="1.6" stroke-dasharray="6 6" opacity=".6" vector-effect="non-scaling-stroke"></path>
-    <path d="${smoothPath(points)}" fill="none" stroke="#5ee0c8" stroke-width="2.5" vector-effect="non-scaling-stroke"></path>`;
+    <path d="${smoothPath(chartPoints(dashed, W, H, max))}" fill="none" stroke="#ccccdc" stroke-width="1.6" stroke-dasharray="6 6" opacity=".6" vector-effect="non-scaling-stroke"></path>
+    <path d="${smoothPath(points)}" fill="none" stroke="${color}" stroke-width="2.5" vector-effect="non-scaling-stroke"></path>`;
+  svg.closest("figure")?.style.setProperty("--site", color);
   const failedBuckets = series.filter((p) => p.failed).length;
   svg.setAttribute("aria-label",
     `${label}, on a scale up to ${max} ms. ` +

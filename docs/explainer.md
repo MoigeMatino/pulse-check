@@ -73,7 +73,8 @@ for 10 sites; counting where the data lives takes under half a second, with iden
 ## The dashboard page
 
 Open PulseCheck in a browser and the first line answers the question you came with: "Shop is
-down. Your other 3 sites are answering." Below it, a graph that answers "is anything unusual?", and two
+down. Your other 3 sites are answering." Then four numbers (sites up, uptime, the typical
+answer, checks), a graph that answers "is anything unusual?", and two
 sentences: which site is slower than usual (and since when), and where the downtime went. A card
 per site has its own small response-time graph and says how many of its last 48 checks failed;
 paused sites are one line with a "Resume checks" button. On the right: what needs you, what's
@@ -85,8 +86,8 @@ So the graph draws each site against *its own* usual time to answer, as ribbons 
 ribbon per site, touching, like cron-job.org's execution history. A ribbon's **thickness** is the
 site's time divided by its usual, so a site at its usual keeps a steady thickness and a site
 twice as slow is twice as thick. Ribbons are stacked calmest at the bottom, so a slow site swells
-on top and doesn't lift the others. Amber covers the stretch when a site was slower than usual,
-coral where its checks failed. While a site is still learning its usual, its thickness is
+on top and doesn't lift the others. Orange covers the stretch when a site was slower than usual,
+red where its checks failed. While a site is still learning its usual, its thickness is
 against its own median, so it shows from the first check. "Usual" is the
 site's median at that hour of the day over the week before, so a site that's always slow, or
 always busy at 2 PM, isn't news. A site counts as slower than usual at 1.5 times its usual *and*
@@ -102,7 +103,13 @@ refreshes every minute. `/?demo` shows recorded sample data, played through the
 real incident and alert code, so anyone can try it without an account.
 
 Click a site for its own page: its chart, its failed checks with their errors and its incidents,
-and buttons to rename, pause or delete it. The incidents page tells each outage as a timeline
+and buttons to rename, pause or delete it (Delete sits apart, so it isn't hit by mistake). Its
+certificate section has the switch for certificate checks.
+
+**Getting around.** A sidebar with a word beside every icon; on a phone, a tab bar along the
+bottom, with the words under the icons. Your initial at the top right opens a menu: who is signed
+in, access tokens, alert settings, change password (it emails you a reset link) and sign out.
+Before #211 that circle signed you out at the first click. The incidents page tells each outage as a timeline
 (stopped, bounced, came back, resolved) with the alerts it sent. The alerts page is where you
 switch email and Slack on or off, choose how long to wait, and set the Slack webhook.
 
@@ -210,18 +217,38 @@ test passes and the marker must come off. That keeps the list of what's broken h
   usually inside its own network.
 - **Expected failure (xfail):** a test we know fails today, kept on purpose to describe a bug.
 
-## Site colours
+## Colour: which site, and how it is
 
-Each site that's up has its own colour, picked from its id so it stays the same (#198): six
-colours that are easy to tell apart (measured: every pair at least 20 apart in CIELAB ΔE). Status colours always win: coral is down, amber is settling or refusing, grey is waiting
-or paused. So the shades make a healthy page less flat without changing what any colour means.
+Since #211 the dashboard uses Grafana's dark theme, and colour has two jobs that never mix:
+
+- **Status colours** say how something is: green is up, orange needs a look (slow, settling,
+  refusing, a certificate renewal that's late), red is down. They only ever appear beside words
+  ("Down · 12 min"), so colour is never the only signal.
+- **Site colours** say which site: each site gets one of six blues, purples, cyans and pinks,
+  picked from its id so it stays the same (#198). It keeps that colour everywhere: its avatar,
+  card graph, ribbon and certificate bar, whatever its status.
+
+The site colours are measured, not eyeballed: every pair is at least 20 apart in CIELAB ΔE (about
+2 is just noticeable), and each is at least 56 from the green, orange and red, so no site can be
+mistaken for a status. Tests hold them to it. Before #211 a site's avatar turned coral when it
+went down, so the same circle meant "Shop" one minute and "down" the next.
 
 ## The Certificates page
 
-One sentence first: what needs you, or that nothing does. Then what's **coming up** in the next
-60 days (expected renewals, expiries), a **timeline** of each site's certificates on one calendar
-(today marked; a tick where each usually renews, so a late one is plain to see), a **heads-up**
-for sites whose next certificate must be shorter, and a table of **each certificate**.
+Restructured in #211 so each fact appears once, in the order you'd ask:
+
+1. **The answer:** what needs you, or that nothing does.
+2. **Four numbers:** how many certificates need you, which expires next and when, how many
+   renewals happened in the past year (and whether any came after an expiry), and how long any
+   site went without a valid certificate.
+3. **When each certificate expires:** a timeline of each site's certificates on one calendar
+   (today marked; a tick where each usually renews, so a late one is plain to see).
+4. **A heads-up** for sites whose next certificate must be shorter.
+5. **All certificates:** one table, soonest to need you first: status in words, expiry date and
+   days left, next renewal and the past year's record, issuer and connection, lifetime.
+
+Before, the same expiry appeared three times (a "Coming up" list, the timeline's notes and the
+table) and nothing summed up the year. The table now carries what "Coming up" said.
 
 The heads-up comes from the CA/Browser Forum, which sets the rules public certificates follow.
 Its ballot SC-081 shortens the longest a certificate may last: 200 days from 15 March 2026, 100

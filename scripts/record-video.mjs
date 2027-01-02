@@ -53,7 +53,7 @@ await s('Page.addScriptToEvaluateOnNewDocument', { source: `
     const dot = document.createElement('div');
     dot.id = 'demo-pointer';
     Object.assign(dot.style, { position: 'fixed', left: '0', top: '0', width: '22px', height: '22px', borderRadius: '50%',
-      background: 'rgba(94,224,200,.30)', border: '2px solid #5ee0c8', zIndex: 99999, pointerEvents: 'none',
+      background: 'rgba(87,148,242,.30)', border: '2px solid #5794f2', zIndex: 99999, pointerEvents: 'none',
       transform: 'translate(${W / 2}px, ${H - 60}px)', transition: 'transform .7s cubic-bezier(.4,0,.2,1), box-shadow .25s' });
     document.body.append(dot);
     window.__point = async (sel) => {
@@ -62,7 +62,7 @@ await s('Page.addScriptToEvaluateOnNewDocument', { source: `
       const b = el.getBoundingClientRect();
       dot.style.transform = 'translate(' + (b.left + b.width / 2 - 11) + 'px,' + (b.top + b.height / 2 - 11) + 'px)';
       await new Promise((r) => setTimeout(r, 800));
-      dot.style.boxShadow = '0 0 0 10px rgba(94,224,200,.20)';
+      dot.style.boxShadow = '0 0 0 10px rgba(87,148,242,.20)';
       await new Promise((r) => setTimeout(r, 250));
       dot.style.boxShadow = 'none';
     };
@@ -89,7 +89,11 @@ await click('#cards .card-link'); await sleep(4000); // one site: its chart and 
 await scroll(700); await sleep(3500);
 await scroll(0); await sleep(600);
 await click('[data-nav="incidents"]'); await sleep(4500); // each outage as a timeline
-await click('[data-nav="alerts"]'); await sleep(3500);    // email and Slack, how long to wait
+await click('[data-nav="certificates"]'); await sleep(3500); // four numbers, then the timeline
+await scroll(700); await sleep(3500);                         // every certificate in one table
+await scroll(0); await sleep(600);
+await click('#profile-button'); await sleep(2000);            // the profile menu
+await click('#profile-menu a[href="#/alerts"]'); await sleep(3500); // email and Slack, how long to wait
 await click('[data-nav="overview"]'); await sleep(2500);
 const stoppedAt = Date.now() / 1000; // the screen may have been still since the last frame
 await s('Page.stopScreencast');

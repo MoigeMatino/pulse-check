@@ -15,13 +15,15 @@ import {
   ribbonStack,
   RIBBON_MAX,
   certificateAnswer,
-  comingUp,
+  certificateStats,
+  certificateStatus,
   certificateTimeline,
   shorterCertificates,
   certificateFacts,
   tlsWords,
-  UP_SHADES,
-  upShades,
+  SITE_COLORS,
+  STATUS_COLORS,
+  siteColors,
   contrastRatio,
   certificateRows,
   certificatesOff,
@@ -581,32 +583,35 @@ const lab = (hex) => {
   return [116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))];
 };
 const deltaE = (a, b) => Math.hypot(...lab(a).map((v, i) => v - lab(b)[i]));
-const AMBER = "#f2c25b", CORAL = "#ff9a6b";
 
-test("every shade of up is readable, easy to tell apart, and never looks like a warning", () => {
-  for (const shade of UP_SHADES) {
-    assert.ok(contrastRatio(shade, "#0b0d0c") >= 7, `${shade} against the avatar letter`);
-    assert.ok(contrastRatio(shade, "#080908") >= 3, `${shade} against the page`);
-    assert.ok(deltaE(shade, AMBER) >= 60 && deltaE(shade, CORAL) >= 60, `${shade} too close to amber or coral`);
+test("each site's colour is readable, easy to tell apart, and never looks like a status (#211)", () => {
+  for (const color of SITE_COLORS) {
+    assert.ok(contrastRatio(color, "#111217") >= 4.5, `${color} against the page and the avatar letter`);
+    for (const [name, status] of Object.entries(STATUS_COLORS).filter(([n]) => n !== "calm")) {
+      assert.ok(deltaE(color, status) >= 50, `${color} too close to ${name}`);
+    }
   }
-  for (const [i, a] of UP_SHADES.entries()) {
-    for (const b of UP_SHADES.slice(i + 1)) assert.ok(deltaE(a, b) >= 20, `${a} and ${b} look alike`);
+  for (const [i, a] of SITE_COLORS.entries()) {
+    for (const b of SITE_COLORS.slice(i + 1)) assert.ok(deltaE(a, b) >= 20, `${a} and ${b} look alike`);
   }
-  // The first set failed this: its closest pair was 6.7 apart.
-  assert.ok(deltaE("#5ee0c8", "#2dd4bf") < 20);
+  // Status colours are far apart from each other too, and readable as text.
+  assert.ok(deltaE(STATUS_COLORS.warn, STATUS_COLORS.down) >= 40);
+  for (const color of Object.values(STATUS_COLORS)) assert.ok(contrastRatio(color, "#181b1f") >= 4.5, `${color} as text on a panel`);
+  // The turquoise set before it failed: its first colour was almost Grafana's green.
+  assert.ok(deltaE("#4ade80", STATUS_COLORS.ok) < 50);
   assert.equal(Math.round(contrastRatio("#ffffff", "#000000")), 21);
   assert.equal(Math.round(deltaE("#000000", "#ffffff")), 100);
 });
 
-test("each site keeps its shade, and a few sites never share one", () => {
+test("each site keeps its colour, and a few sites never share one", () => {
   const sites = ["b1", "a2", "c3", "d4", "e5"].map((id) => ({ id }));
-  const shades = upShades(sites);
+  const shades = siteColors(sites);
   assert.equal(new Set(shades.values()).size, 5);
-  assert.deepEqual(upShades([...sites].reverse()), shades); // order on the page doesn't matter
-  // A site's shade doesn't depend on whether it's up: a site that's down keeps its place.
-  assert.equal(upShades(sites.map((s) => ({ ...s, status: "down" }))).get("a2"), shades.get("a2"));
+  assert.deepEqual(siteColors([...sites].reverse()), shades); // order on the page doesn't matter
+  // A site's colour doesn't depend on its status: a site that's down keeps it.
+  assert.equal(siteColors(sites.map((s) => ({ ...s, status: "down" }))).get("a2"), shades.get("a2"));
   // More sites than shades: they wrap round, and every site still gets one.
-  assert.equal(upShades(Array.from({ length: 10 }, (_, i) => ({ id: `s${i}` }))).size, 10);
+  assert.equal(siteColors(Array.from({ length: 10 }, (_, i) => ({ id: `s${i}` }))).size, 10);
 });
 
 // --- the Certificates page (#206) ---
@@ -643,17 +648,35 @@ test("the Certificates page opens with what needs you, or that nothing does", ()
   assert.equal(certificateAnswer([], NOW), null);
 });
 
-test("coming up lists expected renewals and expiries in the next 60 days, soonest first", () => {
-  const items = comingUp([api, blog, docs], NOW);
-  assert.deepEqual(items.map((i) => [i.site.name, i.words, i.tone]), [
-    ["Docs", "expires unless it renews first", "warn"],
-    ["Blog", "usually renews", "calm"],
-  ]);
-  // API expires in 180 days: not in the next 60.
-  assert.equal(comingUp([api], NOW).length, 0);
-  // A renewal that's due but not yet late is due now.
-  const due = certSite("Shop", 28, { ...onTrack, certificates: history(28), details: facts({ next_renewal_at: from(-2) }) });
-  assert.deepEqual(comingUp([due], NOW).map((i) => [+i.at, i.words]), [[+NOW, "is due to renew"]]);
+test("four numbers open the Certificates page (#211)", () => {
+  const stats = certificateStats([docs, blog, api], NOW);
+  assert.deepEqual(stats.wanted, { value: "1", detail: "of 3 certificates", tone: "warn" });
+  assert.equal(stats.next.value, "12 days");
+  assert.match(stats.next.detail, /^Docs · /);
+  assert.equal(stats.next.tone, "warn");
+  assert.deepEqual([stats.renewals.value, stats.renewals.detail], ["7", "All before expiry"]);
+  assert.deepEqual([stats.invalid.value, stats.invalid.detail, stats.invalid.tone], ["3 h", "One site, past year", "warn"]);
+  // A renewal after expiry, and a certificate that isn't valid, say so.
+  const lapsed = certSite("Old", 40, { ...onTrack, details: facts({ renewals_this_year: 2, renewed_days_left: [-3, 20] }) });
+  const broken = certSite("Shop", null, { state: "unknown" });
+  broken.certificate.valid = false;
+  const worse = certificateStats([lapsed, broken], NOW);
+  assert.equal(worse.wanted.tone, "down");
+  assert.equal(worse.next.detail.startsWith("Old"), true); // an invalid one has no expiry to count down
+  assert.deepEqual([worse.renewals.detail, worse.renewals.tone], ["One site renewed after expiry", "warn"]);
+  assert.equal(certificateStats([], NOW), null);
+});
+
+test("each certificate's status is a few words and a tone, never colour alone", () => {
+  const word = (site) => { const s = certificateStatus(certificateRows([site])[0]); return `${s.tone}: ${s.word}`; };
+  assert.equal(word(docs), "warn: Renewal overdue");
+  assert.equal(word(blog), "ok: Renews on time");
+  assert.equal(word(api), "ok: Learning");
+  assert.equal(word(certSite("Soon", 5, { state: "unknown" })), "warn: Expires soon");
+  const broken = certSite("Shop", null, { state: "unknown" });
+  broken.certificate.valid = false;
+  assert.equal(word(broken), "down: Not valid");
+  assert.equal(word(certSite("New", null, { state: "unknown" })), "calm: Not checked yet");
 });
 
 test("the timeline puts each site's certificates on one calendar", () => {
@@ -698,6 +721,15 @@ test("each certificate's facts, in words, with what isn't known yet", () => {
   assert.deepEqual([o.issuer, o.lasts, o.connection, o.names], ["R3", "Not known yet", "Not known yet", ""]);
   const many = certSite("Many", 50, { details: facts({ names: ["a.example", "b.example", "c.example", "d.example", "e.example"] }) });
   assert.equal(certificateFacts([many])[0].names, "a.example, b.example, c.example and 2 more");
+  // A long intermediate name only repeats the organisation: the organisation alone.
+  const sectigo = certSite("API", 50, { details: facts({ issuer_org: "Sectigo Limited", issuer: "Sectigo Public Server Authentication CA DV R36" }) });
+  assert.equal(certificateFacts([sectigo])[0].issuer, "Sectigo Limited");
+  // The table's other columns: when it expires, and its next renewal.
+  const [row] = certificateFacts([docs], NOW);
+  assert.equal(row.expires.left, "12 days left");
+  assert.match(row.expires.date, /20\d\d/);
+  assert.equal(row.next, "Overdue by 18 days");
+  assert.match(certificateFacts([blog], NOW)[0].next, /^About /);
   assert.equal(tlsWords("TLSv1.2"), "TLS 1.2");
 });
 
