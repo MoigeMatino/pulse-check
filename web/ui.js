@@ -156,8 +156,8 @@ export function drawRibbons({ svg, yLabels, xLabels, notes }, { sites, start, en
 /** A site's response-time graph (#203): where its checks' time went, as
  * touching ribbons in shades of the site's colour, connecting at the bottom.
  * Slices not split into parts (older checks, pings) show their typical time as
- * one plain band; slices with a failed check are shaded. */
-export function drawPhases({ svg, yLabels, xLabels, legend }, { series, start, end, view, label, color }) {
+ * one plain band. Failed checks get their own strip underneath. */
+export function drawPhases({ svg, yLabels, xLabels, legend, strip }, { series, start, end, view, label, color }) {
   const W = 1000, H = 220;
   const { bands, whole, height, measured } = phaseStack(series);
   const max = niceMax([height]);
@@ -173,14 +173,8 @@ export function drawPhases({ svg, yLabels, xLabels, legend }, { series, start, e
   };
   const OPACITY = [0.2, 0.34, 0.55, 0.85];
   const stretches = runs(series.map((p) => (p.phases ? 1 : null)));
-  const width = W / Math.max(1, count - 1);
-  const failed = failedSpans(series.map((p) => ({ checks: 1, failed: p.failed ? 1 : 0 })))
-    .map(([a, b]) => {
-      const from = Math.max(0, x(a) - width / 2), to = Math.min(W, x(b) + width / 2);
-      return `<rect x="${from}" y="0" width="${to - from}" height="${H}" fill="${C.down}" opacity="0.18"></rect>`;
-    }).join("");
   const grid = [0, 0.5, 1].map((t) => `<line x1="0" x2="${W}" y1="${t * H}" y2="${t * H}" stroke="#22262a" vector-effect="non-scaling-stroke"></line>`).join("");
-  svg.innerHTML = grid + failed
+  svg.innerHTML = grid
     + runs(whole).map((run) => ribbon(whole, null, run, 0.22)).join("")
     + bands.map((band, n) => stretches.map((run) => ribbon(band.upper, band.lower, run, OPACITY[n] ?? 0.5)).join("")).join("");
   svg.closest("figure")?.style.setProperty("--site", color);
@@ -188,8 +182,18 @@ export function drawPhases({ svg, yLabels, xLabels, legend }, { series, start, e
   // A swatch per phase, top of the stack first, as on the graph.
   const key = (opacity, words) => `<span><i class="key-phase" style="background:${color};opacity:${opacity}"></i> ${e(words)}</span>`;
   legend.innerHTML = [...bands].reverse().map((band) => key(OPACITY[bands.indexOf(band)] + 0.1, band.phase.name)).join("")
-    + (whole.some((v) => v != null) ? key(0.3, "not split into parts") : "")
-    + (failed ? `<span><i class="key-fail"></i> checks failed</span>` : "");
+    + (whole.some((v) => v != null) ? key(0.3, "not split into parts") : "");
+
+  // The checks, a strip under the graph: one bar per slice, grey when every
+  // check answered, amber when some failed, orange when none did (down).
+  // Each bar is centred under its slice's point on the graph.
+  const bar = (W / count) * 0.76;
+  strip.innerHTML = series.map((p, i) => {
+    if (!p.checks) return "";
+    const fill = !p.failed ? "#343a38" : p.failed === p.checks ? C.down : C.warn;
+    const left = Math.min(W - bar, Math.max(0, x(i) - bar / 2));
+    return `<rect x="${left}" y="0" width="${bar}" height="12" rx="1.5" fill="${fill}"></rect>`;
+  }).join("");
 
   svg.setAttribute("aria-label", `${label}, on a scale up to ${max} ms. ` + (measured
     ? bands.map((b) => {

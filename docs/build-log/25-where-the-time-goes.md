@@ -39,6 +39,11 @@ response-time line rather than sit beside it.
   Months views aren't mostly empty after the deploy. Shades of the site's colour, a legend, the
   failed-check shading and the range buttons from the old chart. The hover gives each part, then
   the typical and slowest answer and the checks.
+- **Failed checks, their own row.** The first version shaded any slice with a failed check in
+  a full-height orange block behind the ribbons. The owner asked for a better way: one failure
+  in six looked like an outage. Now a strip under the graph has a bar per slice, grey when every
+  check answered, amber when some failed, orange when none did (design-options folder
+  `2027-01-03-failed-checks`).
 - **Demo.** Sample checks get phases (their own random generator, so the other sample numbers
   didn't change). On Docs, the demo site that slows down, the swell is all waiting.
 
@@ -64,5 +69,9 @@ response-time line rather than sit beside it.
   and a median of sums isn't the sum of medians. The hover says so.
 - **Why replace the old chart rather than add one?** They had the same outline; two graphs of
   the same shape is one fact twice. The slowest answer is still in the hover and the 95% tile.
+- **Why a strip for failures instead of shading the graph?** Shading was on or off, so one failed
+  check looked like an outage, and it covered the speed it wasn't about. A strip keeps the two
+  apart and says how bad it was in the colours the rest of the app uses: amber needs a look,
+  orange is down.
 - **What does it cost?** Four nullable integers per check, and four more median queries per
   dashboard load.

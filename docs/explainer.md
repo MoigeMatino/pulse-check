@@ -112,8 +112,11 @@ band is the network or the address lookup. Each check times its parts with httpx
 hook, which reports as each step starts and ends; after a redirect only the final request
 counts, because that's the answer the check judges. Each slice shows each part's median, so
 the parts add up to roughly, not exactly, the typical answer. Slices that aren't split (checks
-from before 2 January 2027, and ping checks) show their typical time as one plain band, and a
-slice with a failed check is shaded. It replaced the old average-and-slowest line: one fact in
+from before 2 January 2027, and ping checks) show their typical time as one plain band. Failed
+checks have their own strip under the graph, one small bar per slice: grey when every check
+answered, amber when some failed, orange when none did (the site was down, and the ribbons
+leave a gap). Before, a full-height orange block marked any slice with a failure, so one
+failed check in six looked the same as an outage, and it sat behind the speed it wasn't about. It replaced the old average-and-slowest line: one fact in
 one place. The slowest answer is still in the hover box and the "Slow answer (95%)" tile.
 
 Click a site for its own page: its chart, its failed checks with their errors and its incidents,

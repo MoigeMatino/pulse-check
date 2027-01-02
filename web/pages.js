@@ -106,7 +106,7 @@ export function renderSite({ loaded, route, view }) {
   $("site-scope").textContent = RANGE_WORDS[view];
   // One graph (#203): the response time, split into where it went.
   drawPhases(
-    { svg: $("site-chart"), yLabels: $("site-y"), xLabels: $("site-x"), legend: $("site-legend") },
+    { svg: $("site-chart"), yLabels: $("site-y"), xLabels: $("site-x"), legend: $("site-legend"), strip: $("site-checks") },
     { series: site.series, start: main.start, end: main.end, view, color: siteColor(site),
       label: `${site.name}: response time and where it went, ${RANGE_WORDS[view]}` }
   );

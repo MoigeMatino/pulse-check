@@ -194,6 +194,14 @@ body:has(#signin:not([hidden])) .backdrop { display: grid; place-items: center; 
 .legend i { display: inline-block; vertical-align: middle; margin-right: 6px; }
 .key-slow { width: 16px; height: 9px; border-radius: 2px; background: var(--warn); }
 .key-fail { width: 16px; height: 9px; border-radius: 2px; background: var(--down); }
+.check-strip { position: relative; padding-left: 52px; margin-top: 10px; }
+.check-strip svg { display: block; width: 100%; height: 12px; }
+.strip-label { position: absolute; left: 0; top: -1px; font-size: 11px; color: var(--faint); }
+.strip-legend { margin-top: 4px; }
+.key-check { width: 9px; height: 12px; border-radius: 1.5px; }
+.key-check.ok { background: #343a38; }
+.key-check.warn { background: var(--warn); }
+.key-check.down { background: var(--down); }
 .key-sites { width: 16px; height: 9px; border-radius: 2px; background: linear-gradient(180deg, #24748f 0 33%, #2ee0bf 33% 66%, #9cfcac 66%); }
 /* The overview's ribbons (#208) */
 .ribbon-chart .y-labels { display: none; }
