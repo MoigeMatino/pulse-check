@@ -324,6 +324,13 @@ class NotificationPreferencesUpdate(BaseModel):
 # --- Dashboard: one response for every panel, for one time range -------------
 
 
+class DashboardPhases(BaseModel):
+    connect_ms: Optional[int]  # address lookup and connecting
+    tls_ms: Optional[int]  # the secure handshake; None over plain http
+    wait_ms: Optional[int]  # request sent until the answer starts
+    download_ms: Optional[int]  # the rest of the answer
+
+
 class DashboardPoint(BaseModel):
     start: datetime
     checks: int
@@ -335,6 +342,9 @@ class DashboardPoint(BaseModel):
     usual_ms: Optional[int] = None  # the site's usual for these hours of the day
     ratio: Optional[float] = None  # median / usual; None without enough of either
     unusual: Optional[bool] = None  # this bucket was slower than usual
+    # Where the bucket's time went (#203): each phase's median, or None when
+    # no check in it measured phases.
+    phases: Optional[DashboardPhases] = None
 
 
 class DashboardSpeed(BaseModel):

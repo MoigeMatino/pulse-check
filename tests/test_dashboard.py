@@ -140,6 +140,7 @@ def test_the_series_counts_checks_and_leaves_empty_buckets_empty(test_db, owner)
         "usual_ms": None,  # no history before the range
         "ratio": None,
         "unusual": False,
+        "phases": None,  # these checks didn't measure phases (#203)
     }
     empty = points[0]
     assert (empty["checks"], empty["avg_ms"], empty["max_ms"]) == (0, None, None)
@@ -430,3 +431,79 @@ def test_until_in_another_zone_is_converted(client, test_db, logged_in_user):
     [s] = response.json()["sites"]
     assert s["checks"] == 1
     assert response.json()["generated_at"].startswith("2026-12-01T09:30")
+
+
+# --- Where the time went (#203) ----------------------------------------------------
+
+
+def add_phased(test_db, site, phases, ending=NOW, is_up=True):
+    """phases is oldest first: (connect, tls, wait, download) per check."""
+    for i, (connect, tls, wait, download) in enumerate(reversed(phases)):
+        test_db.add(
+            UptimeLog(
+                website_id=site.id,
+                timestamp=ending - i * timedelta(minutes=1),
+                is_up=is_up,
+                response_time=connect + (tls or 0) + wait + download,
+                status_code=200 if is_up else 503,
+                connect_ms=connect,
+                tls_ms=tls,
+                wait_ms=wait,
+                download_ms=download,
+            )
+        )
+    test_db.commit()
+
+
+def test_each_bucket_gives_the_median_of_each_phase(test_db, owner):
+    site = add_site(test_db, owner, "shop")
+    add_phased(test_db, site, [(10, 20, 100, 5), (30, 40, 300, 7), (20, 30, 200, 9)])
+    # A failed check is left out, as it is from the response time.
+    add_phased(
+        test_db,
+        site,
+        [(999, 999, 999, 999)],
+        ending=NOW - timedelta(minutes=3),
+        is_up=False,
+    )
+
+    point = dashboard(test_db, [site])["sites"][0]["series"][-1]
+    assert point["phases"] == {
+        "connect_ms": 20,
+        "tls_ms": 30,
+        "wait_ms": 200,
+        "download_ms": 7,
+    }
+
+
+def test_checks_from_before_phases_were_measured_have_none(test_db, owner):
+    site = add_site(test_db, owner, "shop")
+    add_checks(test_db, site, [120, 130])
+    assert dashboard(test_db, [site])["sites"][0]["series"][-1]["phases"] is None
+
+
+def test_plain_http_has_no_handshake_in_the_dashboard(test_db, owner):
+    site = add_site(test_db, owner, "shop")
+    add_phased(test_db, site, [(10, None, 100, 5)])
+    point = dashboard(test_db, [site])["sites"][0]["series"][-1]
+    assert point["phases"] == {
+        "connect_ms": 10,
+        "tls_ms": None,
+        "wait_ms": 100,
+        "download_ms": 5,
+    }
+
+
+def test_the_dashboard_api_gives_the_phases(client, test_db, logged_in_user):
+    site = add_site(test_db, logged_in_user["user"], "shop")
+    add_phased(test_db, site, [(10, 20, 100, 5)], ending=datetime.now(timezone.utc))
+    body = client.get("/dashboard", headers=logged_in_user["headers"]).json()
+    assert body["sites"][0]["series"][-1]["phases"] == {
+        "connect_ms": 10,
+        "tls_ms": 20,
+        "wait_ms": 100,
+        "download_ms": 5,
+    }
+    assert (
+        body["summary"]["series"][-1]["phases"] is None
+    )  # sites aren't added together

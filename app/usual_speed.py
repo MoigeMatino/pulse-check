@@ -40,33 +40,42 @@ def median(sorted_values: list[int]) -> int | None:
     return sorted_values[(len(sorted_values) + 1) // 2 - 1]
 
 
-def _answered(ids: list[UUID], start: datetime, end: datetime) -> tuple:
+def _answered(ids: list[UUID], start: datetime, end: datetime, column=None) -> tuple:
+    column = UptimeLog.response_time if column is None else column
     return (
         UptimeLog.website_id.in_(ids),
         UptimeLog.timestamp >= start,
         UptimeLog.timestamp < end,
         UptimeLog.is_up,
-        UptimeLog.response_time.is_not(None),
+        column.is_not(None),
     )
 
 
 def _grouped_medians(
-    db: Session, ids: list[UUID], start: datetime, end: datetime, group, key
+    db: Session,
+    ids: list[UUID],
+    start: datetime,
+    end: datetime,
+    group,
+    key,
+    column=None,
 ) -> dict[UUID, dict[int, tuple[int, int]]]:
     """{site: {group: (median ms, checks)}} for the successful checks in
     [start, end). `group` is the SQL for the group on Postgres; `key(timestamp)`
-    the same in Python, for SQLite."""
+    the same in Python, for SQLite. `column` is what's measured: the response
+    time unless a phase's column is given (#203)."""
+    column = UptimeLog.response_time if column is None else column
     found: dict[UUID, dict[int, tuple[int, int]]] = {i: {} for i in ids}
     if not ids:
         return found
-    where = _answered(ids, start, end)
+    where = _answered(ids, start, end, column)
     if db.get_bind().dialect.name == "postgresql":
         label = group.label("grp")
         rows = db.exec(
             select(
                 UptimeLog.website_id,
                 label,
-                func.percentile_disc(0.5).within_group(UptimeLog.response_time),
+                func.percentile_disc(0.5).within_group(column),
                 func.count(),
             )
             .where(*where)
@@ -77,9 +86,9 @@ def _grouped_medians(
         return found
     times: dict[tuple[UUID, int], list[int]] = {}
     for website_id, timestamp, ms in db.exec(
-        select(UptimeLog.website_id, UptimeLog.timestamp, UptimeLog.response_time)
+        select(UptimeLog.website_id, UptimeLog.timestamp, column)
         .where(*where)
-        .order_by(UptimeLog.response_time)
+        .order_by(column)
     ):
         times.setdefault((website_id, key(timestamp)), []).append(ms)
     for (website_id, number), values in times.items():
@@ -126,6 +135,47 @@ def bucket_medians(
         bucket,
         lambda timestamp: int((timestamp - origin).total_seconds() // seconds),
     )
+
+
+PHASE_COLUMNS = ("connect_ms", "tls_ms", "wait_ms", "download_ms")
+
+
+def add_phases(
+    db: Session,
+    series: dict[UUID, list[dict]],
+    origin: datetime,
+    until: datetime,
+    size: timedelta,
+    bucket,
+) -> None:
+    """Give every point the median of each phase of its good checks (#203):
+    {"connect_ms": .., "tls_ms": .., "wait_ms": .., "download_ms": ..}, or None
+    when none of its checks measured phases (before #203, or pings). Each is a
+    median on its own, so together they needn't add up to median_ms."""
+    ids = list(series)
+    seconds = size.total_seconds()
+    medians = {
+        name: _grouped_medians(
+            db,
+            ids,
+            origin,
+            until + timedelta(microseconds=1),
+            bucket,
+            lambda timestamp: int((timestamp - origin).total_seconds() // seconds),
+            getattr(UptimeLog, name),
+        )
+        for name in PHASE_COLUMNS
+    }
+    for site, points in series.items():
+        for number, point in enumerate(points):
+            found = {
+                name: medians[name][site].get(number, (None, 0))[0]
+                for name in PHASE_COLUMNS
+            }
+            measured = any(
+                found[name] is not None for name in ("connect_ms", "wait_ms")
+            )
+            point["phases"] = found if measured else None
 
 
 def bucket_usual(usual: dict[int, int], start: datetime, size: timedelta) -> int | None:

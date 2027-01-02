@@ -107,6 +107,12 @@ class UptimeLog(SQLModel, table=True):
     response_time: int | None  # milliseconds
     status_code: int | None
     error_message: str | None
+    # Where the final request's time went (#203), in milliseconds. None for
+    # checks before #203, pings, and checks that got no answer.
+    connect_ms: int | None = None  # address lookup and connecting
+    tls_ms: int | None = None  # the secure handshake; None over plain http
+    wait_ms: int | None = None  # request sent until the answer starts
+    download_ms: int | None = None  # the rest of the answer
 
 
 class SSLLog(SQLModel, table=True):
