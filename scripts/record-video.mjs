@@ -53,7 +53,7 @@ await s('Page.addScriptToEvaluateOnNewDocument', { source: `
     const dot = document.createElement('div');
     dot.id = 'demo-pointer';
     Object.assign(dot.style, { position: 'fixed', left: '0', top: '0', width: '22px', height: '22px', borderRadius: '50%',
-      background: 'rgba(87,148,242,.30)', border: '2px solid #5794f2', zIndex: 99999, pointerEvents: 'none',
+      background: 'rgba(94,224,200,.30)', border: '2px solid #5ee0c8', zIndex: 99999, pointerEvents: 'none',
       transform: 'translate(${W / 2}px, ${H - 60}px)', transition: 'transform .7s cubic-bezier(.4,0,.2,1), box-shadow .25s' });
     document.body.append(dot);
     window.__point = async (sel) => {
@@ -62,7 +62,7 @@ await s('Page.addScriptToEvaluateOnNewDocument', { source: `
       const b = el.getBoundingClientRect();
       dot.style.transform = 'translate(' + (b.left + b.width / 2 - 11) + 'px,' + (b.top + b.height / 2 - 11) + 'px)';
       await new Promise((r) => setTimeout(r, 800));
-      dot.style.boxShadow = '0 0 0 10px rgba(87,148,242,.20)';
+      dot.style.boxShadow = '0 0 0 10px rgba(94,224,200,.20)';
       await new Promise((r) => setTimeout(r, 250));
       dot.style.boxShadow = 'none';
     };

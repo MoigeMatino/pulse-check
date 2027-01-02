@@ -903,15 +903,16 @@ export function mcpCommand(token, appUrl) {
 // Sites that are up each get a shade from mint to teal, so a page of healthy sites isn't one
 // flat colour. The colours that mean something (coral, amber, grey) stay as they are.
 
-// Each site's own colour (#211, #213): one gradient from cyan to Grafana's
-// blue, lightest to darkest, with no violet, so no site looks pink or purple
-// and none looks like a status. The closest pair is 13.8 apart in CIELAB ΔE
-// (the first greens were 6.7), each is at least 51 from the green, orange and
-// red that mean up, needs a look and down, and all are readable on the page.
-export const SITE_COLORS = ["#03EFED", "#00D8F0", "#00C0EE", "#00A7E6", "#008DD8", "#3A72C2"];
+// Each site's own colour (#213): one gradient in PulseCheck's turquoise family,
+// from pale mint to deep teal, lightest to darkest. The closest pair is 9.8
+// apart in CIELAB ΔE (the first greens, in no order, were 6.7), each is at
+// least 50 from the amber and orange that mean needs a look and down, and all
+// are readable on the page. "Up" is aqua from the same family: status always
+// has words beside it, so the two are never confused.
+export const SITE_COLORS = ["#9CFCAC", "#74F6A6", "#50EDAE", "#2EE0BF", "#25B6BB", "#24748F"];
 
 /** Status colours (Grafana's): the only place green, orange and red appear. */
-export const STATUS_COLORS = { ok: "#73BF69", warn: "#FF9830", down: "#F2495C", calm: "#8E8E9E" };
+export const STATUS_COLORS = { ok: "#5EE0C8", warn: "#F2C25B", down: "#FF9A6B", calm: "#828A86" };
 
 /** Each site's colour (#213): watched sites in id order are spread evenly
  * along the gradient, so a few sites get steps far apart (four take the 1st,
@@ -920,7 +921,7 @@ export const STATUS_COLORS = { ok: "#73BF69", warn: "#FF9830", down: "#F2495C", 
  * changes nothing. A paused site is in no graph: it's quiet grey, and leaves
  * its step to the sites still watched. Adding or pausing a site can move the
  * others along. More sites than steps: they wrap round. */
-export const PAUSED_COLOR = "#8E8E9E";
+export const PAUSED_COLOR = "#5B6260";
 export function siteColors(sites) {
   const sorted = [...sites].sort((a, b) => String(a.id).localeCompare(String(b.id)));
   const watched = sorted.filter((s) => s.status !== "paused");
