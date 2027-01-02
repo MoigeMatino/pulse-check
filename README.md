@@ -71,7 +71,9 @@ PulseCheck aims to help businesses and individuals maintain their online presenc
    - `GET /dashboard?range=24h|7d|30d&until=` gives every panel in one call: each site's status
      and since when, uptime %, typical and slow response times, days of certificate left, open
      incidents, chart points and latest checks.
-   - A page per site (its chart, failed checks and incidents; rename, pause, delete), an incidents
+   - A page per site (its response time split into where it went: connecting, the secure
+     handshake, waiting for the server, downloading; failed checks and incidents; rename, pause,
+     delete), an incidents
      page with each one's timeline and alerts, and alert settings (email, Slack, how long to wait).
 7. **AI incident explainer**:
    - Claude Haiku 5.5 says what probably went wrong and what to check first, citing the checks it
