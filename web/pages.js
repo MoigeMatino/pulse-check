@@ -7,7 +7,7 @@ import {
   incidentTimeline, mcpCommand, parseTime, preferencesBody, refusingNote, renewalLines, siteHover, sortIncidents, statusPill, tokenLine, visibleTokens,
   when,
 } from "./lib.js";
-import { $, avatar, drawChart, RANGE_WORDS, setHover, TONE } from "./ui.js";
+import { $, avatar, drawChart, RANGE_WORDS, setHover, siteColor, statusBadge } from "./ui.js";
 
 /** The error, with its HTTP status unless the error already says it. */
 function errorText(message, code) {
@@ -15,7 +15,8 @@ function errorText(message, code) {
   return code && !String(text).includes(String(code)) ? `${text} (HTTP ${code})` : text;
 }
 
-const STATE_TONE = { open: "var(--down)", recovering: "var(--warn)", resolved: "#5b6260" };
+// An incident's state, as the status a site in that state would have.
+const STATE_STATUS = { open: "down", recovering: "recovering", resolved: "paused" };
 
 function incidentTitle(incident) {
   return incident.kind === "ssl" ? `${incident.website_name}: certificate not valid` : `${incident.website_name} stopped answering`;
@@ -45,7 +46,7 @@ function explanationBlock(incident) {
 }
 
 function incidentCard(incident, now, { linkSite = true } = {}) {
-  const site = { name: incident.website_name, status: incident.state === "resolved" ? "paused" : incident.state === "open" ? "down" : "recovering" };
+  const site = { id: incident.website_id, name: incident.website_name };
   const error = incident.last_error ? e(errorText(incident.last_error, incident.last_status_code)) : "";
   const steps = incidentTimeline(incident, now)
     .map((s) => `<li><span class="num">${e(s.when)}</span> ${e(s.text)}</li>`).join("");
@@ -55,7 +56,7 @@ function incidentCard(incident, now, { linkSite = true } = {}) {
   return `<article class="incident">
     <div class="card-head">${avatar(site, 40)}<div>
       <div class="card-name">${e(incidentTitle(incident))}</div>
-      <span class="status" style="background:${STATE_TONE[incident.state] ?? "#5b6260"}">${e(incident.ended_by === "checks_stopped" ? "Ended" : INCIDENT_STATE_WORDS[incident.state] ?? incident.state)}</span>
+      ${statusBadge(STATE_STATUS[incident.state] ?? "paused", incident.ended_by === "checks_stopped" ? "Ended" : INCIDENT_STATE_WORDS[incident.state] ?? incident.state)}
       <span class="muted small num">${e(formatDuration(incident.duration_seconds))}${incident.kind !== "ssl" ? ` · ${incident.failed_checks} failed checks` : ""}</span>
     </div></div>
     ${error ? `<p class="incident-error">${error}</p>` : ""}
@@ -80,14 +81,13 @@ export function renderSite({ loaded, route, view }) {
   const paused = site.status === "paused";
   $("site-head").innerHTML = `${avatar(site, 52)}<div>
       <h1 id="site-title">${e(site.name)}</h1>
-      <span class="status num" style="background:${TONE[site.status]}">${e(statusPill(site, now))}</span>
+      ${statusBadge(site.status, statusPill(site, now))}
       <a class="muted small site-url" href="${e(site.url)}" rel="noopener noreferrer" target="_blank">${e(site.url)}</a>
     </div>`;
   $("site-refusing").hidden = site.status !== "refusing";
   $("site-refusing").textContent = site.status === "refusing" ? refusingNote(site) : "";
   $("site-pause").textContent = paused ? "Resume checks" : "Pause checks";
   $("site-ssl").textContent = site.certificate.check_enabled === false ? "Check certificate" : "Stop certificate checks";
-  $("site-ssl").hidden = !site.url.startsWith("https:");
 
   const c = site.certificate;
   const cert = c.valid === false ? `invalid${c.error ? `: ${e(c.error)}` : ""}`
@@ -111,6 +111,7 @@ export function renderSite({ loaded, route, view }) {
       dashed: site.series.map((p) => ({ avg_ms: p.max_ms })),
       start: main.start, end: main.end, view,
       label: `${site.name}: average response time, ${RANGE_WORDS[view]}, with the slowest dashed`,
+      color: siteColor(site),
     }
   );
   setHover($("site-chart-area"), site.series.length, (i) => siteHover(site.series[i], main.bucket_seconds, view));
@@ -124,9 +125,13 @@ export function renderSite({ loaded, route, view }) {
 
   // Certificate renewals (#192): the watch in words, then each renewal.
   const renewal = site.certificate.renewal;
-  const https = site.url.startsWith("https:") && site.certificate.check_enabled !== false;
+  // The section shows for any https site, so its checks can be turned back on here.
+  const https = site.url.startsWith("https:");
+  const checking = https && site.certificate.check_enabled !== false;
   $("site-renewals-section").hidden = !https;
-  if (https) {
+  $("site-renewals").hidden = !checking;
+  if (https && !checking) $("site-renewal-watch").textContent = "Certificate checks are off for this site.";
+  if (checking) {
     const lines = renewalLines(renewal);
     const count = renewal?.renewals?.length ?? 0;
     $("site-renewal-watch").textContent = {

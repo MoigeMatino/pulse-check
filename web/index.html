@@ -6,7 +6,7 @@
 <title>PulseCheck</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="styles.css">
 <link rel="icon" href="brand/mark.svg" type="image/svg+xml">
 <script type="module" src="app.js"></script>
@@ -41,23 +41,34 @@
 <!-- The dashboard. -->
 <div id="app" class="app" hidden>
   <header class="topbar">
-    <div class="wordmark"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12.5H7l2.2-5.5 3.6 11 2.2-5.5h6.5"></path></svg>pulsecheck</div>
-    <div class="pill-box" id="up-pill"></div>
-    <div class="pill-box down" id="down-pill" hidden></div>
-    <div class="account">
-      <div class="account-text"><div id="account-email" class="account-email"></div><div class="accent small" id="alerts-today"></div></div>
-      <button type="button" class="avatar-button" id="signout" aria-label="Sign out"><span id="account-initial" aria-hidden="true"></span></button>
+    <a class="wordmark" href="#/" aria-label="PulseCheck, overview"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12.5H7l2.2-5.5 3.6 11 2.2-5.5h6.5"></path></svg>pulsecheck</a>
+    <p class="demo-note" id="demo-note" hidden><span class="long">Sample data, recorded for this demo. Nothing here is a real site.</span><span class="short">Demo: sample data</span></p>
+    <div class="profile">
+      <button type="button" class="avatar-button" id="profile-button" aria-haspopup="menu" aria-expanded="false" aria-controls="profile-menu">
+        <span id="account-initial" aria-hidden="true"></span><span class="visually-hidden">Account menu</span>
+      </button>
+      <div class="menu" id="profile-menu" role="menu" aria-labelledby="profile-button" hidden>
+        <div class="menu-head" role="presentation">
+          <div class="muted small">Signed in as</div>
+          <div id="account-email" class="account-email"></div>
+          <div class="muted small" id="alerts-today"></div>
+        </div>
+        <a role="menuitem" href="#/tokens" tabindex="-1">Access tokens</a>
+        <a role="menuitem" href="#/alerts" tabindex="-1">Alert settings</a>
+        <button type="button" role="menuitem" id="change-password" tabindex="-1">Change password</button>
+        <button type="button" role="menuitem" id="signout" tabindex="-1">Sign out</button>
+        <p class="menu-note small" id="menu-note" role="status"></p>
+      </div>
     </div>
   </header>
-  <p class="demo-note" id="demo-note" hidden>Sample data, recorded for this demo. Nothing here is a real site.</p>
 
   <div class="layout">
     <nav class="sidenav" aria-label="Main">
-      <a href="#/" data-nav="overview" aria-label="Overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"/></svg></a>
-      <a href="#/incidents" data-nav="incidents" aria-label="Incidents"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span class="badge" id="nav-badge" hidden></span></a>
-      <a href="#/certificates" data-nav="certificates" aria-label="Certificates"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span class="badge warn" id="cert-badge" hidden></span></a>
-      <a href="#/tokens" data-nav="tokens" aria-label="Access tokens"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/></svg></a>
-      <a href="#/alerts" data-nav="alerts" aria-label="Alert settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></a>
+      <a href="#/" data-nav="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"/></svg><span class="nav-label">Overview</span></a>
+      <a href="#/incidents" data-nav="incidents"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span class="nav-label">Incidents</span><span class="badge" id="nav-badge" hidden></span></a>
+      <a href="#/certificates" data-nav="certificates"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span class="nav-label">Certificates</span><span class="badge warn" id="cert-badge" hidden></span></a>
+      <a href="#/tokens" data-nav="tokens"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/></svg><span class="nav-label">Tokens</span></a>
+      <a href="#/alerts" data-nav="alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span class="nav-label">Alerts</span></a>
     </nav>
 
     <main class="main" data-page="overview">
@@ -66,7 +77,9 @@
         <p id="status-body"></p>
       </section>
 
-      <section aria-labelledby="chart-title">
+      <div class="tiles" id="overview-tiles"></div>
+
+      <section class="panel" aria-labelledby="chart-title">
         <div class="section-head">
           <h2 id="chart-title">Response time</h2>
           <span class="muted small" id="chart-scope"></span>
@@ -75,7 +88,6 @@
             <button type="button" data-view="Weeks">Weeks</button>
             <button type="button" data-view="Months">Months</button>
           </div>
-          <p class="muted small chart-stats" id="chart-stats"></p>
         </div>
         <p class="chart-explain">Each ribbon is one site. Its thickness is how long the site took to answer against its usual: twice as thick is twice as slow.</p>
         <figure class="chart ribbon-chart">
@@ -97,7 +109,10 @@
       </section>
 
       <section aria-labelledby="sites-title">
-        <h2 id="sites-title">Your sites</h2>
+        <div class="section-head">
+          <h2 id="sites-title">Your sites</h2>
+          <button type="button" class="primary small push" data-action="add">Add a site</button>
+        </div>
         <div class="cards" id="cards"></div>
         <div id="paused"></div>
         <p class="form-error" id="paused-error" role="alert"></p>
@@ -132,14 +147,13 @@
           <div class="actions">
             <button type="button" class="ghost" id="site-rename">Rename</button>
             <button type="button" class="ghost" id="site-pause">Pause checks</button>
-            <button type="button" class="ghost" id="site-ssl">Stop certificate checks</button>
-            <button type="button" class="ghost danger" id="site-delete">Delete</button>
+            <button type="button" class="ghost danger apart" id="site-delete">Delete</button>
           </div>
         </div>
         <p class="form-error" id="site-error" role="alert"></p>
         <p class="notice" id="site-refusing" hidden></p>
         <div class="stats" id="site-stats"></div>
-        <section aria-labelledby="site-chart-title">
+        <section class="panel" aria-labelledby="site-chart-title">
           <div class="section-head">
             <h2 id="site-chart-title">Response time</h2>
             <span class="muted small" id="site-scope"></span>
@@ -175,7 +189,10 @@
           </section>
         </div>
         <section aria-labelledby="site-renewals-title" id="site-renewals-section" hidden>
-          <h2 id="site-renewals-title">Certificate renewals</h2>
+          <div class="section-head">
+            <h2 id="site-renewals-title">Certificate</h2>
+            <button type="button" class="ghost small push" id="site-ssl">Stop certificate checks</button>
+          </div>
           <p class="muted small scope" id="site-renewal-watch"></p>
           <div class="rows" id="site-renewals"></div>
         </section>
@@ -220,44 +237,47 @@
       </form>
     </main>
 
-    <!-- Access tokens -->
     <!-- Certificates (#201) -->
     <main class="page" data-page="certificates" hidden>
-      <h1>Certificates</h1>
-      <p class="muted small" id="certs-empty" hidden>No site here has a certificate to check: add an https site, or turn its certificate checks back on.</p>
-      <div id="certs-content">
-        <p class="cert-answer" id="cert-answer"></p>
-        <p class="muted cert-answer-detail" id="cert-answer-detail"></p>
+      <div class="page-title">
+        <h1>Certificates</h1>
+        <p class="muted">PulseCheck checks each site's certificate every day and learns when it usually renews.</p>
+      </div>
+      <p class="muted" id="certs-empty" hidden>No site here has a certificate to check: add an https site, or turn its certificate checks back on.</p>
+      <div id="certs-content" class="stack-page">
+        <div class="cert-answer" id="cert-answer" role="status"></div>
+        <div class="tiles" id="cert-tiles"></div>
 
-        <section aria-labelledby="coming-title" id="coming-section">
-          <h2 id="coming-title">Coming up</h2>
-          <ul class="coming" id="coming"></ul>
-        </section>
-
-        <section aria-labelledby="timeline-title" id="timeline-section">
-          <h2 id="timeline-title">Timeline</h2>
+        <section class="panel" aria-labelledby="timeline-title" id="timeline-section">
+          <div class="section-head">
+            <h2 id="timeline-title">When each certificate expires</h2>
+            <span class="muted small">A bar is one certificate, from when PulseCheck first saw it to when it expires.</span>
+          </div>
           <div class="cert-timeline" id="cert-timeline"></div>
           <div class="legend cert-legend" aria-hidden="true">
             <span><i class="key-current"></i> current certificate, in the site's colour</span>
             <span><i class="key-earlier"></i> earlier ones</span>
             <span><i class="key-usual"></i> where it usually renews</span>
-            <span><i class="key-late"></i> late to renew</span>
+            <span><i class="key-late"></i> needs a look</span>
           </div>
         </section>
 
-        <div class="heads-up" id="cert-heads-up" hidden></div>
+        <div class="callout info" id="cert-heads-up" hidden></div>
 
-        <section aria-labelledby="facts-title" id="facts-section">
-          <h2 id="facts-title">Each certificate</h2>
-          <table class="cert-facts">
-            <thead><tr><th scope="col">Site</th><th scope="col">Issued by</th><th scope="col">Lasts</th><th scope="col">Renewed</th><th scope="col">Without a valid certificate, past year</th><th scope="col">Connection</th></tr></thead>
-            <tbody id="cert-facts"></tbody>
-          </table>
+        <section class="panel" aria-labelledby="facts-title" id="facts-section">
+          <div class="section-head"><h2 id="facts-title">All certificates</h2><span class="muted small">Soonest to need you first</span></div>
+          <div class="table-wrap">
+            <table class="cert-facts">
+              <thead><tr><th scope="col">Site</th><th scope="col">Status</th><th scope="col">Expires</th><th scope="col">Next renewal</th><th scope="col">Issuer</th><th scope="col">Lasts</th></tr></thead>
+              <tbody id="cert-facts"></tbody>
+            </table>
+          </div>
         </section>
         <p class="muted small" id="certs-off"></p>
       </div>
     </main>
 
+    <!-- Access tokens -->
     <main class="page narrow" data-page="tokens" hidden>
       <h1>Access tokens</h1>
       <p class="muted intro">A token lets a script or an AI assistant, such as Claude with the PulseCheck MCP server, use PulseCheck as you. A read-only token can look but change nothing. Each token is shown once, and you can revoke one at any time.</p>

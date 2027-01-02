@@ -279,29 +279,6 @@ export function certificateAnswer(sites, now) {
   return { title, detail, tone };
 }
 
-/** What happens in the next `days` days, soonest first: expected renewals and expiries. */
-export function comingUp(sites, now, days = 60) {
-  const until = +now + days * DAY_MS;
-  const items = [];
-  for (const row of certificateRows(sites)) {
-    const { site } = row;
-    const c = site.certificate, r = c.renewal ?? {};
-    if (c.valid === false || c.days_left == null) continue;
-    const expiry = expiryOf(site, now);
-    if (r.state === "on_track" && r.details?.next_renewal_at) {
-      const at = parseTime(r.details.next_renewal_at);
-      if (+at > until) continue;
-      items.push(+at < +now
-        ? { at: now, site, tone: "calm", words: "is due to renew" }
-        : { at, site, tone: "calm", words: "usually renews" });
-    } else if (+expiry <= until) {
-      items.push({ at: expiry, site, tone: row.tone === "calm" ? "calm" : "warn",
-        words: r.state === "late" ? "expires unless it renews first" : "expires" });
-    }
-  }
-  return items.sort((a, b) => a.at - b.at || a.site.name.localeCompare(b.site.name));
-}
-
 /** The timeline: one row per site with a certificate history, on one calendar.
  * Positions are 0–1 across the span. Earlier certificates end where the next
  * one took over; only the current one runs to its expiry. */
@@ -363,10 +340,12 @@ const NOT_KNOWN = "Not known yet";
 export const tlsWords = (version) => (version ? version.replace(/^TLSv/, "TLS ") : null);
 
 /** The "Each certificate" table: one row of words per site. */
-export function certificateFacts(sites) {
-  return certificateRows(sites).filter((r) => r.site.certificate.renewal?.details).map(({ site }) => {
+export function certificateFacts(sites, now = new Date()) {
+  return certificateRows(sites).filter((r) => r.site.certificate.renewal?.details).map((row) => {
+    const { site } = row;
     const r = site.certificate.renewal, d = r.details;
-    const issuer = d.issuer_org && d.issuer ? `${d.issuer_org} (${d.issuer})` : d.issuer_org ?? d.issuer ?? NOT_KNOWN;
+    // A short intermediate name helps ("Let's Encrypt (E5)"); a long one only repeats the organisation.
+    const issuer = d.issuer_org && d.issuer && d.issuer.length <= 12 ? `${d.issuer_org} (${d.issuer})` : d.issuer_org ?? d.issuer ?? NOT_KNOWN;
     const times = d.renewals_this_year;
     let renewed;
     if (!times) renewed = r.certificates?.length === 1 ? "Not yet: one certificate so far" : "Not in the past year";
@@ -378,8 +357,65 @@ export function certificateFacts(sites) {
     const invalid = d.invalid_times ? `${d.invalid_times === 1 ? "Once" : `${d.invalid_times} times`}, for ${formatDuration(d.invalid_seconds)}` : "Never";
     const connection = [tlsWords(d.tls_version), d.key].filter(Boolean).join(" · ") || NOT_KNOWN;
     const names = d.names.length > 3 ? `${d.names.slice(0, 3).join(", ")} and ${d.names.length - 3} more` : d.names.join(", ");
-    return { site, names, issuer, lasts: d.lifetime_days ? `${d.lifetime_days} days` : NOT_KNOWN, renewed, invalid, connection };
+    return { site, names, issuer, lasts: d.lifetime_days ? `${d.lifetime_days} days` : NOT_KNOWN, renewed, invalid, connection,
+      status: certificateStatus(row), expires: expiryWords(site, now), next: nextRenewal(r) };
   });
+}
+
+/** A certificate's state in two or three words, and its tone: "down", "warn" or "ok". */
+export function certificateStatus(row) {
+  const c = row.site.certificate, state = c.renewal?.state;
+  if (c.valid === false) return { tone: "down", word: "Not valid" };
+  if (c.days_left == null) return { tone: "calm", word: "Not checked yet" };
+  if (state === "late") return { tone: "warn", word: "Renewal overdue" };
+  if (row.tone === "warn") return { tone: "warn", word: "Expires soon" };
+  if (state === "on_track") return { tone: "ok", word: "Renews on time" };
+  if (state === "learning") return { tone: "ok", word: "Learning" };
+  return { tone: "ok", word: "Time left" };
+}
+
+/** When it expires: the date, and the days left. */
+function expiryWords(site, now) {
+  const c = site.certificate;
+  if (c.valid === false || c.days_left == null) return { date: "—", left: c.valid === false ? (c.error ?? "Not valid") : "" };
+  const at = expiryOf(site, now);
+  return { date: at.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" }),
+    left: `${c.days_left} day${c.days_left === 1 ? "" : "s"} left` };
+}
+
+/** Its next renewal, as far as PulseCheck can tell. */
+function nextRenewal(renewal) {
+  const at = renewal?.details?.next_renewal_at;
+  if (renewal?.state === "late") return `Overdue by ${renewal.late_by_days} day${renewal.late_by_days === 1 ? "" : "s"}`;
+  if (renewal?.state === "on_track" && at) return `About ${dayMonth(at)}`;
+  if (renewal?.state === "learning") return "Not known yet: needs two renewals";
+  return "Not known yet";
+}
+
+/** The four numbers at the top of the Certificates page. */
+export function certificateStats(sites, now) {
+  const rows = certificateRows(sites);
+  if (!rows.length) return null;
+  const wanted = rows.filter((r) => r.tone !== "calm");
+  const next = rows.find((r) => r.site.certificate.valid !== false && r.site.certificate.days_left != null);
+  const details = rows.map((r) => r.site.certificate.renewal?.details).filter(Boolean);
+  const renewals = details.reduce((sum, d) => sum + (d.renewals_this_year ?? 0), 0);
+  const lateRenewals = details.filter((d) => d.renewed_days_left?.[0] < 0).length;
+  const invalidSeconds = details.reduce((sum, d) => sum + (d.invalid_seconds ?? 0), 0);
+  const invalidSites = details.filter((d) => d.invalid_times).length;
+  return {
+    wanted: { value: String(wanted.length), detail: `of ${rows.length} certificate${rows.length === 1 ? "" : "s"}`,
+      tone: wanted.some((r) => r.tone === "down") ? "down" : wanted.length ? "warn" : "ok" },
+    next: next
+      ? { value: next.label, detail: `${next.site.name} · ${expiryOf(next.site, now).toLocaleDateString([], { day: "numeric", month: "short" })}`,
+          tone: next.tone === "calm" ? "" : next.tone }
+      : { value: "—", detail: "Nothing checked yet", tone: "" },
+    renewals: { value: String(renewals),
+      detail: !renewals ? "None seen yet" : lateRenewals ? `${lateRenewals === 1 ? "One site" : `${lateRenewals} sites`} renewed after expiry` : "All before expiry",
+      tone: lateRenewals ? "warn" : "" },
+    invalid: { value: invalidSeconds ? formatDuration(invalidSeconds) : "None",
+      detail: invalidSites ? `${invalidSites === 1 ? "One site" : `${invalidSites} sites`}, past year` : "Past year", tone: invalidSeconds ? "warn" : "" },
+  };
 }
 
 /** How many certificates want attention: the Certificates icon's badge. */
@@ -867,11 +903,14 @@ export function mcpCommand(token, appUrl) {
 // Sites that are up each get a shade from mint to teal, so a page of healthy sites isn't one
 // flat colour. The colours that mean something (coral, amber, grey) stay as they are.
 
-// Six colours you can tell apart (every pair at least 20 apart in CIELAB ΔE),
-// all far from the amber and coral that mean something. The first is
-// PulseCheck's own turquoise. The owner found the first set, all greens, too
-// alike (#206).
-export const UP_SHADES = ["#5ee0c8", "#4ade80", "#38bdf8", "#a78bfa", "#f0abfc", "#94a3f8"];
+// Each site's own colour (#211): from Grafana's blues, purples and cyans, so
+// it never looks like a status. Every pair is at least 20 apart in CIELAB ΔE,
+// and each is at least 56 from the green, orange and red that mean up, needs a
+// look and down. Status is always a dot and a word besides.
+export const SITE_COLORS = ["#5794F2", "#B877D9", "#70DBED", "#E5A8E2", "#82B5D8", "#F9D9F9"];
+
+/** Status colours (Grafana's): the only place green, orange and red appear. */
+export const STATUS_COLORS = { ok: "#73BF69", warn: "#FF9830", down: "#F2495C", calm: "#8E8E9E" };
 
 /** A small, stable number from a site's id (FNV-1a). */
 export function idHash(id) {
@@ -880,17 +919,17 @@ export function idHash(id) {
   return hash;
 }
 
-/** Each site's shade: its id picks one; if another site already has it, the
+/** Each site's colour: its id picks one; if another site already has it, the
  * next free one. Sites are taken in id order, so the same sites always get the
- * same shades, and a site that's down keeps its shade for when it's back. */
-export function upShades(sites) {
+ * same colours, whatever their status. */
+export function siteColors(sites) {
   const shades = new Map(), taken = new Set();
   for (const site of [...sites].sort((a, b) => String(a.id).localeCompare(String(b.id)))) {
-    let i = idHash(site.id) % UP_SHADES.length;
-    for (let tries = 0; taken.has(i) && tries < UP_SHADES.length; tries++) i = (i + 1) % UP_SHADES.length;
+    let i = idHash(site.id) % SITE_COLORS.length;
+    for (let tries = 0; taken.has(i) && tries < SITE_COLORS.length; tries++) i = (i + 1) % SITE_COLORS.length;
     taken.add(i);
-    shades.set(site.id, UP_SHADES[i]);
-    if (taken.size === UP_SHADES.length) taken.clear(); // more sites than shades: start again
+    shades.set(site.id, SITE_COLORS[i]);
+    if (taken.size === SITE_COLORS.length) taken.clear(); // more sites than shades: start again
   }
   return shades;
 }
