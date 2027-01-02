@@ -101,6 +101,9 @@ await click('[data-nav="incidents"]'); await sleep(4500); // each outage as a ti
 await click('[data-nav="certificates"]'); await sleep(3500); // four numbers, then the timeline
 await scroll(700); await sleep(3500);                         // every certificate in one table
 await scroll(0); await sleep(600);
+await click('[data-nav="tokens"]'); await sleep(2000);       // access tokens (sample ones, #202)
+await scroll(520); await sleep(3000);                         // each one: scope, last used, expiry
+await scroll(0); await sleep(600);
 await click('#profile-button'); await sleep(2000);            // the profile menu
 await click('#profile-menu a[href="#/alerts"]'); await sleep(3500); // email and Slack, how long to wait
 await click('[data-nav="overview"]'); await sleep(2500);

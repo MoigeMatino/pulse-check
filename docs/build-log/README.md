@@ -32,4 +32,5 @@ learned.
 | 24 | [A UI/UX review: a Grafana-style layout](24-ux-review.md) | done (#212, #214) |
 | 25 | [Where the time goes](25-where-the-time-goes.md) | done (#215) |
 | 26 | [Polish: the logo's pulse, centred pages, a cleaner overview graph](26-polish.md) | done (#217) |
-| 27 | [A snapshot of one moment](27-snapshot.md) | in review |
+| 27 | [A snapshot of one moment](27-snapshot.md) | done (#219) |
+| 28 | [Sample tokens in the demo, and a new video](28-demo-tokens.md) | in review |
